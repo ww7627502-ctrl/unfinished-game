@@ -26,6 +26,7 @@ solid(0,.52,-.51,1.8,1.2,.02,0x465666);
 for(let i=-3;i<=3;i++)solid(i*.25,.52,-.485,.025,1.2,.025,0x67402a);
 solid(0,.34,-.49,1.8,.03,.03,0x67402a);
 solid(0,.45,.88,1.8,1.2,.02,0x394655);
+let shell;const boom=new T.Raycaster();
 const avatar=new T.Group(),bones=[];
 scene.add(avatar);
 const shade=document.createElement('canvas');shade.width=shade.height=96;
@@ -44,14 +45,14 @@ function character(h){
 let stride=0;
 function follow(dt,moving){
  avatar.visible=active;shadow.visible=active&&!climb;
- camera.zoom=1;camera.near=active?.203:.002;
+ camera.zoom=1;camera.near=active?.156:.002;
  camera.updateProjectionMatrix();
- if(!active){camera.position.set(-.024,.591,.049);camera.rotation.set(-.15,Math.PI-.35,0,"YXZ");return}
+ if(!active){camera.fov=camera.aspect<1?70:55;camera.updateProjectionMatrix();camera.position.set(-.024,.591,.049);camera.rotation.set(-.15,Math.PI-.35,0,"YXZ");return}
  stride+=((moving||climb?1:0)-stride)*Math.min(1,dt*12);
  const pace=climb?Math.PI*(p.y-.129)/.043:step;
  const swing=Math.sin(pace)*stride;
  const lift=climb?clamp(Math.min(climb.time,2.5-climb.time)*4,0,1):0;
- const wave=jump/.046;
+ const wave=Math.min(1,jump/.092);
  for(const {o,rest,axis,base,side} of bones){
   const s=swing*side,knee=Math.max(0,Math.cos(pace)*side)*stride;
   let angle=0,roll=0;
@@ -71,7 +72,20 @@ function follow(dt,moving){
  const tilt=climb?.19:pitch;
  const back=.29;
  camera.position.copy(dest).addScaledVector(new V(-Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt)),back);
- camera.lookAt(dest);camera.updateMatrixWorld()
+ camera.lookAt(dest);camera.updateMatrixWorld();
+ // Shorten the boom at walls. Keep enough room to frame the feet.
+ const arm=camera.position.clone().sub(dest).normalize();
+
+ if(shell){
+  boom.set(dest,arm);boom.far=back+.02;
+  const hit=boom.intersectObject(shell,false)[0];
+  if(hit){
+   const radius=Math.max(.165,hit.distance-.017);
+   camera.position.copy(dest).addScaledVector(arm,radius);
+   camera.fov=Math.max(camera.fov,2*Math.atan(.153/radius)*180/Math.PI)
+  }else camera.fov=camera.aspect<1?70:55;
+  camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ }
 }
 function resize(){
  const a=innerWidth/innerHeight;
@@ -81,23 +95,6 @@ function resize(){
  r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.setSize(innerWidth,innerHeight);
 }
 onresize=resize;resize();
-const sheet=document.createElement('canvas');sheet.width=768;sheet.height=550;
-const ctx=sheet.getContext('2d');
-ctx.fillStyle='#f1dfba';ctx.fillRect(0,0,768,550);
-ctx.strokeStyle='#85664c';ctx.lineWidth=5;
-function line(...p){ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
-line(40,454,717,448);line(88,450,86,183,660,187,665,448);line(97,453,100,206,649,207,653,449);
-line(54,181,53,144,695,148,695,184,54,181);
-line(232,137,232,78,365,94,502,73,506,139);line(365,91,366,143);
-ctx.beginPath();ctx.arc(375,341,80,Math.PI,2*Math.PI);ctx.lineTo(455,450);ctx.lineTo(296,450);ctx.closePath();ctx.fillStyle='#ae603c';ctx.fill();ctx.stroke();
-ctx.beginPath();ctx.arc(422,376,11,0,Math.PI*2);ctx.stroke();
-ctx.fillStyle='#634e39';ctx.font='32px KaiTi,serif';ctx.fillText('这里有个门',493,301);
-line(590,320,478,377,493,356);line(478,377,506,379);
-const tex=new T.CanvasTexture(sheet);tex.colorSpace=T.SRGBColorSpace;
-const page=new T.Mesh(new T.PlaneGeometry(.168,.12),new T.MeshStandardMaterial({map:tex,side:T.DoubleSide}));
-page.position.set(-.392,.188,.215);page.rotation.set(-.31,Math.PI,0,'YXZ');scene.add(page);
-$('picture').src=sheet.toDataURL();
-// 书桌前的木梯
 const grain=document.createElement('canvas');grain.width=512;grain.height=128;
 const gc=grain.getContext('2d');gc.fillStyle='#efd9bb';gc.fillRect(0,0,512,128);
 for(let i=0;i<450;i++){
@@ -153,10 +150,10 @@ const dusts=new T.Points(dust,new T.PointsMaterial({color:0xffdf9e,size:.0016,tr
 const p=new V(),keys={},slot='attic-invite-2';
 let yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
 const pts=[
- [-.392,.19,.215,'捡起画纸',.211],
+ [bx,.30,bz,'查看合照',.235],
  [bx,.30,bz,'翻开纸箱',.235],
  [railX,.268,.16,'爬上木梯',.182],
- [-.19,.505,.35,'翻开画本',.21],
+ [-.19,.505,.402,'翻开画本',.21],
  [-.535,.55,.495,'拨动台灯',.252],
  [-.35,.455,.372,'拿起铅笔',.18],
  [railX,.462,.25,'沿木梯下去',.153],
@@ -167,20 +164,96 @@ const pts=[
  [-.441,.475,.33,'查看颜料',.14],
  [-.017,.47,.45,'查看草稿',.144]
 ].map(([x,y,z,name,range],i)=>({x,y,z,name,range,up:[3,4,5,6,11,12].includes(i)}));
-const tasks=['捡起桌脚边的画纸','绕过椅子，翻找纸箱','爬上木梯','翻开桌上的画本','打开台灯','拿铅笔拓印','补完邀请函','沿木梯下去','把邀请函送到小门','重看结局'];
+const tasks=['春游合照','绕过椅子，翻找纸箱','爬上木梯','翻开桌上的画本','打开台灯','拿铅笔拓印','补完邀请函','沿木梯下去','把邀请函送到小门','重看结局'];
 function targetId(){
  if(topFloor&&phase>=7)return 6;
  if(!topFloor&&phase>=3&&phase<7)return 2;
  return [0,1,2,3,4,5,3,6,7,7][phase]
 }
 function goal(){return targetId()===2?tasks[2]:targetId()===6?tasks[7]:tasks[phase]}
-const blocks=[[-.75,-.5,.02,.28],[.035,.35,.002,.29],[.32,.72,.30,.68],[-.49,-.30,.17,.254],[-.7,-.54,.25,.71],[.013,.16,.25,.71],[-.148,-.024,.134,.266]];
-function free(x,z){
- if(topFloor)return x>=-.646&&x<=.095&&z>=.263&&z<=.622&&!(x<-.455&&z>.416)&&!(x>-.32&&x<-.069&&z>.299&&z<.424);
- return x>=-.69&&x<=.58&&z>=-.031&&z<=.475&&!blocks.some(([a,b,c,d],i)=>(i!==3||!phase)&&x>a&&x<b&&z>c&&z<d)
+const W=401,H=201,unit=.004;
+const low=new Float32Array(W*H),high=new Float32Array(W*H);
+const cell=(x,z)=>Math.round((x+.8)/unit)+W*Math.round((z+.1)/unit);
+function stamp(geo,name){
+ const pos=geo.attributes.position.array,ind=geo.index.array;
+ if(name==='1'||name.includes('door'))return;
+ for(let n=0;n<ind.length;n+=3){
+  const a=ind[n]*3,b=ind[n+1]*3,c=ind[n+2]*3;
+  const ymin=Math.min(pos[a+1],pos[b+1],pos[c+1]),y=Math.max(pos[a+1],pos[b+1],pos[c+1]);
+  if(y<.131||ymin>.71)continue;
+  const ground=ymin<.36,table=y>.449;
+  if(!ground&&!table)continue;
+  const x0=Math.max(0,Math.round((.8+Math.min(pos[a],pos[b],pos[c]))/unit)),x1=Math.min(W-1,Math.round((.8+Math.max(pos[a],pos[b],pos[c]))/unit));
+  const z0=Math.max(0,Math.round((.1+Math.min(pos[a+2],pos[b+2],pos[c+2]))/unit)),z1=Math.min(H-1,Math.round((.1+Math.max(pos[a+2],pos[b+2],pos[c+2]))/unit));
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+   const i=z*W+x;
+   if(ground)low[i]=Math.max(low[i],y);
+   if(table)high[i]=Math.max(high[i],y)
+  }
+ }
+}
+function pad(src){
+ const out=src.slice();
+ for(let i=0;i<src.length;i++)if(src[i]){
+  for(let j=-6;j<=6;j++)for(let k=-6;k<=6;k++){
+   if(k*k+j*j>36)continue;
+   const m=i+j*W+k;
+   if(out[m]<src[i])out[m]=src[i]
+  }
+ }
+ src.set(out)
+}
+
+function obstacles(root){
+ root.traverse(o=>{
+  if(!o.isMesh||o.name==='1')return;
+  const g=o.geometry.clone().applyMatrix4(o.matrixWorld);
+  stamp(g,o.name);g.dispose()
+ });
+ pad(low);pad(high)
+}
+const base=()=>topFloor?.445:.129;
+function height(x,z){return Math.max(base(),(topFloor?high:low)[cell(x,z)]||0)}
+function boundary(x,z){
+ if(topFloor)return x>=-.628&&x<=.074&&z>=.267&&z<=.595&&!(x<-.466&&z>.442);
+ return x>=-.66&&x<=.605&&z>=-.024&&z<=.483&&!(x>-.169&&x<-.003&&z>.118&&z<.275)
+}
+function free(x,z,from){
+ if(!boundary(x,z))return false;
+ const h=height(x,z);
+ return h<=Math.min(base()+.091,Math.max(base()+.012,from+.002));
+}
+function walkable(x,z){
+ return boundary(x,z)&&height(x,z)<=Math.min(base()+.091,p.y+jump+.015)
+}
+function slide(dx,dz){
+ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.003));
+ for(let k=0;k<n;k++){
+  if(walkable(p.x+dx/n,p.z))p.x+=dx/n;
+  if(walkable(p.x,p.z+dz/n))p.z+=dz/n
+ }
+}
+let buffer=0,grace=0;
+function land(dt){
+ const foot=p.y+jump;
+ p.y=height(p.x,p.z);
+ jump=Math.max(0,foot-p.y);
+ if(jump<.001&&velocity<=0)grace=.11;else grace=Math.max(0,grace-dt);
+ if(buffer>0&&grace>0){velocity=.64;buffer=grace=0}
+ buffer=Math.max(0,buffer-dt);
+ velocity-=2.03*dt;
+ jump=Math.max(0,jump+velocity*dt);
+ if(!topFloor&&p.z>.186&&p.x<.17&&p.y+jump>.245){jump=Math.max(0,.245-p.y);velocity=Math.min(0,velocity)}
+ if(!jump)velocity=0
+}
+function closeTo(id){
+ const a=pts[id],d=Math.hypot(a.x-p.x,a.z-p.z);
+ if(id===2)return p.z<.118&&Math.abs(p.x-railX)<.078&&d<.175;
+ if(id===6)return Math.abs(p.x-railX)<.073&&p.z<.329;
+ return d<=a.range
 }
 // Each step has a safe approach point on the correct side of the furniture.
-const stops=[[-.306,.083],[.447,.277],[-.086,.07],[-.16,.274],[-.42,.373],[-.36,.279],[-.083,.28],[-.214,.461]];
+const stops=[[-.306,.083],[.447,.277],[-.086,.07],[-.16,.274],[-.395,.31],[-.36,.279],[-.083,.28],[-.214,.461]];
 let extras=false,auto=false,path=[],routeKey='',lastRoute='',corner=0;
 function solve(id){
  const [tx,tz]=stops[id],q=[{x:p.x,z:p.z}],used=new Set();
@@ -191,7 +264,7 @@ function solve(id){
   if(d<.011)break;
   for(const [x,z] of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
    const u=a.x+x*.012,v=a.z+z*.012,key=Math.round(u*1000)*2000+Math.round(v*1000);
-   if(used.has(key)||!free(u,v)||!free(a.x,v)||!free(u,a.z))continue;
+   const prev=height(a.x,a.z);if(used.has(key)||!free(u,v,prev)||!free(a.x,v,prev)||!free(u,a.z,prev))continue;
    used.add(key);q.push({x:u,z:v,prev:a})
   }
  }
@@ -202,8 +275,12 @@ function solve(id){
   let j=list.length-1;
   for(;j>i;j--){
    const b=list[j],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.004);
-   let ok=true;
-   for(let k=1;k<=n;k++)if(!free(a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n)){ok=false;break}
+   let ok=true,prev=height(a.x,a.z);
+   for(let k=1;k<=n;k++){
+    const u=a.x+(b.x-a.x)*k/n,v=a.z+(b.z-a.z)*k/n;
+    if(!free(u,v,prev)){ok=false;break}
+    prev=height(u,v)
+   }
    if(ok)break;
   }
   a=list[j];out.push({x:a.x,z:a.z});i=j+1
@@ -221,14 +298,16 @@ function route(){
 function direct(dt,walking,dist){
  const id=targetId(),target=pts[id],key=id+'-'+topFloor;
  if(dist)auto=guide=false;
- const here=Math.hypot(target.x-p.x,target.z-p.z)<=target.range;
+ const here=closeTo(id);
  if(walking&&(key!==routeKey||(!auto&&Math.hypot(p.x-lastRoute.x,p.z-lastRoute.z)>.038))){
   routeKey=key;lastRoute=p.clone();path=here?[]:solve(id)
  }
  if(walking&&auto&&path.length){
   const a=path[0],dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz);
   const t=Math.min(1,dt*.206/Math.max(.00001,d));
-  p.x+=dx*t;p.z+=dz*t;step+=dt*12;
+  const ox=p.x,oz=p.z;
+  slide(dx*t,dz*t);step+=dt*12;
+  if(d>.001&&p.x===ox&&p.z===oz){auto=false;routeKey='';return}
   if(t===1)path.shift();
  }
  if(walking&&(auto||guide)){
@@ -251,7 +330,7 @@ function direct(dt,walking,dist){
  }
 }
 function reset(){extras=false;auto=guide=false;routeKey="";
- p.set(-.215,.129,-.021);yaw=-.42;pitch=.285;phase=0;step=opening=jump=velocity=0;
+ p.set(-.2,.129,-.012);yaw=1.55;pitch=.285;phase=1;buffer=grace=0;step=opening=jump=velocity=0;
  seen=[];boxOpen=guide=topFloor=climb=false;
 }
 reset();
@@ -273,53 +352,78 @@ function say(text){
  clearTimeout(say.timer);$('intro').textContent=text;say.timer=setTimeout(()=>$('intro').textContent='',3800);
 }
 function message(title,body,label='收起',done,pic=false,opts={}){
- auto=false;clearKeys();say('');$('picture').src=sheet.toDataURL();$('prompt').style.display='none';modal=true;$('dialog').style.display='grid';$('picture').hidden=!pic;
+ auto=false;clearKeys();say('');stopTalk();if(title in dialogue)talk(dialogue[title]);$('prompt').style.display='none';modal=true;$('dialog').style.display='grid';$('picture').hidden=!pic;
  $('kind').textContent=active?(topFloor?'阁楼　／　书桌上':'阁楼　／　地板上'):'未完成　／　序章';
  $('title').textContent=title;$('body').textContent=body;$('next').textContent=label;
  $('choices').replaceChildren();document.querySelector('article').scrollTop=0;
- const close=()=>{$('dialog').classList.remove('spread');modal=false;$('dialog').style.display='none'};
+ const close=()=>{stopTalk();$('dialog').classList.remove('spread');modal=false;$('dialog').style.display='none'};
  $('next').onclick=()=>{close();done?.()};
  for(const [name,fn] of Object.entries(opts)){
   const b=document.createElement('button');b.textContent=name;b.onclick=()=>{close();fn()};$('choices').append(b)
  }
 }
 let film=null;
-const shots=[
- [0,'小时候，我跟同桌小宇说，我要在阁楼开个博物馆。',330],
- [4,'他说要当第一个观众。我答应给他做张票。',392],
- [8,'搬家那天，票才做了一半。今天回来收拾东西……',294],
- [12,'等等，我怎么还没桌腿高？',440],
- [15,'桌脚那张画，好像是我画的。',494]
-];
-function beginFilm(){
+const scriptLines=["小时候，我说要在阁楼开个博物馆。","小宇说，第一张票得留给他。","后来搬家了。那张票，我还没做完呢。","哎？我怎么变这么小了？","那边的纸箱……我记得！","是这个！我剪的那颗星星。","画本还在桌上。得爬上去看看。","慢点，别踩空了。","这一页怎么撕掉了？","拿铅笔蹭一蹭试试。","小船，铅笔，还有星星！","这次可得把票送出去。","小宇？是你吗？","进来吧！你是第一个。","我去看看那个纸箱。","还好有架小梯子。","好像盖反了。再来一次。"];
+let voiceOn=true,voiceNode=null;
+try{voiceOn=localStorage.getItem('attic-voice')!=='off'}catch{}
+function stopTalk(){
+ if(voiceNode){voiceNode.onended=null;voiceNode.stop();voiceNode=null}
+ $('spoken').hidden=true
+}
+function talk(i){
+ stopTalk();
+ if(!film){$('spoken').textContent=scriptLines[i];$('spoken').hidden=false}
+ if(!voiceOn||!window.atticSpeech||!window.AudioContext){
+  const old=++talk.counter;setTimeout(()=>{if(old===talk.counter)$('spoken').hidden=true},3400);return
+ }
+ ++talk.counter;
+ try{
+  ac??=new AudioContext();ac.resume();
+  const raw=atob(window.atticSpeech[i]),buf=ac.createBuffer(1,raw.length/2,16000);
+  const out=buf.getChannelData(0);
+  for(let k=0;k<out.length;k++)out[k]=((raw.charCodeAt(2*k)|(raw.charCodeAt(2*k+1)<<8))<<16)/2147483648;
+  const node=ac.createBufferSource();node.buffer=buf;node.playbackRate.value=1.085;node.connect(ac.destination);
+  voiceNode=node;node.onended=()=>{if(voiceNode===node){voiceNode=null;$('spoken').hidden=true}};node.start()
+ }catch{say(scriptLines[i])}
+}
+talk.counter=0;
+function switchVoice(){
+ voiceOn=!voiceOn;try{localStorage.setItem('attic-voice',voiceOn?'on':'off')}catch{}
+ stopTalk();$('sound').textContent=voiceOn?'声':'静';$('sound').title=voiceOn?'关闭对白':'开启对白';
+ if(voiceOn)talk(14)
+}
+$('sound').onclick=switchVoice;$('sound').textContent=voiceOn?'声':'静';
+const dialogue={'椅子旁的纸箱':5,'一张没写完的票':6,'星期六，晴':8,'灯亮了':9,'拓出来了':10,'给小宇的第一张票':11,'门缝里传来敲门声':12,'第一位观众':13,'顺序不太对':16};
+const shots=[0,4,8,12,15].map((t,i)=>[t,scriptLines[i],330+i*30]);
+function beginFilm(){if(window.AudioContext){ac??=new AudioContext();ac.resume()}
  film={t:0,shot:-1};$('cinema').hidden=false;$('hud').style.display='none';clearKeys();
 }
 function endFilm(skip){
- if(!film)return;
- if(skip){p.set(-.215,.129,-.021);yaw=-.42;pitch=.285}
+ if(!film)return;stopTalk();
+ if(skip){p.set(-.2,.129,-.012);yaw=1.55;pitch=.285}
  film=null;clearKeys();drag=null;routeKey='';$('cinema').hidden=true;$('hud').style.display='block';save()
 }
 $('skip').onclick=()=>endFilm(true);
 function sequence(dt){
  const f=film;f.t+=dt;
  const t=f.t,idx=shots.findLastIndex(s=>s[0]<=t);
- if(idx!==f.shot){f.shot=idx;tone(shots[idx][2]);$('subtitle').textContent=shots[idx][1]}
+ if(idx!==f.shot){talk(idx);f.shot=idx;tone(shots[idx][2]);$('subtitle').textContent=shots[idx][1]}
  const u=clamp((t-shots[idx][0])/4,0,1);
  const part=t%4;
  $('cut').style.opacity=t<12.5?String(Math.max(0,1-Math.min(part,4-part)*3.3)):0;
  $('line').style.width=Math.min(100,t/18*100)+'%';
  for(const m of crumbs)m.visible=false;
- page.visible=token.visible=true;hinge.rotation.y=.87;glow.intensity=.26;
+ token.visible=true;hinge.rotation.y=.87;glow.intensity=.26;
  avatar.visible=shadow.visible=false;
  if(t<12){
-  camera.near=idx===1?.31:.006;camera.zoom=idx===1&&camera.aspect>1.2?1.27:1;camera.updateProjectionMatrix();
+  camera.fov=camera.aspect<1?70:55;camera.near=idx===1?.31:.006;camera.zoom=idx===1&&camera.aspect>1.2?1.27:1;camera.updateProjectionMatrix();
   if(idx===0){camera.position.set(-.055-.095*u,.633-.048*u,.041);camera.lookAt(-.217,.518,.391)}
   if(idx===1){camera.position.set(.45+.105*u,.684-.045*u,.235);camera.lookAt(.505,.25,.49)}
   if(idx===2){camera.position.set(-.245+.045*u,.212+.018*u,.286+.102*u);camera.lookAt(-.234,.23,.68)}
  }else{
   const w=clamp((t-14.6)/1.45,0,1);
-  p.set(-.215-.084*w,.129,-.021+.104*w);
-  yaw=-.24-.435*clamp((t-13.2)/1.5,0,1);pitch=.13+.285*clamp((t-12)/4,0,1);
+  p.set(-.298+.098*w,.129,-.012);
+  yaw=.42+1.13*clamp((t-13.2)/1.5,0,1);pitch=.13+.285*clamp((t-12)/4,0,1);
   if(w>0&&w<1)step=14*w;
   follow(dt,w>0&&w<1);
  }
@@ -328,8 +432,8 @@ function sequence(dt){
 function start(resume){
  if(!ready)return;reset();
  if(resume&&saveData){
-  const s=saveData;topFloor=s.topFloor;phase=s.phase;
-  if(free(s.x,s.z)){p.set(s.x,topFloor?.445:.129,s.z);yaw=s.yaw;pitch=clamp(s.pitch,.18,.72);seen=s.seen;boxOpen=s.boxOpen;opening=phase===9?1:0}else reset()
+  const s=saveData;topFloor=s.topFloor;phase=Math.max(1,s.phase);
+  if(boundary(s.x,s.z)&&height(s.x,s.z)<=base()+.09){p.set(s.x,height(s.x,s.z),s.z);yaw=s.yaw;pitch=clamp(s.pitch,.18,.72);seen=s.seen;boxOpen=s.boxOpen;opening=phase===9?1:0}else reset()
  }
  active=true;$('cover').style.display='none';$('hud').style.display='block';
  say('');
@@ -337,13 +441,13 @@ function start(resume){
 }
 function pause(){auto=false;
  if(!active||modal||climb||film)return;
- save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
+ stopTalk();save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
  $('continue').hidden=false;$('start').textContent='重新开始';
 }
 function advance(i){phase=i;save();tone(520);guide=true}
 function ladder(){auto=false;
- clearKeys();guide=false;velocity=jump=0;
- climb={from:p.clone(),time:0,yaw,pitch};say(topFloor?'扶稳，慢慢下。':'一格、两格……还好没把这架模型梯扔掉。');
+ clearKeys();guide=false;velocity=jump=buffer=grace=0;
+ climb={from:p.clone(),time:0,yaw,pitch};talk(topFloor?7:15);
 }
 function previewBox(){
  const lens=new T.PerspectiveCamera(39,1.6,.31,2);
@@ -421,7 +525,6 @@ function interact(){
  reach=1;guide=false;tone(370);
  if(!seen.includes(near))seen.push(near);save();
  switch(near){
- case 0:advance(1);return message('画纸背面','“给小宇的票还差一颗星星。”\n\n我记得剪过一颗黄色的。搬家那天，跟照片一起塞进了椅子旁的纸箱。','把画纸折好',null,true);
  case 1:return box();
  case 2:if(phase<2)return message('模型梯','上面是我的画本。先把给小宇的东西找齐。','看看附近',()=>guide=true);
  if(phase===2)advance(3);return ladder();
@@ -444,7 +547,6 @@ function interact(){
  }
 }
 function finish(){message('第一位观众','门底下又滑出一张纸，是春游那天的合照。这回小宇睁着眼。\n\n“说好了啊，第一张票给我。我把没做完的恐龙也带来了。”\n\n我拉开门。博物馆今天开张了。','回到标题',pause)}
-
 const paper=document.createElement('canvas');paper.width=paper.height=380;
 const pc=paper.getContext('2d');
 for(let i=0;i<85000;i++){
@@ -453,7 +555,7 @@ for(let i=0;i<85000;i++){
 for(let i=0;i<370;i++){pc.fillStyle='#602b1419';pc.fillRect(Math.random()*380,Math.random()*380,Math.random()*5,.9)}
 document.documentElement.style.setProperty('--fiber','url('+paper.toDataURL()+')');
 const objects=[
- ['画纸','桌脚有张画，翻过来看看。','M13 23L75 11 87 67 24 80Z M26 40L68 32 71 36 27 44Z M31 43L36 65 M65 37L70 57 M44 64L42 54Q44 43 53 51L56 62 M37 36L37 29 48 30 56 25 58 33Z'],
+ ['春游合照','小宇想当第一个观众。','M10 22L83 11 91 65 18 78Z M19 30L78 21 83 55 24 64Z M27 60L41 40 53 50 64 36 80 55'],
  ['旧纸箱','绕过高背椅，去纸箱里拿那颗黄星星。','M18 34L56 22 85 32 47 49Z M18 34L7 46 34 62 47 49 58 60 95 45 85 32 M18 53L19 69 48 84 83 69 85 50 M48 53V84 M20 34L14 23 30 20 M72 26L85 19 85 31 M34 39L26 14 34 11 44 36 M46 37L51 13 72 17 68 36 M58 27L63 23 68 30'],
  ['木梯','回到书桌前，爬上靠在桌边的小木梯。','M14 72L44 7 49 9 19 75Z M54 80L76 14 81 16 59 83Z M43 17L74 23 73 27 41 21Z M36 32L69 38 68 42 34 36Z M30 45L64 51 63 55 28 49Z M23 60L59 66 58 70 21 64Z'],
  ['画本','翻开桌上摊着的画本，看看那页凹印。','M8 25Q31 13 50 28Q66 16 89 20L94 66Q69 63 51 75Q29 64 6 72Z M50 28L51 75 M10 66Q25 60 46 68 M55 68Q70 57 89 61 M16 34Q28 27 43 34 M17 42L34 41 M59 52L70 34 82 50Z'],
@@ -474,14 +576,14 @@ function journal(){
  const left=$('album');left.replaceChildren();
  function select(i){
   const [title,tip]=objects[i];
-  $('kind').textContent=i<phase?'已完成　✓':'第 '+(i+1)+' 步　／　共九步';
+  $('kind').textContent=i<phase?'已完成　✓':'第 '+i+' 步　／　共八步';
   $('sketch').innerHTML=drawing(i);$('title').textContent=title;
-  $('body').textContent=i<phase?['画后写着，纸星星和照片装在一起。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','那张被撕掉的票还留着印子。','灯一开，纸上的凹印就看清了。','拓出了小船、铅笔和星星。','给小宇的第一张票做好了。','我把票带下了桌。','小宇收到了邀请函。'][i]:tip;
+  $('body').textContent=i<phase?['我答应小宇，第一张票留给他。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','那张被撕掉的票还留着印子。','灯一开，纸上的凹印就看清了。','拓出了小船、铅笔和星星。','给小宇的第一张票做好了。','我把票带下了桌。','小宇收到了邀请函。'][i]:tip;
   for(const [n,b] of [...left.children].entries())b.classList.toggle('selected',n===i);
   $('choices').replaceChildren();
   const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
   add(i===current?(phase===9?'重看结局':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
-  if(i===0&&phase)add('查看画纸',()=>{$('next').click();message('桌下的小门','我连门环都画上了。','收好',null,true)})
+  if(i===0)add('看合照',()=>{$('next').click();message('春游那天','小宇非说这张不算。说好下次再拍一张。','收好');$('picture').src=photo.toDataURL();$('picture').hidden=false});
  }
  objects.forEach(([name],i)=>{
   const b=document.createElement('button');b.disabled=i>current;b.setAttribute('aria-label',b.disabled?'尚未发现':name);
@@ -494,8 +596,8 @@ function journal(){
 $('fold').onclick=()=>$('next').click();
 $('journal').onclick=journal;$('start').onclick=()=>start(false);$('continue').onclick=()=>start(true);
 $('pause').onclick=pause;$('prompt').onclick=interact;$('goal').onclick=$('help').onclick=route;
-$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点左上角任务也可以自动带路。走到后点互动提示。','返回',null,false,{[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
-function leap(){if(active&&!climb&&!modal&&jump===0)velocity=.425}
+$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点左上角任务也可以自动带路。走到后点互动提示。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
+function leap(){if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
  if(e.repeat)return;if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
@@ -529,14 +631,12 @@ function update(dt){if(film){elapsed+=dt;sequence(dt);return}
  const dist=Math.hypot(dx,dz),speed=.215*dt/(dist||1);
  if(walking&&dist){
   const x=p.x+(Math.sin(yaw)*dz-Math.cos(yaw)*dx)*speed,z=p.z+(Math.cos(yaw)*dz+Math.sin(yaw)*dx)*speed;
-  if(free(x,p.z))p.x=x;if(free(p.x,z))p.z=z;step+=dt*12;
+  slide(x-p.x,z-p.z);step+=dt*12;
  }
  elapsed+=dt;dusts.position.y=Math.sin(elapsed*.39)*.028;
  const target=pts[targetId()];
- if(walking){
-  velocity-=1.95*dt;jump=Math.max(0,jump+velocity*dt);if(!jump)velocity=0;
- }
  direct(dt,walking,dist);
+ if(walking)land(dt);
  if(climb){
   climb.time+=dt;
   const t=Math.min(1,climb.time/2.5),a=topFloor?1-t:t,u=clamp((a-.16)/.65,0,1);
@@ -547,7 +647,7 @@ function update(dt){if(film){elapsed+=dt;sequence(dt);return}
   pitch=T.MathUtils.lerp(climb.pitch,topFloor?-.69:.52-.85*clamp((a-.64)/.36,0,1),approach);
   if(t===1){pitch=.32;climb=null;topFloor=!topFloor;if(!topFloor&&phase===7)advance(8);guide=true;save();tone(396)}
  }
- page.visible=phase===0||!active;
+ 
  token.visible=phase<2;
  glow.intensity=active&&phase<5?.084:.28;
  if(phase===9&&opening<1&&active&&!modal){
@@ -557,7 +657,7 @@ function update(dt){if(film){elapsed+=dt;sequence(dt);return}
  follow(dt,walking&&(dist||auto));
  near=null;if(climb)$('help').textContent=topFloor?'正在下梯…':'正在上梯…';if(!walking){$('pin').hidden=true;$('prompt').style.display='none'}
  if(walking){
-  const id=targetId(),arrived=Math.hypot(target.x-p.x,target.z-p.z)<=target.range;
+  const id=targetId(),arrived=closeTo(id);
   if(arrived&&!auto)near=id;
   else if(!auto&&extras){
    for(const i of [8,9,11,12,1]){
@@ -565,7 +665,7 @@ function update(dt){if(film){elapsed+=dt;sequence(dt);return}
     if(a.up===topFloor&&(i!==1||phase>=2)&&d<a.range&&x*Math.sin(yaw)+z*Math.cos(yaw)>d*.87){near=i;break}
    }
   }
-  $('chapter').textContent=(topFloor?'书桌':'阁楼')+'　·　第 '+Math.min(phase+1,9)+' / 9 步';
+  $('chapter').textContent=(topFloor?'书桌':'阁楼')+'　·　第 '+Math.min(phase,8)+' / 8 步';
   $('goal').textContent=goal();
   $('help').textContent=auto?'带路中 · 点击停止':arrived?'按 E 或点下方提示':'点这里带路  /  F';
   $('prompt').style.display=near==null?'none':'block';
@@ -587,7 +687,11 @@ function load(name){
 }
 Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  scene.add(a.scene);a.scene.updateMatrixWorld(true);
- character(h.scene);
+ for(const name of ['book','paperball2']){
+  const prop=a.scene.getObjectByName(name);
+  if(prop){const pos=prop.getWorldPosition(new V());pos.z+=.052;prop.position.copy(prop.parent.worldToLocal(pos))}
+ }
+ a.scene.updateMatrixWorld(true);obstacles(a.scene);character(h.scene);shell=a.scene.getObjectByName('1');
  a.scene.traverse(o=>{if(/small.?door/i.test(o.name))door=o});
  hinge=new T.Group();scene.add(hinge);hinge.position.set(-.17,.132,.712);
  if(door)hinge.attach(door);
@@ -597,4 +701,3 @@ Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  $('start').disabled=false;$('start').textContent='进入阁楼';$('status').textContent='';
  $('continue').hidden=!saveData;ready=true;loop();
 }).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
-
