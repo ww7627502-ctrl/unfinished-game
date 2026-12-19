@@ -26,34 +26,58 @@ solid(0,.52,-.51,1.8,1.2,.02,0x465666);
 for(let i=-3;i<=3;i++)solid(i*.25,.52,-.485,.025,1.2,.025,0x67402a);
 solid(0,.34,-.49,1.8,.03,.03,0x67402a);
 solid(0,.45,.88,1.8,1.2,.02,0x394655);
-const hands=new T.Scene(),eye=new T.PerspectiveCamera(58,1,.005,2),arms=[];
-lit(hands);
-function sleeves(h){
- let mesh;h.traverse(o=>{if(o.isSkinnedMesh)mesh=o});
- const g=mesh.geometry,ix=g.index.array,pos=g.attributes.position;
- for(const side of [1,-1]){
-  const ids=[];
-  for(let i=0;i<ix.length;i+=3){
-   const j=ix[i];
-   if(side*pos.getX(j)>.151 && pos.getY(j)<.56 && pos.getY(j)>.34)
-    ids.push(ix[i],ix[i+1],ix[i+2]);
-  }
-  const geo=new T.BufferGeometry();
-  for(const k of ['position','normal','uv'])geo.setAttribute(k,g.attributes[k].clone());
-  geo.setIndex(ids);geo.translate(-side*.212,-.469,.014);
-  const f=new V(.64*side,-.77,-.05).normalize(),right=f.clone().cross(new V(0,0,1)).normalize();
-  const from=new T.Matrix4().makeBasis(right,right.clone().cross(f),f.clone().negate());
-  const hand=new T.Mesh(geo,mesh.material);
-  const q=new T.Matrix4().lookAt(new V(),new V(side*.57,.36,-1),new V(0,1,0));
-  hand.quaternion.setFromRotationMatrix(q.multiply(from.invert()));
-  hands.add(hand);arms.push({hand,side});
+const avatar=new T.Group(),bones=[];
+scene.add(avatar);
+const shade=document.createElement('canvas');shade.width=shade.height=96;
+const sc=shade.getContext('2d'),grad=sc.createRadialGradient(48,48,0,48,48,48);
+grad.addColorStop(0,'#1e0d05cc');grad.addColorStop(1,'#18080000');sc.fillStyle=grad;sc.fillRect(0,0,96,96);
+const shadow=new T.Mesh(new T.PlaneGeometry(.104,.074),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}));
+shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+function character(h){
+ h.scale.setScalar(.121);avatar.add(h);h.updateMatrixWorld(true);
+ h.traverse(o=>{
+  if(!o.isBone||!/(UpperLeg|LowerLeg|UpperArm|LowerArm|Foot|Head|Spine)$/.test(o.name))return;
+  const axis=new V(1,0,0).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert());
+  const rest=new V(0,0,1).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert());bones.push({o,rest,axis,base:o.quaternion.clone(),side:o.name.startsWith('Left')?1:-1})
+ });
+}
+let stride=0;
+function follow(dt,moving){
+ avatar.visible=active;shadow.visible=active&&!climb;
+ camera.zoom=1;camera.near=active?.203:.002;
+ camera.updateProjectionMatrix();
+ if(!active){camera.position.set(-.024,.591,.049);camera.rotation.set(-.15,Math.PI-.35,0,"YXZ");return}
+ stride+=((moving||climb?1:0)-stride)*Math.min(1,dt*12);
+ const pace=climb?Math.PI*(p.y-.129)/.043:step;
+ const swing=Math.sin(pace)*stride;
+ const lift=climb?clamp(Math.min(climb.time,2.5-climb.time)*4,0,1):0;
+ const wave=jump/.046;
+ for(const {o,rest,axis,base,side} of bones){
+  const s=swing*side,knee=Math.max(0,Math.cos(pace)*side)*stride;
+  let angle=0,roll=0;
+  if(o.name.endsWith('UpperLeg'))angle=T.MathUtils.lerp(.43*s-.31*knee,-.75+.61*s,lift)-wave*(side===1?.72:.21);
+  if(o.name.endsWith('LowerLeg'))angle=T.MathUtils.lerp(.09*stride+.72*knee,.92-.43*s,lift)+wave*.63;
+  if(o.name.endsWith('Foot'))angle=-.24*s-.29*knee-.18*lift;
+  if(o.name.endsWith('UpperArm')){angle=T.MathUtils.lerp(-.45*s,-1.72-.58*s,lift)-.28*wave;roll=-side*(.51-.25*wave-.12*lift+.025*Math.sin(elapsed*2))}
+  if(o.name.endsWith('LowerArm'))angle=-.14-.28*stride-.26*lift-.16*s;
+  if(o.name==='Head'){angle=.04*Math.sin(elapsed*1.7)-lift*.21+(film&&film.t<15?-.24:0);roll=swing*.035}
+  if(o.name==='Spine'){angle=.075*stride+.12*lift+.012*Math.cos(elapsed*2.3);roll=.04*swing}
+  o.quaternion.setFromAxisAngle(axis,angle).multiply(new T.Quaternion().setFromAxisAngle(rest,roll)).multiply(base)
  }
+ avatar.position.copy(p);avatar.position.y+=jump+Math.abs(swing)*.003+.0006*Math.sin(elapsed*2.5);
+ avatar.rotation.y=yaw;
+ shadow.position.copy(p);shadow.position.y+=.002;shadow.material.opacity=1-jump*10;
+ const dest=new V(p.x,p.y+.087+jump*.65,p.z);
+ const tilt=climb?.19:pitch;
+ const back=.29;
+ camera.position.copy(dest).addScaledVector(new V(-Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),-Math.cos(yaw)*Math.cos(tilt)),back);
+ camera.lookAt(dest);camera.updateMatrixWorld()
 }
 function resize(){
  const a=innerWidth/innerHeight;
- camera.aspect=eye.aspect=a;
- camera.fov=a<1?82:68;
- camera.updateProjectionMatrix();eye.updateProjectionMatrix();
+ camera.aspect=a;
+ camera.fov=a<1?70:55;
+ camera.updateProjectionMatrix();
  r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.setSize(innerWidth,innerHeight);
 }
 onresize=resize;resize();
@@ -73,7 +97,7 @@ const tex=new T.CanvasTexture(sheet);tex.colorSpace=T.SRGBColorSpace;
 const page=new T.Mesh(new T.PlaneGeometry(.168,.12),new T.MeshStandardMaterial({map:tex,side:T.DoubleSide}));
 page.position.set(-.392,.188,.215);page.rotation.set(-.31,Math.PI,0,'YXZ');scene.add(page);
 $('picture').src=sheet.toDataURL();
-// 书桌前的木梯和装旧物的铁盒
+// 书桌前的木梯
 const grain=document.createElement('canvas');grain.width=512;grain.height=128;
 const gc=grain.getContext('2d');gc.fillStyle='#efd9bb';gc.fillRect(0,0,512,128);
 for(let i=0;i<450;i++){
@@ -92,22 +116,7 @@ for(const dx of [-.053,.053]){
   solid(railX+dx,y,z-.01,.006,.006,.004,0xe3bf7d);
  }
 }
-const bx=-.401,bz=-.022;
-function boxPart(x,y,z,w,h,d,c){return solid(bx+x,.13+y,bz+z,w,h,d,c)}
-boxPart(0,.004,0,.183,.008,.108,0x633a25);
-for(const s of [-1,1]){
- boxPart(s*.088,.032,0,.007,.064,.11,0x23505b);
- boxPart(0,.032,s*.052,.18,.064,.006,0x27565c);
- boxPart(0,.059,s*.052,.18,.004,.008,0xd29c54)
-}
-boxPart(0,.058,.057,.024,.02,.005,0xdcb575);
-const lid=new T.Group();scene.add(lid);lid.position.set(bx,.195,bz-.055);
-lid.attach(boxPart(0,.069,0,.187,.01,.113,0x2a5258));
-lid.attach(boxPart(0,.075,0,.166,.002,.094,0xbd914b));
-lid.attach(boxPart(0,.077,0,.162,.002,.09,0x234955));
-for(let i=0;i<5;i++)boxPart(.045,.018+i*.007,.005,.055,.006,.072,i%2?0xc69961:0xffebbd).rotation.y=i*.13;
-boxPart(-.028,.04,0,.081,.004,.066,0xffefcf).rotation.y=.12;
-boxPart(-.028,.043,0,.068,.003,.05,0x719398).rotation.y=.12;
+const bx=.505,bz=.478;
 function star(x,y,z,size){
  const shape=new T.Shape();
  for(let i=0;i<10;i++){
@@ -118,8 +127,25 @@ function star(x,y,z,size){
  const m=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.002,bevelThickness:.001,bevelSize:.001,bevelSegments:1}),new T.MeshStandardMaterial({color:0xffc44a,metalness:.28,roughness:.45}));
  m.position.set(x,y,z);m.rotation.x=-Math.PI/2;scene.add(m);return m
 }
-const token=star(bx-.03,.18,bz,.023);
-lid.attach(star(bx,.208,bz,.027));
+const token=star(.508,.286,.473,.035);
+const paperNote=solid(.514,.276,.488,.109,.003,.078,0xf1dcb2);paperNote.rotation.y=.28;
+const snap=solid(.466,.281,.492,.074,.003,.058,0xfff2dc);snap.rotation.y=-.16;
+const photo=document.createElement('canvas');photo.width=240;photo.height=150;
+const paint=photo.getContext('2d');
+paint.fillStyle='#8cbcc1';paint.fillRect(0,0,240,150);
+paint.fillStyle='#719355';paint.fillRect(0,77,240,75);
+function dot(x,y,r,color){paint.fillStyle=color;paint.beginPath();paint.arc(x,y,r,0,Math.PI*2);paint.fill()}
+dot(199,32,17,'#fbe494');
+for(const x of [28,170,8,220,55])dot(x,70,21,'#a3b269');
+for(const x of [79,147]){
+ dot(x,137,38,x===79?'#b6553b':'#426180');dot(x,69,36,'#553527');dot(x,77,30,'#edbc86');
+ for(let i=-1;i<2;i++)dot(x+i*15,51,12,'#553527');
+ for(const i of [-1,1]){dot(x+i*12,76,3,'#553527');if(x===147)paint.fillRect(x+i*12-6,74,12,4)}
+ paint.beginPath();paint.arc(x,82,10,.2,Math.PI-.2);paint.lineWidth=3;paint.strokeStyle='#8b3e2b';paint.stroke();
+}
+const memory=new T.CanvasTexture(photo);memory.colorSpace=T.SRGBColorSpace;
+const print=solid(.466,.283,.492,.065,.001,.044,0xffffff);print.material.map=memory;print.rotation.y=Math.PI-.16;
+
 const dust=new T.BufferGeometry(),dots=[];
 for(let i=0;i<280;i++)dots.push(Math.random()*1.3-.65,Math.random()*.8+.15,Math.random()*.95-.25);
 dust.setAttribute('position',new T.Float32BufferAttribute(dots,3));
@@ -128,7 +154,7 @@ const p=new V(),keys={},slot='attic-invite-2';
 let yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
 const pts=[
  [-.392,.19,.215,'捡起画纸',.211],
- [bx,.21,bz,'打开星星盒',.171],
+ [bx,.30,bz,'翻开纸箱',.235],
  [railX,.268,.16,'爬上木梯',.182],
  [-.19,.505,.35,'翻开画本',.21],
  [-.535,.55,.495,'拨动台灯',.252],
@@ -141,21 +167,92 @@ const pts=[
  [-.441,.475,.33,'查看颜料',.14],
  [-.017,.47,.45,'查看草稿',.144]
 ].map(([x,y,z,name,range],i)=>({x,y,z,name,range,up:[3,4,5,6,11,12].includes(i)}));
-const tasks=['捡起桌边的画纸','找带星星的铁盒','爬上木梯','翻开桌上的画本','打开台灯','拿铅笔拓印','补完邀请函','沿木梯下去','把邀请函送到小门','重看结局'];
+const tasks=['捡起桌脚边的画纸','绕过椅子，翻找纸箱','爬上木梯','翻开桌上的画本','打开台灯','拿铅笔拓印','补完邀请函','沿木梯下去','把邀请函送到小门','重看结局'];
 function targetId(){
  if(topFloor&&phase>=7)return 6;
  if(!topFloor&&phase>=3&&phase<7)return 2;
  return [0,1,2,3,4,5,3,6,7,7][phase]
 }
 function goal(){return targetId()===2?tasks[2]:targetId()===6?tasks[7]:tasks[phase]}
-const blocks=[[-.75,-.5,.02,.28],[.035,.35,.002,.29],[.32,.72,.30,.68],[-.49,-.30,.17,.254],[-.7,-.54,.25,.71],[.013,.16,.25,.71],[-.51,-.294,-.15,.059],[-.148,-.024,.134,.266]];
+const blocks=[[-.75,-.5,.02,.28],[.035,.35,.002,.29],[.32,.72,.30,.68],[-.49,-.30,.17,.254],[-.7,-.54,.25,.71],[.013,.16,.25,.71],[-.148,-.024,.134,.266]];
 function free(x,z){
  if(topFloor)return x>=-.646&&x<=.095&&z>=.263&&z<=.622&&!(x<-.455&&z>.416)&&!(x>-.32&&x<-.069&&z>.299&&z<.424);
  return x>=-.69&&x<=.58&&z>=-.031&&z<=.475&&!blocks.some(([a,b,c,d],i)=>(i!==3||!phase)&&x>a&&x<b&&z>c&&z<d)
 }
-function reset(){
- p.set(-.215,.129,-.021);yaw=-.67;pitch=.035;phase=0;step=opening=jump=velocity=0;
- seen=[];boxOpen=guide=topFloor=climb=false;lid.rotation.x=0;
+// Each step has a safe approach point on the correct side of the furniture.
+const stops=[[-.306,.083],[.447,.277],[-.086,.07],[-.16,.274],[-.42,.373],[-.36,.279],[-.083,.28],[-.214,.461]];
+let extras=false,auto=false,path=[],routeKey='',lastRoute='',corner=0;
+function solve(id){
+ const [tx,tz]=stops[id],q=[{x:p.x,z:p.z}],used=new Set();
+ let end=q[0],best=Infinity;
+ for(let i=0;i<q.length;i++){
+  const a=q[i],d=Math.hypot(a.x-tx,a.z-tz);
+  if(d<best){best=d;end=a}
+  if(d<.011)break;
+  for(const [x,z] of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+   const u=a.x+x*.012,v=a.z+z*.012,key=Math.round(u*1000)*2000+Math.round(v*1000);
+   if(used.has(key)||!free(u,v)||!free(a.x,v)||!free(u,a.z))continue;
+   used.add(key);q.push({x:u,z:v,prev:a})
+  }
+ }
+ const list=[];
+ for(let t=end;t.prev;t=t.prev)list.unshift(t);
+ const out=[];
+ for(let a=q[0],i=0;i<list.length;){
+  let j=list.length-1;
+  for(;j>i;j--){
+   const b=list[j],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.004);
+   let ok=true;
+   for(let k=1;k<=n;k++)if(!free(a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n)){ok=false;break}
+   if(ok)break;
+  }
+  a=list[j];out.push({x:a.x,z:a.z});i=j+1
+ }
+ return out
+}
+const crumbs=Array.from({length:24},()=>{
+ const m=new T.Mesh(new T.OctahedronGeometry(.004),new T.MeshBasicMaterial({color:0xffdd83}));m.visible=false;scene.add(m);return m
+});
+function route(){
+ if(!active||modal||climb||film)return;if(phase===9){if(opening===1)finish();return}
+ if(near===targetId()){interact();return}
+ auto=!auto;routeKey='';guide=false;clearKeys()
+}
+function direct(dt,walking,dist){
+ const id=targetId(),target=pts[id],key=id+'-'+topFloor;
+ if(dist)auto=guide=false;
+ const here=Math.hypot(target.x-p.x,target.z-p.z)<=target.range;
+ if(walking&&(key!==routeKey||(!auto&&Math.hypot(p.x-lastRoute.x,p.z-lastRoute.z)>.038))){
+  routeKey=key;lastRoute=p.clone();path=here?[]:solve(id)
+ }
+ if(walking&&auto&&path.length){
+  const a=path[0],dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz);
+  const t=Math.min(1,dt*.206/Math.max(.00001,d));
+  p.x+=dx*t;p.z+=dz*t;step+=dt*12;
+  if(t===1)path.shift();
+ }
+ if(walking&&(auto||guide)){
+  const a=path[0]||target;
+  const ang=Math.atan2(a.x-p.x,a.z-p.z)-yaw;
+  const da=Math.atan2(Math.sin(ang),Math.cos(ang));
+  const desired=topFloor?.57:id===1&&!path.length?.52:.285;
+  yaw+=da*Math.min(1,dt*9);pitch+=(desired-pitch)*dt*7;
+  if(Math.abs(da)<.025&&Math.abs(desired-pitch)<.024){guide=false;if(!path.length)auto=false}
+ }
+ for(const m of crumbs)m.visible=false;
+ if(!walking||phase===9||here)return;
+ let n=0,a=p;
+ for(const b of path){
+  const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.04);
+  for(let j=1;j<=count&&n<crumbs.length;j++){
+   const m=crumbs[n++];m.visible=true;m.position.set(a.x+(b.x-a.x)*j/count,p.y+.007,a.z+(b.z-a.z)*j/count);m.scale.setScalar(1+.22*Math.sin(elapsed*5-n))
+  }
+  a=b
+ }
+}
+function reset(){extras=false;auto=guide=false;routeKey="";
+ p.set(-.215,.129,-.021);yaw=-.42;pitch=.285;phase=0;step=opening=jump=velocity=0;
+ seen=[];boxOpen=guide=topFloor=climb=false;
 }
 reset();
 try{saveData=JSON.parse(localStorage.getItem(slot))}catch{}
@@ -176,45 +273,100 @@ function say(text){
  clearTimeout(say.timer);$('intro').textContent=text;say.timer=setTimeout(()=>$('intro').textContent='',3800);
 }
 function message(title,body,label='收起',done,pic=false,opts={}){
- clearKeys();say('');$('prompt').style.display='none';modal=true;$('dialog').style.display='grid';$('picture').hidden=!pic;
+ auto=false;clearKeys();say('');$('picture').src=sheet.toDataURL();$('prompt').style.display='none';modal=true;$('dialog').style.display='grid';$('picture').hidden=!pic;
  $('kind').textContent=active?(topFloor?'阁楼　／　书桌上':'阁楼　／　地板上'):'未完成　／　序章';
  $('title').textContent=title;$('body').textContent=body;$('next').textContent=label;
  $('choices').replaceChildren();document.querySelector('article').scrollTop=0;
- const close=()=>{modal=false;$('dialog').style.display='none'};
+ const close=()=>{$('dialog').classList.remove('spread');modal=false;$('dialog').style.display='none'};
  $('next').onclick=()=>{close();done?.()};
  for(const [name,fn] of Object.entries(opts)){
   const b=document.createElement('button');b.textContent=name;b.onclick=()=>{close();fn()};$('choices').append(b)
  }
 }
+let film=null;
+const shots=[
+ [0,'小时候，我跟同桌小宇说，我要在阁楼开个博物馆。',330],
+ [4,'他说要当第一个观众。我答应给他做张票。',392],
+ [8,'搬家那天，票才做了一半。今天回来收拾东西……',294],
+ [12,'等等，我怎么还没桌腿高？',440],
+ [15,'桌脚那张画，好像是我画的。',494]
+];
+function beginFilm(){
+ film={t:0,shot:-1};$('cinema').hidden=false;$('hud').style.display='none';clearKeys();
+}
+function endFilm(skip){
+ if(!film)return;
+ if(skip){p.set(-.215,.129,-.021);yaw=-.42;pitch=.285}
+ film=null;clearKeys();drag=null;routeKey='';$('cinema').hidden=true;$('hud').style.display='block';save()
+}
+$('skip').onclick=()=>endFilm(true);
+function sequence(dt){
+ const f=film;f.t+=dt;
+ const t=f.t,idx=shots.findLastIndex(s=>s[0]<=t);
+ if(idx!==f.shot){f.shot=idx;tone(shots[idx][2]);$('subtitle').textContent=shots[idx][1]}
+ const u=clamp((t-shots[idx][0])/4,0,1);
+ const part=t%4;
+ $('cut').style.opacity=t<12.5?String(Math.max(0,1-Math.min(part,4-part)*3.3)):0;
+ $('line').style.width=Math.min(100,t/18*100)+'%';
+ for(const m of crumbs)m.visible=false;
+ page.visible=token.visible=true;hinge.rotation.y=.87;glow.intensity=.26;
+ avatar.visible=shadow.visible=false;
+ if(t<12){
+  camera.near=idx===1?.31:.006;camera.zoom=idx===1&&camera.aspect>1.2?1.27:1;camera.updateProjectionMatrix();
+  if(idx===0){camera.position.set(-.055-.095*u,.633-.048*u,.041);camera.lookAt(-.217,.518,.391)}
+  if(idx===1){camera.position.set(.45+.105*u,.684-.045*u,.235);camera.lookAt(.505,.25,.49)}
+  if(idx===2){camera.position.set(-.245+.045*u,.212+.018*u,.286+.102*u);camera.lookAt(-.234,.23,.68)}
+ }else{
+  const w=clamp((t-14.6)/1.45,0,1);
+  p.set(-.215-.084*w,.129,-.021+.104*w);
+  yaw=-.24-.435*clamp((t-13.2)/1.5,0,1);pitch=.13+.285*clamp((t-12)/4,0,1);
+  if(w>0&&w<1)step=14*w;
+  follow(dt,w>0&&w<1);
+ }
+ if(t>=18)endFilm(false);
+}
 function start(resume){
  if(!ready)return;reset();
  if(resume&&saveData){
   const s=saveData;topFloor=s.topFloor;phase=s.phase;
-  if(free(s.x,s.z)){p.set(s.x,topFloor?.445:.129,s.z);yaw=s.yaw;pitch=s.pitch;seen=s.seen;boxOpen=s.boxOpen;opening=phase===9?1:0}else reset()
+  if(free(s.x,s.z)){p.set(s.x,topFloor?.445:.129,s.z);yaw=s.yaw;pitch=clamp(s.pitch,.18,.72);seen=s.seen;boxOpen=s.boxOpen;opening=phase===9?1:0}else reset()
  }
  active=true;$('cover').style.display='none';$('hud').style.display='block';
- say(resume?'接着找吧。':'刚才还在收拾阁楼……怎么连凳子都够不着了？');
- reach=.72;tone(330);save();
+ say('');
+ reach=.72;save();if(!resume)beginFilm();else tone(330);
 }
-function pause(){
- if(!active||modal||climb)return;
+function pause(){auto=false;
+ if(!active||modal||climb||film)return;
  save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
  $('continue').hidden=false;$('start').textContent='重新开始';
 }
 function advance(i){phase=i;save();tone(520);guide=true}
-function ladder(){
+function ladder(){auto=false;
  clearKeys();guide=false;velocity=jump=0;
  climb={from:p.clone(),time:0,yaw,pitch};say(topFloor?'扶稳，慢慢下。':'一格、两格……还好没把这架模型梯扔掉。');
+}
+function previewBox(){
+ const lens=new T.PerspectiveCamera(39,1.6,.31,2);
+ lens.position.set(.502,.668,.235);lens.lookAt(.505,.245,.487);
+ const pic=document.createElement('canvas');pic.width=720;pic.height=450;
+ const w=Math.min(canvas.width,canvas.height*1.6),h=w/1.6;
+ const old=avatar.visible;avatar.visible=false;
+ r.setViewport(0,0,w/r.getPixelRatio(),h/r.getPixelRatio());r.clear();r.render(scene,lens);
+ pic.getContext('2d').drawImage(canvas,0,canvas.height-h,w,h,0,0,720,450);
+ r.setViewport(0,0,innerWidth,innerHeight);avatar.visible=old;
+ $('picture').hidden=false;$('picture').src=pic.toDataURL()
 }
 function box(){
  boxOpen=true;save();
  const opts={
+ '看看半只恐龙':()=>{if(!seen.includes(10))seen.push(10);save();message('纸箱里的半只恐龙','肚子上还露着一块报纸。小宇说拿它当镇馆之宝。','再翻翻',box)},
  '翻过合照':()=>{if(!seen.includes(13))seen.push(13);save();message('春游那天','小宇把眼睛闭上了。背面还有他写的字。\n“这张不要贴！我再去问老师要一张。”','再翻翻',box)},
  '拆开小纸条':()=>{if(!seen.includes(14))seen.push(14);save();message('折了四次的纸条','“你说你房间有个博物馆，我怎么没看见？下次让我第一个进去。”\n\n落款是小宇。','再翻翻',box)},
  '拿起纸星星':()=>{if(phase===1){advance(2);message('一张没写完的票','星星背面写着“给小宇，第一张”。\n我想起来了。那天把画本往桌上一搁，就跟着妈妈去搬家了。\n\n桌边那架小木梯，应该能爬。','去找木梯')}else message('纸星星','背面写着“给小宇，第一张”。我好像还画了张图。')}
  };
+ if(phase===1){const first=opts["拿起纸星星"];delete opts["拿起纸星星"];message("椅子旁的纸箱","那颗黄色的纸星星就夹在照片和纸条中间。","先放下",null,false,{"拿起纸星星":first,...opts});previewBox();return}
  if(phase===0)delete opts['拿起纸星星'];if(phase>=2)delete opts['拿起纸星星'];
- message('我的零碎盒','以前装饼干的。难怪找不到，这些东西我全塞一块儿了。','先放下',null,false,opts)
+ message('椅子旁的纸箱',phase===1?'找到了！那颗黄星星就夹在照片和纸条中间。':'照片和纸条都还在。','先放下',null,false,opts);previewBox()
 }
 function stamps(c,count,sketch=false){
  c.lineWidth=5;c.lineJoin='round';c.lineCap='round';
@@ -265,11 +417,11 @@ function puzzle(sequence=[]){
  message('补上三枚图章','画本里夹着一句话。\n“从左往右盖，别又把船盖倒啦。”','再看看',null,false,Object.fromEntries(['星星','小船','铅笔'].map(s=>[s,()=>pick(s)])));showTicket(sequence.length)
 }
 function interact(){
- if(!active||modal||climb||near==null)return;
+ if(!active||modal||climb||film)return;if(near==null){route();return}
  reach=1;guide=false;tone(370);
  if(!seen.includes(near))seen.push(near);save();
  switch(near){
- case 0:advance(1);return message('画纸背面','“小宇的票在星星盒里。别又忘了。”\n\n这字是我写的。星星盒……是以前装饼干的那个吧？','把画纸折好',null,true);
+ case 0:advance(1);return message('画纸背面','“给小宇的票还差一颗星星。”\n\n我记得剪过一颗黄色的。搬家那天，跟照片一起塞进了椅子旁的纸箱。','把画纸折好',null,true);
  case 1:return box();
  case 2:if(phase<2)return message('模型梯','上面是我的画本。先把给小宇的东西找齐。','看看附近',()=>guide=true);
  if(phase===2)advance(3);return ladder();
@@ -292,28 +444,72 @@ function interact(){
  }
 }
 function finish(){message('第一位观众','门底下又滑出一张纸，是春游那天的合照。这回小宇睁着眼。\n\n“说好了啊，第一张票给我。我把没做完的恐龙也带来了。”\n\n我拉开门。博物馆今天开张了。','回到标题',pause)}
-function journal(){if(climb)return;
- const notes=['画纸背面写着，票在星星盒里。','拿到了给小宇的纸星星。','木梯通向桌上的画本。','撕掉的那页留下了压痕。','台灯照出了凹印。','拓印顺序是小船、铅笔、星星。','邀请函补好了。','把票塞进小门。','小宇收到了第一张票。'];
- message('随身本',notes.slice(0,phase).slice(-3).join('\n')+'\n\n下一步　'+goal()+'\n额外发现　'+[8,9,10,11,12,13,14].filter(i=>seen.includes(i)).length+' / 7','合上',null,false,{'看向目标':()=>guide=true,...(phase?{'查看画纸':()=>message('桌下的小门','右下角的箭头指着门环。','收好',null,true)}:{})})
+
+const paper=document.createElement('canvas');paper.width=paper.height=380;
+const pc=paper.getContext('2d');
+for(let i=0;i<85000;i++){
+ pc.fillStyle=Math.random()<.6?'#582f0c0a':'#fffef629';pc.fillRect(Math.random()*380,Math.random()*380,Math.random()*2,.9);
 }
+for(let i=0;i<370;i++){pc.fillStyle='#602b1419';pc.fillRect(Math.random()*380,Math.random()*380,Math.random()*5,.9)}
+document.documentElement.style.setProperty('--fiber','url('+paper.toDataURL()+')');
+const objects=[
+ ['画纸','桌脚有张画，翻过来看看。','M13 23L75 11 87 67 24 80Z M26 40L68 32 71 36 27 44Z M31 43L36 65 M65 37L70 57 M44 64L42 54Q44 43 53 51L56 62 M37 36L37 29 48 30 56 25 58 33Z'],
+ ['旧纸箱','绕过高背椅，去纸箱里拿那颗黄星星。','M18 34L56 22 85 32 47 49Z M18 34L7 46 34 62 47 49 58 60 95 45 85 32 M18 53L19 69 48 84 83 69 85 50 M48 53V84 M20 34L14 23 30 20 M72 26L85 19 85 31 M34 39L26 14 34 11 44 36 M46 37L51 13 72 17 68 36 M58 27L63 23 68 30'],
+ ['木梯','回到书桌前，爬上靠在桌边的小木梯。','M14 72L44 7 49 9 19 75Z M54 80L76 14 81 16 59 83Z M43 17L74 23 73 27 41 21Z M36 32L69 38 68 42 34 36Z M30 45L64 51 63 55 28 49Z M23 60L59 66 58 70 21 64Z'],
+ ['画本','翻开桌上摊着的画本，看看那页凹印。','M8 25Q31 13 50 28Q66 16 89 20L94 66Q69 63 51 75Q29 64 6 72Z M50 28L51 75 M10 66Q25 60 46 68 M55 68Q70 57 89 61 M16 34Q28 27 43 34 M17 42L34 41 M59 52L70 34 82 50Z'],
+ ['台灯','去水彩盒后面，拨动台灯的开关。','M48 20L76 13 81 19 61 66 M56 65L74 21 54 27 M39 21Q31 13 21 29L13 38 48 54 49 31Z M14 39Q21 47 47 54 M21 44Q19 57 35 49 M42 66Q59 60 78 67L82 74Q59 81 38 73Z M24 56L19 65 M10 47L4 50 M36 61L36 69'],
+ ['铅笔','拿起短铅笔，在三个圆圈上来回涂。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
+ ['邀请函','回画本盖章。顺序是小船、铅笔、星星。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
+ ['纸星星','收好票，从刚才的木梯下去。','M49 6L61 33 92 35 68 55 74 82 49 67 22 81 29 53 7 32 38 31Z M49 6L49 47 92 35 M22 81L49 47 74 82 M7 32L49 47'],
+ ['小门','把第一张票递给门后的小宇。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
+];
+function drawing(i){
+ const d=objects[i][2];
+ return '<svg viewBox="0 0 100 90" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 79Q53 72 90 79M20 82L72 80" opacity=".32"/><path d="'+d+'" fill="currentColor" fill-opacity=".09"/><path d="'+d+'" transform="translate(1.3 -1) rotate(1 50 45)" opacity=".35" stroke-width=".8"/></svg>'
+}
+function journal(){
+ if(!active||climb||film||modal)return;
+ const current=Math.min(8,phase);
+ message('','','合上');$('dialog').classList.add('spread');
+ const left=$('album');left.replaceChildren();
+ function select(i){
+  const [title,tip]=objects[i];
+  $('kind').textContent=i<phase?'已完成　✓':'第 '+(i+1)+' 步　／　共九步';
+  $('sketch').innerHTML=drawing(i);$('title').textContent=title;
+  $('body').textContent=i<phase?['画后写着，纸星星和照片装在一起。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','那张被撕掉的票还留着印子。','灯一开，纸上的凹印就看清了。','拓出了小船、铅笔和星星。','给小宇的第一张票做好了。','我把票带下了桌。','小宇收到了邀请函。'][i]:tip;
+  for(const [n,b] of [...left.children].entries())b.classList.toggle('selected',n===i);
+  $('choices').replaceChildren();
+  const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
+  add(i===current?(phase===9?'重看结局':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
+  if(i===0&&phase)add('查看画纸',()=>{$('next').click();message('桌下的小门','我连门环都画上了。','收好',null,true)})
+ }
+ objects.forEach(([name],i)=>{
+  const b=document.createElement('button');b.disabled=i>current;b.setAttribute('aria-label',b.disabled?'尚未发现':name);
+  b.innerHTML=drawing(i)+'<span>'+(b.disabled?'？':name)+'</span>';b.onclick=()=>{tone(392);select(i)};left.append(b)
+ });
+ $('more').textContent=(extras?'关闭额外探索':'开启额外探索')+'　'+[8,9,10,11,12,13,14].filter(i=>seen.includes(i)).length+' / 7';
+ $('more').onclick=()=>{extras=!extras;$('next').click();say(extras?'转向纸团、木箱、颜料或草稿，按 E 查看。':'只显示当前任务。')};
+ select(current)
+}
+$('fold').onclick=()=>$('next').click();
 $('journal').onclick=journal;$('start').onclick=()=>start(false);$('continue').onclick=()=>start(true);
-$('pause').onclick=pause;$('prompt').onclick=interact;$('goal').onclick=()=>guide=true;
-$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，靠近物品按 E。F 转向目标，J 查看随身本，Esc 暂停。\n\n手机可点左上角任务转向，点右下角提示互动。','返回',null,false,{[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
+$('pause').onclick=pause;$('prompt').onclick=interact;$('goal').onclick=$('help').onclick=route;
+$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点左上角任务也可以自动带路。走到后点互动提示。','返回',null,false,{[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
 function leap(){if(active&&!climb&&!modal&&jump===0)velocity=.425}
 $('jump').onclick=leap;
 onkeydown=e=>{
- if(e.repeat)return;
+ if(e.repeat)return;if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
  if(e.code==='Escape'&&modal){$('next').click();return}
  if(climb)return;
  if(modal){if(e.target.tagName==='BUTTON'&&e.code==='Enter')return;if(['Enter','KeyE','Space'].includes(e.code)){e.preventDefault();$('next').click()}return}
  if(!active)return;
  if(e.code==='Space'){e.preventDefault();leap()}else if(e.code==='KeyJ')journal();else if(e.code==='Escape')pause();
  else if(e.code==='KeyE')interact();
- else if(e.code==='KeyF')guide=true;
+ else if(e.code==='KeyF')route();
  else keys[e.key.toLowerCase()]=true;
 };
 onkeyup=e=>keys[e.key.toLowerCase()]=false;onblur=clearKeys;
-onpagehide=()=>{if(active)save()};
+onpagehide=()=>{if(active&&!film)save()};
 for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true};
  b.onlostpointercapture=()=>keys[b.dataset.key]=false;
@@ -322,80 +518,64 @@ let drag;
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e};
 canvas.onlostpointercapture=()=>drag=null;
 canvas.onpointermove=e=>{
- if(climb||!drag||!active||modal)return;
- guide=false;yaw-=(e.clientX-drag.clientX)*4.4/innerWidth;
- pitch=clamp(pitch-(e.clientY-drag.clientY)*3/innerHeight,-1.36,1.34);drag=e;
+ if(film||climb||!drag||!active||modal)return;
+ auto=guide=false;yaw-=(e.clientX-drag.clientX)*4.4/innerWidth;
+ pitch=clamp(pitch+(e.clientY-drag.clientY)*1.8/innerHeight,.12,.88);drag=e;
 };
-function update(dt){
+function update(dt){if(film){elapsed+=dt;sequence(dt);return}
  const walking=active&&!modal&&!climb&&!(phase===9&&opening<1);
  const dx=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft));
  const dz=Number(!!(keys.w||keys.arrowup))-Number(!!(keys.s||keys.arrowdown));
  const dist=Math.hypot(dx,dz),speed=.215*dt/(dist||1);
  if(walking&&dist){
   const x=p.x+(Math.sin(yaw)*dz-Math.cos(yaw)*dx)*speed,z=p.z+(Math.cos(yaw)*dz+Math.sin(yaw)*dx)*speed;
-  if(free(x,p.z))p.x=x;if(free(p.x,z))p.z=z;step+=dt*10;
+  if(free(x,p.z))p.x=x;if(free(p.x,z))p.z=z;step+=dt*12;
  }
  elapsed+=dt;dusts.position.y=Math.sin(elapsed*.39)*.028;
  const target=pts[targetId()];
  if(walking){
   velocity-=1.95*dt;jump=Math.max(0,jump+velocity*dt);if(!jump)velocity=0;
-  if(guide){
-   const x=target.x-p.x,z=target.z-p.z;
-   const diff=Math.atan2(x,z)-yaw;
-   const da=Math.atan2(Math.sin(diff),Math.cos(diff));
-   const dy=clamp(Math.atan2(target.y-p.y-.099,Math.max(.09,Math.hypot(x,z))),-1.04,.85)-pitch;
-   yaw+=da*Math.min(1,dt*8);pitch+=dy*Math.min(1,dt*8);
-   if(Math.abs(da)+Math.abs(dy)<.018)guide=false;
-  }
  }
+ direct(dt,walking,dist);
  if(climb){
   climb.time+=dt;
   const t=Math.min(1,climb.time/2.5),a=topFloor?1-t:t,u=clamp((a-.16)/.65,0,1);
   const approach=Math.min(1,t*6);
-  p.lerpVectors(climb.from,new V(railX-(topFloor?.119*(1-clamp(a/.19,0,1)):0),.129+.316*u,.068+.138*u+.073*clamp((a-.81)/.19,0,1)),approach);
-  const aim=topFloor?Math.PI:0;
+  p.lerpVectors(climb.from,new V(railX-(topFloor?.119*(1-clamp(a/.19,0,1)):0),.129+.316*u,.106+.112*u+.061*clamp((a-.81)/.19,0,1)),approach);
+  const aim=0;
   yaw=climb.yaw+Math.atan2(Math.sin(aim-climb.yaw),Math.cos(aim-climb.yaw))*approach;
   pitch=T.MathUtils.lerp(climb.pitch,topFloor?-.69:.52-.85*clamp((a-.64)/.36,0,1),approach);
-  if(t===1){climb=null;topFloor=!topFloor;if(!topFloor&&phase===7)advance(8);guide=true;save();tone(396)}
+  if(t===1){pitch=.32;climb=null;topFloor=!topFloor;if(!topFloor&&phase===7)advance(8);guide=true;save();tone(396)}
  }
  page.visible=phase===0||!active;
- lid.rotation.x+=((boxOpen?-1.65:0)-lid.rotation.x)*dt*6;token.visible=phase<2;
+ token.visible=phase<2;
  glow.intensity=active&&phase<5?.084:.28;
  if(phase===9&&opening<1&&active&&!modal){
   opening=Math.min(1,opening+dt*.57);if(opening===1)finish()
  }
  hinge.rotation.y= .87-opening*1.31;portal.intensity=.002+opening*.067;
- const bob=walking&&dist?Math.sin(step)*.002:0;
- camera.position.set(p.x,p.y+.099+bob+jump,p.z);
- camera.rotation.set(pitch,Math.PI+yaw,0,'YXZ');
- camera.updateMatrixWorld();
- if(!active){camera.position.set(-.024,.591,.049);camera.rotation.set(-.15,Math.PI-.35,0,"YXZ")}
- const k=Math.min(1,eye.aspect/1.24);
- reach=Math.max(0,reach-dt*.75);
- for(const {hand,side} of arms){
-  hand.position.set(-side*.139*k*k,-.092*k+bob*1.4+reach*.02*k,-.177*k-reach*.017*k);
-  hand.scale.setScalar(k*k*.97);
- }
- near=null;if(!walking){$('pin').hidden=true;$('prompt').style.display='none'}
+ follow(dt,walking&&(dist||auto));
+ near=null;if(climb)$('help').textContent=topFloor?'正在下梯…':'正在上梯…';if(!walking){$('pin').hidden=true;$('prompt').style.display='none'}
  if(walking){
-  let best=9;
-  pts.forEach((t,i)=>{
-   if(i===1&&!phase)return;if(t.up!==topFloor||(i===0&&phase>0))return;
-   const x=t.x-p.x,z=t.z-p.z,d=Math.hypot(x,z);
-   if(d<t.range&&d-(i===targetId()?.135:0)<best&&(x*Math.sin(yaw)+z*Math.cos(yaw)>d*.34||d<.057)){near=i;best=d-(i===targetId()?.135:0)}
-  });
-  $('chapter').textContent=topFloor?'阁楼  /  书桌':'序章  /  阁楼';
+  const id=targetId(),arrived=Math.hypot(target.x-p.x,target.z-p.z)<=target.range;
+  if(arrived&&!auto)near=id;
+  else if(!auto&&extras){
+   for(const i of [8,9,11,12,1]){
+    const a=pts[i],x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
+    if(a.up===topFloor&&(i!==1||phase>=2)&&d<a.range&&x*Math.sin(yaw)+z*Math.cos(yaw)>d*.87){near=i;break}
+   }
+  }
+  $('chapter').textContent=(topFloor?'书桌':'阁楼')+'　·　第 '+Math.min(phase+1,9)+' / 9 步';
   $('goal').textContent=goal();
+  $('help').textContent=auto?'带路中 · 点击停止':arrived?'按 E 或点下方提示':'点这里带路  /  F';
   $('prompt').style.display=near==null?'none':'block';
-  if(near!=null)$('prompt').textContent='E　'+(near===7&&phase>=8?'递出邀请函':pts[near].name);
+  if(near!=null)$('prompt').textContent=(near===id?'E　':'额外发现 · E　')+(near===7?'递出邀请函':near===3&&phase===6?'给邀请函盖章':pts[near].name);
   const loc=new V(target.x,target.y,target.z).project(camera);
   $('pin').hidden=phase===9||loc.z>1||loc.z<0||Math.abs(loc.x)>.97||Math.abs(loc.y)>.94;
   $('pin').style.left=(50+loc.x*50)+'%';$('pin').style.top=(50-loc.y*50)+'%';
  }
 }
-function render(){
- r.clear();r.render(scene,camera);if(active){r.clearDepth();r.render(hands,eye)}
-}
+function render(){r.clear();r.render(scene,camera)}
 const clock=new T.Clock();
 function loop(){update(Math.min(.05,clock.getDelta()));render();requestAnimationFrame(loop)}
 const loader=new GLTFLoader(),progress={};
@@ -407,7 +587,7 @@ function load(name){
 }
 Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  scene.add(a.scene);a.scene.updateMatrixWorld(true);
- sleeves(h.scene);
+ character(h.scene);
  a.scene.traverse(o=>{if(/small.?door/i.test(o.name))door=o});
  hinge=new T.Group();scene.add(hinge);hinge.position.set(-.17,.132,.712);
  if(door)hinge.attach(door);
