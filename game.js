@@ -144,15 +144,65 @@ for(const dx of [-.053,.053]){
  }
 }
 const bx=.505,bz=.478;
-function star(x,y,z,size){
- const shape=new T.Shape();
- for(let i=0;i<10;i++){
-  const a=i*Math.PI/5,r=size*(i%2?.46:1);
-  shape[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r);
+// Dry pencil: repeated imperfect outlines, slanted broken hatching, paper flecks.
+function ink(c,seed){
+ let s=seed;const rnd=()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
+ function draw(points,color,fill='',width=2){
+  const path=new Path2D();
+  for(const [x,y] of points)path.lineTo(x,y);
+  c.save();c.lineCap=c.lineJoin='round';
+  if(fill){
+   path.closePath();c.fillStyle=fill;c.globalAlpha=.48;c.fill(path);c.save();c.clip();
+   for(let i=0;i<155;i++){
+    const x=rnd()*180-90,y=rnd()*180-90;
+    c.strokeStyle=i%7?fill:color;c.globalAlpha=i%7?.72:.18;c.lineWidth=1+rnd()*4;
+    c.beginPath();c.moveTo(x-29,y+18);c.quadraticCurveTo(x,y+2,x+24,y-18-rnd()*7);c.stroke()
+   }
+   c.restore()
+  }
+  for(let n=0;n<3;n++){
+   c.beginPath();c.strokeStyle=color;c.lineWidth=width*(n?.49:1);c.globalAlpha=n?.45:.89;
+   for(let k=0;k<points.length;k++){
+    const [x,y]=points[k],a=points[k-1]||points[0];
+    if(!k)c.moveTo(x,y);else c.quadraticCurveTo((a[0]+x)/2+rnd()*4-2,(a[1]+y)/2+rnd()*4-2,x+rnd()*2-1,y+rnd()*2-1)
+   }c.stroke()
+  }c.restore()
  }
- shape.closePath();
- const m=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.002,bevelThickness:.001,bevelSize:.001,bevelSegments:1}),new T.MeshStandardMaterial({color:0xeac068,metalness:0,roughness:.94,map:timber}));
- m.position.set(x,y,z);m.rotation.x=-Math.PI/2;scene.add(m);return m
+ return {draw,rnd}
+}
+const silhouette=[[2,-56],[17,-18],[56,-14],[26,12],[36,53],[-2,31],[-40,49],[-29,9],[-58,-18],[-16,-19],[2,-56]];
+function motif(c,i,gray=false){
+ const {draw}=ink(c,212+i),outline=gray?'#695740':'#654028',tint=a=>gray?'#a29680':a;
+ if(i===2){
+  draw(silhouette,outline,tint('#efb238'),2.6);
+  for(let j=0;j<10;j+=2)draw([silhouette[j],[0,4],silhouette[j+1]],tint('#b26a29'),tint('#f9da75'),.92);
+  draw([[-47,-14],[-15,-15],[-6,-33]],'#fff0b1','',2)
+ }else if(i===0){
+  draw([[-49,11],[47,8],[28,32],[-30,34],[-49,11]],outline,tint('#397f87'));
+  draw([[-5,6],[-5,-51],[-41,5],[-5,6]],outline,tint('#e8ab54'));
+  draw([[3,3],[4,-37],[35,2],[3,3]],outline,tint('#c36a4c'));
+  for(const y of [39,45])draw([[-45,y],[-26,y-3],[-6,y+1],[16,y-4],[39,y]],tint('#407681'))
+ }else{
+  c.save();c.rotate(.76);
+  draw([[-14,34],[-14,-49],[13,-49],[14,34],[0,57],[-14,34]],outline,tint('#df8b50'));
+  draw([[-14,34],[-4,31],[3,35],[14,34],[0,57],[-14,34]],outline,tint('#ffe1a9'));
+  draw([[-4,50],[0,57],[5,49],[-4,50]],outline,outline);
+  draw([[-14,-32],[14,-33],[13,-48],[-14,-49],[-14,-32]],outline,tint('#a04c42'));
+  draw([[-6,29],[-5,-30],[6,-31],[6,31]],outline,tint('#f9cf6d'),1.3);c.restore()
+ }
+}
+function flecks(c,w,h){
+ const {rnd}=ink(c,322);
+ for(let k=0;k<w*h*.17;k++){c.fillStyle=k%3?'#fff4cd55':'#69381129';c.fillRect(rnd()*w,rnd()*h,rnd()*3,.4+rnd())}
+}
+function star(x,y,z,size){
+ const el=document.createElement('canvas');el.width=el.height=384;const c=el.getContext('2d');
+ c.save();c.translate(192,192);c.scale(3,3);motif(c,2);c.restore();c.globalCompositeOperation='source-atop';flecks(c,384,384);
+ const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace;
+ const shape=new T.Shape(silhouette.map(([u,v])=>new T.Vector2(u*size/58,-v*size/58)));
+ const m=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.0014,bevelEnabled:false}),new T.MeshStandardMaterial({color:0xd39a49,roughness:.98}));
+ const top=new T.Mesh(new T.PlaneGeometry(size*128/58,size*128/58),new T.MeshStandardMaterial({map,alphaTest:.22,roughness:1}));
+ top.position.z=.00155;m.add(top);m.position.set(x,y,z);m.rotation.x=-Math.PI/2;scene.add(m);return m
 }
 const token=star(.508,.286,.473,.035);
 const paperNote=solid(.514,.276,.488,.109,.003,.078,0xf1dcb2);paperNote.rotation.y=.28;
@@ -349,6 +399,7 @@ const crumbs=Array.from({length:24},()=>{
 });
 const rim=new V(.457,.286,.39);
 function mount(){
+ stopTalk();
  auto=guide=false;clearKeys();velocity=jump=buffer=grace=0;
  haul={from:p.clone(),to:perched?new V(.447,.129,.28):rim,time:0,down:perched,angle:yaw};
 }
@@ -430,32 +481,32 @@ let film=null;
 const scriptLines=["搬家那天，我把没做完的都塞进了纸箱。","没画完的画，没寄出去的信。","小宇说，干脆开个未完成博物馆吧。","哎？我怎么变这么小了？","那是我的旧纸箱！","是这个！我剪的那颗星星。","画本还在桌上。得爬上去看看。","慢点，别踩空了。","这一页怎么撕掉了？","拿铅笔蹭一蹭试试。","小船，铅笔，还有星星！","好了，未完成博物馆，第一张门票！","原来入口在桌子底下。","第一件展品，就摆这只没尾巴的恐龙吧。","我去看看那个纸箱。","还好有架小梯子。","好像盖反了。再来一次。"];
 let voiceOn=true,voiceNode=null;
 try{voiceOn=localStorage.getItem('attic-voice')!=='off'}catch{}
-function stopTalk(){
+let lastCue=-1;
+function stopTalk(clear=true){
  if(voiceNode){voiceNode.onended=null;voiceNode.stop();voiceNode=null}
- $('spoken').hidden=true
+ if(clear){$('spoken').hidden=true;lastCue=-1}
 }
 function talk(i){
- stopTalk();
+ stopTalk();lastCue=i;
  if(!film){$('spoken').textContent=scriptLines[i];$('spoken').hidden=false}
- if(!voiceOn||!window.atticSpeech||!window.AudioContext){
-  const old=++talk.counter;setTimeout(()=>{if(old===talk.counter)$('spoken').hidden=true},3400);return
- }
- ++talk.counter;
+ if(!voiceOn||!window.atticSpeech||!window.AudioContext)return;
  try{
   ac??=new AudioContext();ac.resume();
-  const raw=atob(window.atticSpeech[i]),buf=ac.createBuffer(1,raw.length/2,16000);
+  const raw=atob(window.atticSpeech[i]),buf=ac.createBuffer(1,raw.length/2,24000);
   const out=buf.getChannelData(0);
   for(let k=0;k<out.length;k++)out[k]=((raw.charCodeAt(2*k)|(raw.charCodeAt(2*k+1)<<8))<<16)/2147483648;
-  const node=ac.createBufferSource();node.buffer=buf;node.playbackRate.value=1.085;node.connect(ac.destination);
-  voiceNode=node;node.onended=()=>{if(voiceNode===node){voiceNode=null;$('spoken').hidden=true}};node.start()
- }catch{say(scriptLines[i])}
+  const node=ac.createBufferSource();node.buffer=buf;
+  const gain=ac.createGain();gain.gain.value=1.23;
+  node.connect(gain);gain.connect(ac.destination);
+  voiceNode=node;node.onended=()=>{if(voiceNode===node)voiceNode=null};node.start()
+ }catch{voiceNode=null}
 }
-talk.counter=0;
 function switchVoice(){
  voiceOn=!voiceOn;try{localStorage.setItem('attic-voice',voiceOn?'on':'off')}catch{}
- stopTalk();$('sound').textContent=voiceOn?'声':'静';$('sound').title=voiceOn?'关闭对白':'开启对白';
- if(voiceOn)talk(14)
+ stopTalk(false);$('sound').textContent=voiceOn?'声':'静';$('sound').title=voiceOn?'关闭对白':'开启对白';
+ if(voiceOn&&lastCue>=0)talk(lastCue)
 }
+$('spoken').onclick=()=>{if(lastCue>=0){if(!voiceOn)switchVoice();else talk(lastCue)}};
 $('sound').onclick=switchVoice;$('sound').textContent=voiceOn?'声':'静';
 const dialogue={'椅子旁的纸箱':5,'一张没写完的票':6,'星期六，晴':8,'灯亮了':9,'拓出来了':10,'第一张门票':11,'桌下的检票口':12,'未完成博物馆开门了':13,'顺序不太对':16};
 const shots=[0,4,8,12,15].map((t,i)=>[t,scriptLines[i],330+i*30]);
@@ -465,7 +516,7 @@ function beginFilm(){if(window.AudioContext){ac??=new AudioContext();ac.resume()
 function endFilm(skip){
  if(!film)return;stopTalk();
  if(skip){p.set(-.2,.129,-.012);yaw=1.55;pitch=.285}
- film=null;clearKeys();drag=null;routeKey='';$('cinema').hidden=true;$('hud').style.display='block';save()
+ film=null;clearKeys();drag=null;routeKey='';$('cinema').hidden=true;$('hud').style.display='block';save();talk(14)
 }
 $('skip').onclick=()=>endFilm(true);
 function sequence(dt){
@@ -502,14 +553,14 @@ function start(resume){
  }
  active=true;$('cover').style.display='none';$('hud').style.display='block';
  say('');
- reach=.72;bag();save();if(!resume)beginFilm();else tone(330);
+ reach=.72;bag();save();if(!resume)beginFilm();else {tone(330);if(phase===1&&!perched)talk(14)}
 }
 function pause(){auto=false;
  if(!active||modal||haul||climb||film)return;
  stopTalk();save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
  $('continue').hidden=false;$('start').textContent='重新开始';
 }
-function advance(i){chosen='';phase=i;bag();save();tone(520);guide=true}
+function advance(i){stopTalk();chosen='';phase=i;bag();save();tone(520);guide=true}
 function ladder(){auto=false;
  clearKeys();guide=false;velocity=jump=buffer=grace=0;
  climb={from:p.clone(),time:0,yaw,pitch};talk(topFloor?7:15);
@@ -538,25 +589,37 @@ function box(){
  if(phase===0)delete opts['拿起纸星星'];if(phase>=2)delete opts['拿起纸星星'];
  message('椅子旁的纸箱',phase===1?'找到了！那颗黄星星就夹在照片和纸条中间。':'照片和纸条都还在。','先放下',null,false,opts);previewBox()
 }
-function stamps(c,count,sketch=false){
- c.lineWidth=5;c.lineJoin='round';c.lineCap='round';
- for(let i=0;i<3;i++){
-  c.save();c.translate(126+i*224,134);c.rotate([-.1,.05,.12][i]);
-  c.strokeStyle=i>=count?'#b49566':sketch?'#574e45':['#276573','#9a442e','#97641c'][i];
-  c.beginPath();c.arc(0,0,75,0,7);c.stroke();
-  if(i<count){
-   c.beginPath();c.arc(0,0,66,0,7);c.stroke();
-   if(i===0){c.stroke(new Path2D('M-44 17H44L25 36H-24Z M-5 6V-44L-36 6Z M6 5V-31L32 5Z'))}
-   if(i===1){c.stroke(new Path2D('M-36 36L-30 11 20 -39 39 -20 -11 30Z M-30 11L-11 30 M10 -29L29 -10 M-21 20L18 -19'))}
-   if(i===2){c.beginPath();for(let j=0;j<10;j++){let a=j*Math.PI/5,b=j%2?21:46;c.lineTo(Math.sin(a)*b,-Math.cos(a)*b)}c.closePath();c.stroke()}
-  }
-  c.restore();
- }
-}
 function ticket(n,rubbing=false){
  const el=document.createElement('canvas');el.width=700;el.height=268;const c=el.getContext('2d');
- c.fillStyle='#efdab0';c.fillRect(0,0,700,268);c.strokeStyle='#ab8153';c.lineWidth=3;c.strokeRect(10,10,680,248);c.setLineDash([4,8]);c.beginPath();for(let x of [238,462]){c.moveTo(x,12);c.lineTo(x,255)}c.stroke();c.setLineDash([]);
- stamps(c,n,rubbing);return el
+ const {draw,rnd}=ink(c,408);
+ const g=c.createRadialGradient(335,126,55,335,126,389);g.addColorStop(0,'#fff1cb');g.addColorStop(1,'#dab378');c.fillStyle=g;c.fillRect(0,0,700,268);
+ for(let j=0;j<2;j++){const t=9+j*6;draw([[t+8,t],[685,t+2],[690-t/2,252],[t,258-j*5],[t+2,t+4]],'#995433','',j?1:2)}
+ c.save();c.translate(350,46);c.fillStyle='#763c27';c.textAlign='center';c.font='bold 31px KaiTi,serif';
+ [...'未完成博物馆'].forEach((v,i)=>{c.save();c.translate((i-2.5)*37,rnd()*3);c.rotate((rnd()-.5)*.12);c.fillText(v,0,0);c.restore()});c.restore();
+ c.fillStyle='#905632';c.font='21px KaiTi,serif';c.fillText('入 场 券',39,47);c.fillText('№ 001',578,47);
+ for(let j=0;j<3;j++){
+  c.save();c.translate(126+224*j,134);c.rotate([-.09,.04,.09][j]);
+  const ring=[];
+  for(let k=0;k<=60;k++){const a=k*Math.PI/30;ring.push([Math.cos(a)*(74+rnd()*2),Math.sin(a)*(74+rnd()*2)])}
+  draw(ring,j>=n?'#bb9868':rubbing?'#7c7669':['#3b7979','#b56a49','#ac772d'][j],'',2);
+  if(j<n)motif(c,j,rubbing);
+  c.restore()
+ }
+ for(const x of [238,462])for(let y=67;y<220;y+=13)draw([[x,y],[x+1,y+6]],'#b78955','',1.6);
+ draw([[33,229],[78,224],[102,228],[170,224],[227,229],[270,224],[371,229],[466,223],[559,229],[667,224]],'#477575','',2.5);
+ for(let i=0;i<26;i++){const x=42+i*24;draw([[x,241],[x+7,238],[x+15,242]],'#b37049','',1.4)}
+ flecks(c,700,268);return el
+}
+function thumbnail(i){
+ const cv=document.createElement('canvas');cv.width=200;cv.height=180;const c=cv.getContext('2d');
+ c.translate(100,90);c.rotate(-.12);
+ if(i===7){c.scale(1.38,1.38);motif(c,2)}
+ else{
+ const {draw}=ink(c,97);draw([[-90,-53],[89,-53],[89,56],[-90,56],[-90,-53]],'#624028',i===6?'#efc784':'#fff2d7',5);
+ if(i===6){draw([[-65,-36],[64,-36],[63,36],[-66,36],[-65,-36]],'#a85432','',4);c.scale(.59,.59);motif(c,2)}
+ else for(let j=0;j<3;j++){c.save();c.translate((j-1)*55,0);c.scale(.42,.42);motif(c,j,true);c.restore()}
+ }
+ return '<img width="100%" height="100%" alt="" src="'+cv.toDataURL()+'">'
 }
 function showTicket(n){
  $('picture').hidden=false;$('picture').src=ticket(n).toDataURL()
@@ -637,6 +700,7 @@ const objects=[
  ['小门','在小门前选中门票，按 E 投入检票口。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
 ];
 function drawing(i){
+ if(i===6||i===7)return thumbnail(i);
  const d=objects[i][2];
  return '<svg viewBox="0 0 100 90" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 79Q53 72 90 79M20 82L72 80" opacity=".32"/><path d="'+d+'" fill="currentColor" fill-opacity=".09"/><path d="'+d+'" transform="translate(1.3 -1) rotate(1 50 45)" opacity=".35" stroke-width=".8"/></svg>'
 }
@@ -649,7 +713,7 @@ function bag(){
  for(let k=0;k<3;k++){
   const name=set[k],b=document.createElement('button');
   b.disabled=!name;b.classList.toggle('held',!!name&&chosen===name);
-  b.innerHTML=name?drawing({'纸星星':7,'拓印':3,'门票':6}[name])+'<span>'+name+'</span>':'<span>·</span>';
+  b.innerHTML=name?thumbnail({'纸星星':7,'拓印':3,'门票':6}[name])+'<span>'+name+'</span>':'<span>·</span>';
   b.title=name?'选择'+name:'空格位';
   b.onclick=()=>{
    if(!active||modal||haul||film||climb)return;
@@ -686,7 +750,7 @@ function journal(){
 $('fold').onclick=()=>$('next').click();
 $('journal').onclick=journal;$('start').onclick=()=>start(false);$('continue').onclick=()=>start(true);
 $('pause').onclick=pause;$('prompt').onclick=interact;$('goal').onclick=$('help').onclick=route;
-$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点左上角任务也可以自动带路。走到后点互动提示。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
+$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点字幕可以重听，静音时点字幕会恢复声音。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
 function leap(){if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
@@ -761,6 +825,7 @@ function update(dt){
  near=null;if(climb)$('help').textContent=topFloor?'正在下梯…':'正在上梯…';if(!walking){$('pin').hidden=true;$('prompt').style.display='none'}
  if(walking){
   const id=targetId(),arrived=closeTo(id);
+  if(arrived&&[14,7,15].includes(lastCue)&&!voiceNode)stopTalk();
   if(perched)near=phase===1?1:15;
   else if(arrived&&!auto)near=id;
   else if(!auto&&extras){
