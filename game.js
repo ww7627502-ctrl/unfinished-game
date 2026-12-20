@@ -122,7 +122,7 @@ function resize(){
  camera.aspect=a;
  camera.fov=a<1?70:55;
  camera.updateProjectionMatrix();
- r.setPixelRatio(Math.min(devicePixelRatio,1.5));r.setSize(innerWidth,innerHeight);
+ r.setPixelRatio(Math.min(Math.max(devicePixelRatio,matchMedia("(pointer:coarse)").matches?1:1.5),1.6,Math.max(.85,Math.sqrt(2200000/(innerWidth*innerHeight)))));r.setSize(innerWidth,innerHeight);
 }
 onresize=resize;resize();
 const grain=document.createElement('canvas');grain.width=512;grain.height=128;
@@ -571,7 +571,7 @@ function previewBox(){
  const pic=document.createElement('canvas');pic.width=720;pic.height=450;
  const w=Math.min(canvas.width,canvas.height*1.6),h=w/1.6;
  const old=avatar.visible;avatar.visible=false;
- r.setViewport(0,0,w/r.getPixelRatio(),h/r.getPixelRatio());r.clear();r.render(scene,lens);
+ r.setViewport(0,0,w/r.getPixelRatio(),h/r.getPixelRatio());illustrate(lens,w,h);
  pic.getContext('2d').drawImage(canvas,0,canvas.height-h,w,h,0,0,720,450);
  r.setViewport(0,0,innerWidth,innerHeight);avatar.visible=old;
  $('picture').hidden=false;$('picture').src=pic.toDataURL()
@@ -848,7 +848,103 @@ function update(dt){
   $('pin').style.left=(50+loc.x*50)+'%';$('pin').style.top=(50-loc.y*50)+'%';
  }
 }
-function render(){r.clear();r.render(scene,camera)}
+// Cel shading is applied to the lit meshes. Preserve albedo, glTF skinning and the cutaway.
+function brushMaterials(){
+ // Airborne flecks should mix into the picture without punching holes in the outline mask.
+ Object.assign(dusts.material,{depthWrite:false,blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor});
+ const lead=new Set(),done=new Set();
+ avatar.traverse(o=>{if(o.isMesh)lead.add(o)});
+ scene.traverse(o=>{
+  if(!o.isMesh)return;
+  for(const m of [].concat(o.material)){
+   if(!m.isMeshStandardMaterial||done.has(m))continue;
+   done.add(m);
+   const actor=lead.has(o),prior=m.onBeforeCompile;
+   const key=m.customProgramCacheKey();
+   m.customProgramCacheKey=()=>key+'-wash-'+Number(actor);
+   m.onBeforeCompile=(shader,renderer)=>{
+    prior.call(m,shader,renderer);
+    shader.uniforms.toneMappingExposure={value:1.12};
+    shader.fragmentShader='#ifndef TONE_MAPPING\n#include <tonemapping_pars_fragment>\n#endif\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     vec3 paperNormal=normalize(normal);
+     float lightSide=dot(paperNormal,normalize(mat3(viewMatrix)*vec3(-2.,4.,3.)));
+     float wash=.72+.24*smoothstep(-.07,.00,lightSide)+.17*smoothstep(.49,.56,lightSide)+.08*smoothstep(.83,.88,lightSide);
+     vec3 flatLight=mix(vec3(.86,.80,.93),vec3(1.06,1.025,.975),smoothstep(-.11,.04,lightSide))*wash;
+     outgoingLight*=mix(vec3(1.),flatLight,${actor?'1.0':'.72'});
+     ${actor?`
+     float rim=pow(1.-clamp(dot(paperNormal,normalize(vViewPosition)),0.,1.),2.);
+     outgoingLight+=diffuseColor.rgb*vec3(.23,.19,.18)*smoothstep(.0,.5,1.-lightSide);
+     outgoingLight+=vec3(.20,.11,.043)*smoothstep(.26,.54,rim)*smoothstep(-.2,.55,paperNormal.y-.5*paperNormal.x);`:''}
+     #ifndef TONE_MAPPING
+      outgoingLight=ACESFilmicToneMapping(outgoingLight);
+     #endif
+     #include <opaque_fragment>
+     #ifndef TONE_MAPPING
+      gl_FragColor.a=${actor?'.21':'.79'}+.179*dot(paperNormal,vec3(.45,.79,.41));
+     #endif
+    `);
+   };
+   m.needsUpdate=true;
+  }
+ })
+}
+const washTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+const flatScene=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
+const washUniforms={baseMap:{value:washTarget.texture},depthMap:{value:washTarget.depthTexture},texel:{value:new T.Vector2()},planes:{value:new T.Vector2()}};
+const washMaterial=new T.ShaderMaterial({
+ uniforms:washUniforms,depthTest:false,depthWrite:false,toneMapped:false,
+ vertexShader:`varying vec2 st;
+ void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+ fragmentShader:`varying vec2 st;
+ uniform sampler2D baseMap,depthMap;
+ uniform vec2 texel,planes;
+ float depthAt(vec2 p){
+  float d=texture2D(depthMap,p).r;
+  return planes.x/(1.-d*(1.-planes.x/planes.y));
+ }
+ vec3 edge(vec2 off,vec4 mid,float z){
+  vec4 a=texture2D(baseMap,st+off),b=texture2D(baseMap,st-off);
+  float za=depthAt(st+off),zb=depthAt(st-off);
+  float diff=abs(za+zb-2.*z)/max(.01,min(z,min(za,zb)));
+  float silhouette=smoothstep(.014,.055,diff);
+  float bend=abs(a.a+b.a-2.*mid.a);
+  float crease=smoothstep(.078,.19,bend);
+  float hero=1.-step(.5,min(mid.a,min(a.a,b.a)));
+  float inside=step(.5,mid.a)+step(.5,a.a)+step(.5,b.a);
+  float contour=hero*step(.5,inside);
+  return vec3(silhouette,crease,contour);
+ }
+ void main(){
+  vec4 mid=texture2D(baseMap,st);float z=depthAt(st);
+  vec2 t=texel;
+  vec3 x=edge(vec2(t.x,0.),mid,z),y=edge(vec2(0.,t.y),mid,z);
+  vec3 diag=max(edge(t*.75,mid,z),edge(vec2(t.x,-t.y)*.75,mid,z));
+  vec3 e=max(x,y)*.63+diag*.37;
+  float lead=1.-step(.5,mid.a);
+  float line=max(e.x*.84,e.y*.72);
+  line=max(line,e.z*.99);
+  vec3 col=mid.rgb;
+  float L=dot(col,vec3(.299,.587,.114));
+  col=mix(vec3(L),col,1.06);
+  col=col*vec3(1.02,1.01,.99)+vec3(.009,.005,.007);
+  vec3 ink=mix(vec3(.044,.017,.012),vec3(.028,.009,.007),max(lead,e.z));
+  col=mix(col,min(col*.52,ink),line);
+  gl_FragColor=vec4(col,1.);
+  #include <colorspace_fragment>
+ }`
+});
+flatScene.add(new T.Mesh(new T.PlaneGeometry(2,2),washMaterial));
+function illustrate(lens,w,h){
+ w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
+ washTarget.setSize(w,h);
+ washUniforms.planes.value.set(lens.near,lens.far);
+ const weight=clamp(h/718,.93,1.87);
+ washUniforms.texel.value.set(weight/w,weight/h);
+ r.setRenderTarget(washTarget);r.clear();r.render(scene,lens);
+ r.setRenderTarget(null);r.clear();r.render(flatScene,quadCam)
+}
+function render(){illustrate(camera,canvas.width,canvas.height)}
+
 const clock=new T.Clock();
 function loop(){update(Math.min(.05,clock.getDelta()));render();requestAnimationFrame(loop)}
 const loader=new GLTFLoader(),progress={};
@@ -872,5 +968,6 @@ Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  lightPanel.material.emissive.set(0xffbc61);lightPanel.material.emissiveIntensity=2;
  
  $('start').disabled=false;$('start').textContent='进入阁楼';$('status').textContent='';
- $('continue').hidden=!saveData;ready=true;loop();
+ $('continue').hidden=!saveData;brushMaterials();ready=true;loop();
 }).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
+
