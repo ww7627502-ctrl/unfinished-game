@@ -157,7 +157,7 @@ function follow(dt,moving){
    roll=swing*.058+.13*shift+.16*scratch+.12*glance;spin=-.12*hold+.57*glance-.19*scratch+.09*swing;
   }
   if(o.name==='Spine'){angle=.13*stride+.12*lift+.025*breathe+.47*crouch+.08*hold+.17*softLand-.2*stretch;roll=hips*.55;spin=.18*swing+.12*glance}
-  if(o.name==='Chest'){angle=.17*crouch-.03*breathe;roll=.04*shift;spin=.065*swing}
+  if(art&&o.name==='Head'){spin+=.13*art.touch||0;roll+=.055*Math.sin(elapsed*6)*art.hold}if(o.name==='Chest'){angle=.17*crouch-.03*breathe;roll=.04*shift;spin=.065*swing}
   o.quaternion.setFromAxisAngle(axis,angle).multiply(new T.Quaternion().setFromAxisAngle(rest,roll)).multiply(new T.Quaternion().setFromAxisAngle(twist,spin)).multiply(base)
  }
  avatar.rotation.y=yaw+turn;
@@ -199,7 +199,8 @@ for(const dx of [-.053,.053]){
  for(let i=0;i<8;i++){
   const y=.15+.043*i,z=.15+.0136*i;
   if(dx<0)solid(railX,y,z,.11,.01,.015,0xb0845a).material.map=timber;
-  solid(railX+dx,y,z-.01,.006,.006,.004,0x93673f);
+  const peg=new T.Mesh(new T.CylinderGeometry(.003,.0035,.004,12),new T.MeshStandardMaterial({color:0xb78145,metalness:.27,roughness:.64,map:timber}));
+  peg.rotation.x=1.876;peg.position.set(railX+dx,y,z-.009);scene.add(peg)
  }
 }
 const bx=.505,bz=.478;
@@ -358,7 +359,7 @@ for(let i=0;i<280;i++)dots.push(Math.random()*1.3-.65,Math.random()*.8+.15,Math.
 dust.setAttribute('position',new T.Float32BufferAttribute(dots,3));
 const dusts=new T.Points(dust,new T.PointsMaterial({color:0xffdf9e,size:.0016,transparent:true,opacity:.45,depthWrite:false}));scene.add(dusts);
 const p=new V(),keys={},slot='attic-invite-2';
-let leftBlank=false,perched=false,haul=null,chosen="",yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
+let stamped=0,leftBlank=false,perched=false,haul=null,chosen="",yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
 const pts=[
  [bx,.30,bz,'看帆船画',.235],
  [bx,.30,bz,'翻开纸箱',.235],
@@ -374,7 +375,7 @@ const pts=[
  [-.441,.475,.33,'查看颜料',.14],
  [-.017,.47,.45,'查看草稿',.144]
 ].map(([x,y,z,name,range],i)=>({x,y,z,name,range,up:[3,4,5,6,11,12].includes(i)}));
-const tasks=['帆船画','绕过椅子，爬上纸箱','爬上木梯','翻开桌上的画本','走上灯座，按下开关','拿铅笔拓印','选中拓印，回到画本','沿木梯下去','去小门使用门票','重看结局'];
+const tasks=['帆船画','绕过椅子，爬上纸箱','爬上木梯','翻开桌上的画本','走上灯座，按下开关','拿铅笔拓印','回画本给门票盖章','沿木梯下去','去小门使用门票','重看结局'];
 function targetId(){
  if(topFloor&&phase>=7)return 6;
  if(!topFloor&&phase>=3&&phase<7)return 2;
@@ -552,16 +553,16 @@ function direct(dt,walking,dist){
   a=b
  }
 }
-function reset(){leftBlank=false;stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
+function reset(){stamped=0;leftBlank=false;stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
  p.set(-.2,.129,-.012);yaw=1.55;pitch=.285;phase=1;buffer=grace=0;step=opening=jump=velocity=0;
  seen=[];boxOpen=guide=topFloor=climb=false;
 }
 reset();
 try{saveData=JSON.parse(localStorage.getItem(slot))}catch{}
-function save(){
- if(art||action)return;
+function save(checkpoint){
+ if(art&&!checkpoint||action)return;
  if(climb||haul)return;
- saveData={x:p.x,z:p.z,yaw,pitch,phase,topFloor,seen,boxOpen,perched,leftBlank};
+ saveData={x:checkpoint?.x??p.x,z:checkpoint?.z??p.z,yaw:checkpoint?art.startYaw:yaw,pitch:checkpoint?art.oldPitch:pitch,phase,topFloor,seen,boxOpen,perched,leftBlank,stamped};
  try{localStorage.setItem(slot,JSON.stringify(saveData))}catch{}
 }
 function clearKeys(){for(const k in keys)keys[k]=false}
@@ -674,7 +675,7 @@ function sequence(dt){
 function start(resume){
  if(!ready)return;dock();reset();
  if(resume&&saveData){
-  const s=saveData;leftBlank=!!s.leftBlank;topFloor=s.topFloor;phase=Math.max(1,s.phase);
+  const s=saveData;leftBlank=!!s.leftBlank;stamped=clamp(s.stamped||0,0,2);topFloor=s.topFloor;phase=Math.max(1,s.phase);
   if(s.perched){perched=true;p.copy(rim);yaw=s.yaw;pitch=.6;seen=s.seen;boxOpen=true}
   else if(boundary(s.x,s.z)&&height(s.x,s.z)<=base()+.09){p.set(s.x,height(s.x,s.z),s.z);yaw=s.yaw;pitch=clamp(s.pitch,.18,.72);seen=s.seen;boxOpen=s.boxOpen;opening=phase===9?1:0}else reset()
  }
@@ -821,8 +822,9 @@ function bindPen(root){
 }
 function paperState(){
  if(!page)return;
- page.visible=phase>=5;
- pageMap.image.getContext('2d').drawImage(phase>5?reveal:blankSheet,0,0);
+ page.visible=phase===5||phase===6;page.position.copy(surface);page.rotation.z=0;page.scale.setScalar(1);cutStar.visible=leftBlank&&phase>=7;cutStar.position.copy(onPaper(-.202,.412,.002));cutStar.rotation.x=-Math.PI/2-.214;cutStar.scale.setScalar(1);
+ const g=pageMap.image.getContext('2d');g.drawImage(phase>5?reveal:blankSheet,0,0);
+ if(phase===6&&stamped){const width=238+224*(stamped-1);g.drawImage(ticket(stamped),0,0,width,268,0,0,width,268)}
  pageMap.needsUpdate=true;
 }
 function aimBone(bone,from,to,strength){
@@ -903,6 +905,7 @@ function showStroke(d,a,b){
  }
 }
 function readPointer(e){
+ art.lastDrag=art.time;
  const rc=canvas.getBoundingClientRect();
  const screen=new T.Vector2(2*(e.clientX-rc.left)/rc.width-1,1-2*(e.clientY-rc.top)/rc.height);
  const ray=new T.Raycaster();ray.setFromCamera(screen,camera);
@@ -911,37 +914,44 @@ function readPointer(e){
 }
 function leavePage(){
  if(!art||art.leaving)return;
- if(art.time<2.5&&!art.complete){finishPage();return}
+ if(art.sealing){if(art.move)return;tools.replaceChildren();art.returnFrom=p.clone();art.leaving=art.time||.001;stopTalk();return}if(art.time<2.5&&!art.complete){finishPage();return}
  art.leaving=art.time;art.down=false;art.returnFrom=p.clone();pencilSound(0)
 }
 function finishPage(){
- const done=art.complete;
+ const done=art.complete,issued=art.issued;tools.replaceChildren();$('pad').classList.remove('sealing');$('leavePage').textContent='放下笔';$('leavePage').hidden=false;
  if(art.pointer!==undefined&&canvas.hasPointerCapture(art.pointer))canvas.releasePointerCapture(art.pointer);
  p.copy(art.from);yaw=art.startYaw;pitch=art.oldPitch;jump=velocity=0;
  art=null;pencil.position.copy(tipRest);pencil.quaternion.identity();clearKeys();pencilSound(0);
  $('pad').hidden=true;$('hud').style.display='block';shadow.rotation.x=-Math.PI/2;
- if(done){advance(6);say('选中拓印，回画本看看那张票。')}
+ if(issued){advance(7);say('收好门票，沿木梯下去。')}else if(done||phase===6){advance(6);say('拓印收好了。回画本可以继续盖章。')}
  else{stopTalk();say('再按 E 可以拿起笔。')}
  routeKey='';near=null;guide=true;paperState();save()
 }
 function work(dt){
+ if(art.sealing)return sealTick(art,dt);
  const d=art;
  d.time+=dt;elapsed+=dt;
  const t=d.time;
- if(d.complete&&!d.leaving&&t-d.complete>2.55)leavePage();
+ if(d.complete&&!d.leaving&&t-d.complete>2.55){beginSeals(d);return}
  const out=d.leaving?d.time-d.leaving:0;
  const clock=out?Math.max(0,2.55-out*1.42):Math.min(t,2.55);
  const approach=ease(clock,0,.65),take=ease(clock,1.22,1.81),leap=ease(clock,1.82,2.53);
  const down=ease(clock,.67,1.21)*(1-take),bound=Math.sin(leap*Math.PI);
  const writing=t>2.54&&!d.complete&&!out;
  if(writing){
-  $('gesture').textContent=matchMedia('(pointer:coarse)').matches?'在三个圆圈上来回涂':'按住拖动，涂出三个图案　·　也可按住空格';
+  $('gesture').textContent=matchMedia('(pointer:coarse)').matches?'按住圆圈或来回涂':'按住圆圈来回涂　·　长按空格也可以';
   const keysDown=keys.space||keys.e;
   if(keysDown){
    const n=d.points.findIndex(v=>v<85);d.aim.set(126+n*224+Math.sin(t*11)*58,134+Math.cos(t*8)*42)
   }
-  const was=d.tip.clone();const delta=d.aim.clone().sub(was).clampLength(0,dt*880);d.tip.add(delta);
-  if(d.down||keysDown){
+  const was=d.tip.clone();const stroke=d.approaching?d.firstPoint:d.aim.clone();
+  if(d.down&&!d.approaching&&t-d.lastDrag>.16){
+   const beat=(t-d.lastDrag-.16)*14;
+   stroke.x=clamp(stroke.x+Math.sin(beat)*48,34,666);stroke.y=clamp(stroke.y+Math.sin(beat*.68)*28,48,220)
+  }
+  const delta=stroke.clone().sub(was).clampLength(0,dt*880);d.tip.add(delta);
+  if(d.approaching&&(keysDown||d.tip.distanceTo(d.firstPoint)<1)){d.approaching=false;was.copy(d.tip)}
+  if((d.down||keysDown)&&!d.approaching){
    showStroke(d,was,d.tip);
    if(delta.length()>1.2)pencilSound(Math.min(1,delta.length()/(dt*420)))
   }
@@ -962,13 +972,13 @@ function work(dt){
  yaw-=.56*leap;
  pitch=.62;
  if(!writing&&!d.complete)$('gesture').textContent=out?'放回铅笔…':clock>1.78?'跳上画本…':'拿起铅笔…';
- const press=writing&&(d.down||keys.space||keys.e);
+ const press=writing&&!d.approaching&&(d.down||keys.space||keys.e);
  d.touch=(d.touch||0)+((press?1:0)-(d.touch||0))*(1-Math.exp(-dt*22));
- d.hold=take;d.bend=1.26*down+leap*(.55+.11*d.touch-.47*end)+.2*Math.sin(Math.PI*take);
+ d.hold=take;d.bend=.042*d.touch*Math.sin(t*11)+1.26*down+leap*(.55+.11*d.touch-.47*end)+.2*Math.sin(Math.PI*take);
  follow(dt,clock<.58);
  shadow.rotation.x=-Math.PI/2-.215*leap;
  const axis=axisRest.clone().lerp(axisLift,take).normalize();
- const activeAxis=new V(-.125+(marker.x-surface.x)*.7,.98,-.012+.056*d.touch).normalize();
+ const activeAxis=new V(-.125+(marker.x-surface.x)*.7+.065*d.touch*Math.sin(t*11),.98,-.012+.056*d.touch).normalize();
  axis.lerp(activeAxis,leap).normalize();
  const readyGrip=p.clone().add(new V(-.020,.057+jump,.020));
  const tip=gripRest.clone().lerp(readyGrip,take).addScaledVector(axis,-gripLength);
@@ -989,7 +999,7 @@ function work(dt){
  if(out>1.8){jump=0;finishPage()}
 }
 $('leavePage').onclick=leavePage;
-function releaseStroke(){if(art){art.down=false;pencilSound(0)}}
+function releaseStroke(){if(art){art.down=art.approaching=false;pencilSound(0)}}
 canvas.onpointercancel=releaseStroke;
 canvas.onpointerup=e=>{
  if(art){releaseStroke();return}
@@ -1002,24 +1012,115 @@ canvas.onpointerup=e=>{
 };
 
 
-function puzzle(sequence=[]){
- const answer=['小船','铅笔'];
- function issue(blank){
-  leftBlank=blank;advance(7);
-  message('第一张门票',blank?'最后一格我没贴。星星还夹在画本里，下次一翻就能找到这页。\n\n去桌下那扇小门试试。':'最后一格正好贴下这颗星星。帆船画还差半片海，先照原样收着吧。\n\n去桌下那扇小门试试。','收好门票');
-  showTicket(blank?2:3);if(!blank)printMark(2);else foley('leaf');sparkle(392)
- }
- function pick(item){
-  if(item!==answer[sequence.length]){foley('step');message('顺序不太对','纸上从左往右，先是小船，接着是铅笔。','再试一次',()=>puzzle(sequence));return}
-  tone(392+sequence.length*90);puzzle([...sequence,item])
- }
- if(sequence.length===2){
-  message('最后一格','星星还在我手里。要不，留一格空着？','再想想',null,false,{'留白，把星星夹回画本':()=>issue(true),'贴上纸星星':()=>issue(false)});
- }else{
-  message('画本里的门票','拓印上有三个图案。先试试左边两个，从左往右盖。','再看看',null,false,Object.fromEntries(['铅笔','小船'].map(s=>[s,()=>pick(s)])))
- }
- showTicket(sequence.length);if(sequence.length)printMark(sequence.length-1)
+// The original page carries both graphite and colour. Keep the hand and tool in scene space.
+const seal=new T.Group();scene.add(seal);seal.visible=false;
+function turned(parent,profile,color,map,metal=.05){
+ const m=new T.Mesh(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32),new T.MeshStandardMaterial({color,map,roughness:.69,metalness:metal}));
+ parent.add(m);m.castShadow=true;m.receiveShadow=true;return m
 }
+turned(seal,[[0,.002],[.011,.002],[.012,.003],[.012,.007],[.011,.008],[.007,.009],[.004,.013],[.004,.02],[.005,.022],[.008,.026],[.008,.03],[.007,.032],[.004,.033],[0,.033]],0x874628,timber);
+turned(seal,[[.004,.011],[.006,.011],[.005,.014],[.004,.014]],0xc99656,timber,.45);
+const rubber=turned(seal,[[0,0],[.010,0],[.011,.001],[.011,.003],[0,.003]],0x385d57,null);
+const cutStar=star(0,0,0,.008);cutStar.visible=false;
+const tools=document.createElement('div');tools.id='sealTools';$('pad').append(tools);
+function toolChoices(d){
+ tools.replaceChildren();
+ const texts=d.index===2?['贴上星星','留一格空白']:['铅笔','小船'];
+ texts.forEach((text,i)=>{
+  const b=document.createElement('button'),cv=document.createElement('canvas');cv.width=cv.height=144;
+  const g=cv.getContext('2d');g.translate(72,72);g.scale(.94,.94);
+  if(text==='留一格空白'){g.strokeStyle='#6a4b39';g.lineWidth=4;g.setLineDash([10,7]);g.beginPath();g.arc(0,0,51,0,7);g.stroke()}
+  else motif(g,d.index===2?2:1-i);
+  b.append(cv,document.createTextNode(text));b.title=(i+1)+'　'+text;b.onclick=()=>pressSeal(i);tools.append(b)
+ });
+ $('gesture').textContent=d.index===2?'最后一格，贴上去吗？':'照着铅笔印，从左往右盖';
+}
+function pressSeal(i){
+ const d=art;if(!d?.sealing||d.move||d.leaving||d.issued||d.transition<.99)return;
+ if(d.index<2&&1-i!==d.index){
+  foley('step');$('gesture').textContent=d.index?'第二格是支铅笔。':'再看看，第一格有面帆。';return
+ }
+ d.move={time:0,blank:d.index===2&&i===1,from:p.clone()};tools.replaceChildren();
+ $('gesture').textContent='';stopTalk()
+}
+function beginSeals(d){
+ d.sealing=true;d.index=stamped;d.transition=0;d.start=p.clone();d.eye=camera.position.clone();d.rot=camera.quaternion.clone();d.fov=camera.fov;
+ d.pen=pencil.position.clone();d.penRot=pencil.quaternion.clone();d.yaw=yaw;
+ d.returning=phase===6;
+ if(!d.returning){phase=6;bag();save(d.from)}
+ $('pad').classList.add('sealing');$('leavePage').textContent='先放下';$('gesture').textContent='';$('count').textContent='';clearKeys();stopTalk();
+ $('pad').hidden=false;$('hud').style.display='none';
+}
+function sealTick(d,dt){
+ d.time+=dt;elapsed+=dt;
+ const prev=d.transition;
+ d.transition=clamp(d.transition+(d.leaving?-dt:dt)/(d.returning?1.18:1.05),0,1);
+ const w=ease(d.transition);
+ if(prev<1&&d.transition===1)toolChoices(d);
+ const m=d.move;
+ if(m)m.time+=dt;
+ const u=m?Math.min(1,m.time/1.32):0;
+ const idx=Math.min(2,d.index);
+ const target=onPaper(surface.x+(224-idx*224)*rw/700,surface.z,.0017);
+ const dest=m?.blank?onPaper(-.179,.383,.001):onPaper(target.x+.023,target.z-.029,.001);
+ const lift=ease(u,.06,.36)*(1-ease(u,.46,.61));
+ const contact=ease(u,.39,.61)*(1-ease(u,.68,.95));
+ const foot=ease(u,0,.36);
+ if(d.leaving){p.lerpVectors(d.from,d.returnFrom,w)}
+ else if(m)p.lerpVectors(m.from,dest,foot);
+ else if(prev<1)p.lerpVectors(d.start,dest,w);
+ jump=(d.returning||d.leaving?.048:.004)*Math.sin(w*Math.PI);
+ const angle=d.leaving?d.startYaw:d.yaw;
+ yaw=angle+Math.atan2(Math.sin(-.63-angle),Math.cos(-.63-angle))*w;
+ d.shuffle=Math.sin(Math.PI*(m?foot:w));if(d.issued&&!d.leaving){
+  const back=ease(d.time-d.issued,0,.53);
+  p.lerpVectors(d.last,onPaper(d.last.x+.006,d.last.z-.029,.001),back);d.shuffle=Math.sin(Math.PI*back)
+ }
+ d.phase=(d.phase||0)+dt*15;
+ d.bend=w*(.22+.78*contact+.12*lift+.12*Math.sin(Math.PI*foot));
+ d.hold=w*(.17+.52*lift);d.touch=contact;
+ follow(dt,d.returning&&w<.4);shadow.rotation.x=-Math.PI/2-.215*w;
+ const rest=d.leaving||d.returning?1:ease(w,0,.86);
+ pencil.position.lerpVectors(d.pen,tipRest,rest);pencil.position.y+=.026*Math.sin(Math.PI*rest);
+ pencil.quaternion.copy(d.penRot).slerp(new T.Quaternion(),rest);
+ if(!d.leaving&&!d.returning&&w<.42)reachFor(gripRest.clone().applyQuaternion(pencil.quaternion).sub(tipRest.clone().applyQuaternion(pencil.quaternion)).add(pencil.position),1-ease(w,0,.36));
+ if(m){
+  const obj=idx===2?cutStar:seal;
+  const a=ease(u,0,.2)*(1-ease(u,.72,.93));
+  const hand=p.clone().add(new V(-.028,.046,.012));
+  const at=target.clone();if(m.blank)at.copy(onPaper(-.202,.412,.002))
+  obj.visible=true;obj.position.lerpVectors(hand,at,ease(u,.08,.52));obj.position.y+=lift*.029+(idx<2?.034*ease(u,.67,.93):0);
+  obj.rotation.set((idx===2?-Math.PI/2:0)-.214,.05,.22*lift);obj.scale.setScalar(m.blank?ease(u,0,.2):a);
+  rubber.material.color.setHex(idx?0x8a4126:0x305856);
+  reachFor(obj.position.clone().add(new V(0,idx===2?.004:.022,0)),a);
+  if(!m.hit&&u>=.59){
+   m.hit=true;foley(idx===2?'leaf':'stamp');tone([330,415,523][idx]);scatter(at,.27);
+   const g=pageMap.image.getContext('2d');g.save();g.beginPath();g.arc(126+idx*224,134,85,0,7);g.clip();
+   g.drawImage(ticket(m.blank?2:idx+1),0,0);g.restore();pageMap.needsUpdate=true;
+   if(idx===2)leftBlank=m.blank
+  }
+  if(u>=1){
+   d.move=null;obj.visible=false;
+   if(m.blank){cutStar.position.copy(at);cutStar.scale.setScalar(1);cutStar.visible=true}
+   d.index++;
+   if(d.index===3){d.issued=d.time;d.last=p.clone();talk(11);sparkle(392);$('leavePage').hidden=true}
+   else {stamped=d.index;save(d.from);toolChoices(d)}
+  }
+ }
+ const focus=surface.clone().add(new V(.01,.032,-.009));
+ const eye=focus.clone().add(new V(-.087,.163,-.097));
+ camera.position.lerpVectors(d.leaving?d.oldCamera:d.eye,eye,w);
+ camera.lookAt(focus);camera.quaternion.slerp(d.leaving?d.oldRot:d.rot,1-w);
+ camera.fov=T.MathUtils.lerp(d.leaving?d.oldFov:d.fov,Math.max(40,2*Math.atan(.41/camera.aspect)*180/Math.PI),w);
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ if(d.issued){
+  const st=ease(d.time-d.issued,1.18,1.91);
+  page.scale.setScalar(1-.99*st);page.position.copy(surface).lerp(p.clone().add(new V(-.018,.05,.015)),st);page.position.y+=.015*Math.sin(Math.PI*st);page.rotation.z=-st*.32;
+ }
+ if(d.issued&&!d.leaving&&d.time-d.issued>2.04)leavePage();
+ if(d.leaving&&w===0)finishPage()
+}
+
 function interact(handled=false){if(action||art)return;
  if(!active||modal||haul||climb||film||phase===9&&opening<1)return;if(near==null){route();return}
  if(handled!==true&&near>=8&&near<=12){
@@ -1032,11 +1133,8 @@ function interact(handled=false){if(action||art)return;
  case 1:return perched?perform('search',.65,box):mount();
  case 2:if(phase<2)return message('模型梯','上面是我的画本。先去纸箱找找。','看看附近',()=>guide=true);
  if(phase===2)advance(3);return ladder();
- case 3:if(phase===3)return perform('leaf',.89,()=>{advance(4);return message('画本的最后一页','“未完成博物馆”\n下面画了几间屋子。第一间挂着我那张船，海也只涂了一半。\n\n旁边夹着张空门票。纸上好像有印子，开灯看看。','去开灯')});
- if(phase===6){
- if(!chosen)return say('点物品栏的拓印或纸星星，再按 E');
- return message('未完成博物馆','小船、铅笔、星星。原来当时我想把画到一半的东西都摆进来，连画画用的铅笔也算。','先收好',null,false,{'对照拓印盖章':()=>puzzle()})
- }
+ case 3:if(phase===3)return perform('leaf',.89,()=>{advance(4);talk(8)});
+ if(phase===6){rub();beginSeals(art);return}
  return message('摊开的画本',phase>=7?'票收好了。去桌子底下试试吧。':phase===4?'有点暗。绕过水彩盒，走上台灯底座。':'顺着纸面轻轻涂一遍，应该能看清了。');
  case 4:if(!closeTo(4))return say('先走上台灯底座。');if(phase===4)return perform('lamp',.79,()=>{advance(5);talk(9)});
  return message('台灯',phase<4?'灯下摊着我的画本。':'灯罩上还粘着一小块双面胶。');
@@ -1046,7 +1144,7 @@ function interact(handled=false){if(action||art)return;
  case 7:if(phase<8)return message('门上的小缝','缝刚好能塞进一张纸。旁边写着“凭票入场”。','继续找',()=>guide=true);
  if(phase===9)return finish();
  if(chosen!=='门票')return say('点物品栏的门票，再按 E');
- return message('桌下的检票口','门上有个小口，刚好这么宽。试试能不能放进去。','投入门票',()=>perform('send',1.03,()=>advance(9)));
+ return perform('send',1.03,()=>advance(9));
  case 8:return message('揉皱的纸团','“今天做恐龙。胶水挤多了，报纸一直粘手。尾巴明天再做。”');
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
  case 10:return message('纸箱里的半只恐龙','尾巴没装，肚子上还露着一块旧报纸。尾巴那截我一直没粘上去。');
@@ -1134,7 +1232,7 @@ $('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD �
 function leap(){if(action||art)return;if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
- if(looking)return boxKey(e);if(e.repeat||action)return;if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
+ if(looking)return boxKey(e);if(e.repeat||action)return;if(art?.sealing){if(e.code==='Escape')leavePage();else if(/^Digit[12]$/.test(e.code))pressSeal(+e.key-1);return}if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
  if(e.code==='Escape'&&modal){$('next').click();return}
  if(climb)return;
  if(modal){if(e.target.tagName==='BUTTON'&&e.code==='Enter')return;if(['Enter','KeyE','Space'].includes(e.code)){e.preventDefault();$('next').click()}return}
@@ -1153,7 +1251,7 @@ for(const b of document.querySelectorAll('[data-key]')){
 }
 let drag,tapOrigin;
 $('pin').onclick=()=>route();
-canvas.onpointerdown=e=>{if(art){if(art.time<2.54||art.complete||art.leaving)return;canvas.setPointerCapture(e.pointerId);art.down=true;art.pointer=e.pointerId;readPointer(e);return}canvas.setPointerCapture(e.pointerId);drag=e;tapOrigin=e};
+canvas.onpointerdown=e=>{if(art){if(art.sealing||art.time<2.54||art.complete||art.leaving)return;canvas.setPointerCapture(e.pointerId);art.down=true;art.pointer=e.pointerId;readPointer(e);art.approaching=true;art.firstPoint=art.aim.clone();return}canvas.setPointerCapture(e.pointerId);drag=e;tapOrigin=e};
 canvas.onlostpointercapture=()=>{tapOrigin=drag=null;releaseStroke()};
 canvas.onpointermove=e=>{if(art){if(art.down&&e.pointerId===art.pointer)readPointer(e);return}
  if(action||film||haul||climb||!drag||!active||modal)return;
@@ -1207,16 +1305,7 @@ function touchPaper(){
  foley('leaf');
  rustle(document.querySelector('article'),[{opacity:.42,transform:'perspective(750px) translateY(8px) rotateX(-8deg) rotateZ(-1.5deg)'},{opacity:1,transform:'none'}],325)
 }
-function printMark(n){
- const pic=$('picture');
- foley('stamp');
- rustle(pic,[{transform:'scale(.959) rotate(-1deg)',filter:'brightness(1.35)'},{transform:'scale(1.015) rotate(1.6deg)',offset:.46},{transform:'rotate(1deg)'}]);
- const rc=pic.getBoundingClientRect();
- if(!rc.width||quietMotion)return;
- const ring=document.createElement('div');ring.className='imprint';
- ring.style.cssText='top:'+(rc.y+rc.height*.5)+'px;left:'+(rc.x+rc.width*(.18+n*.32))+'px;width:'+rc.width*.2+'px';
- document.body.append(ring);ring.onanimationend=()=>ring.remove();setTimeout(()=>ring.remove(),900)
-}
+
 const origins={search:new V(.508,.29,.473),collect:new V(.508,.29,.473),leaf:new V(-.19,.502,.38),lamp:new V(-.580,.475,.580),send:new V(-.217,.226,.632)};
 function perform(kind,duration,done,prop){
  if(action)return;stopTalk();say('');
@@ -1279,13 +1368,16 @@ function addSlot(){
  const at=new V(-.219,.259,.49),hits=new T.Raycaster(at,new V(0,0,1),.02,.31).intersectObject(door,true);
  const z=hits.length?hits[0].point.z-.003:.685;
  const part=(dx,dy,dz,w,h,d,color)=>{
-  const bit=solid(at.x+dx,at.y+dy,z+dz,w,h,d,color);
+  const bit=solid(at.x+dx,at.y+dy,z+dz,w,h,d,color);bit.material.map=timber;
   bit.material.metalness=.21;bit.material.roughness=.49;hinge.attach(bit);return bit
  };
  part(0,0,0,.079,.019,.005,0xb1773c);
  part(0,0,-.003,.066,.007,.002,0x241518);
  part(0,.006,-.005,.074,.003,.006,0xe4b75c);
- for(const s of [-1,1])part(s*.036,0,-.003,.003,.003,.003,0xf8d686);
+ for(const side of [-1,1]){
+  const rivet=new T.Mesh(new T.SphereGeometry(.00165,12,8),new T.MeshStandardMaterial({color:0xd2a46f,roughness:.52,metalness:.36}));
+  rivet.position.set(at.x+side*.036,at.y,z-.003);scene.add(rivet);hinge.attach(rivet)
+ }
  origins.send.set(at.x,at.y,z-.004);
  hinge.rotation.y=angle;hinge.updateMatrixWorld(true);
 }
@@ -1360,7 +1452,7 @@ function update(dt){
   $('goal').textContent=goal();
   $('help').textContent=perched?'空格跳下箱子':auto?'带路中 · 点击停止':arrived?'按 E 或点下方提示':'点这里带路  /  F';
   $('prompt').style.display=near==null?'none':'block';
-  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　翻找纸箱':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(chosen==='门票'?'把票塞进门缝':'选择门票'):near===3&&phase===6?(chosen?'使用'+chosen:'选择物品'):pts[near].name);
+  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　翻找纸箱':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(chosen==='门票'?'把票塞进门缝':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name);
   if(near!=null&&matchMedia('(pointer:coarse),(max-width:700px)').matches){
    $('prompt').textContent=$('prompt').textContent.replace(/^(空格|E)　/,'');
    $('help').textContent='点击右下角提示'
