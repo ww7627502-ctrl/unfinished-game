@@ -84,39 +84,88 @@ shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 function character(h){
  h.scale.setScalar(.121);avatar.add(h);h.updateMatrixWorld(true);
  h.traverse(o=>{
-  if(!o.isBone||!/(UpperLeg|LowerLeg|UpperArm|LowerArm|Foot|Head|Spine)$/.test(o.name))return;
+  if(o.isSkinnedMesh){
+   // Keep stray hand weights from pulling the loose hem up with the sleeves.
+   const {position,skinIndex,skinWeight}=o.geometry.attributes;
+   const limb=o.skeleton.bones.map(b=>/Arm|Hand|Thumb|Index|Middle|Pinky|Ring/.test(b.name));
+   const hips=o.skeleton.bones.findIndex(b=>b.name==='Hips');
+   if(hips!==-1)for(let i=0;i<position.count;i++){
+    const x=Math.abs(position.getX(i)),y=position.getY(i);
+    if(y<.42&&x<.175||y<.49&&x<.107){
+     for(let q=0;q<4;q++)if(limb[skinIndex.getComponent(i,q)]&&skinWeight.getComponent(i,q)>0)skinIndex.setComponent(i,q,hips)
+    }
+   }
+   skinIndex.needsUpdate=true
+  }
+  if(!o.isBone||!/(UpperLeg|LowerLeg|UpperArm|LowerArm|Foot|Head|Spine|Chest)$/.test(o.name))return;
   const axis=new V(1,0,0).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert());
-  const rest=new V(0,0,1).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert());bones.push({o,rest,axis,base:o.quaternion.clone(),side:o.name.startsWith('Left')?1:-1})
+  const rest=new V(0,0,1).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert());bones.push({o,rest,axis,twist:new V(0,1,0).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert()),base:o.quaternion.clone(),side:o.name.startsWith('Left')?1:-1})
  });
 }
-let stride=0;
+let stride=0,restTime=0,turn=0,travel=0,wasAir=false,softLand=0,walkPhase=0;
+const ease=(v,a=0,b=1)=>{const u=clamp((v-a)/(b-a),0,1);return u*u*(3-2*u)};
+const upAxis=new V(0,1,0);
 function follow(dt,moving){
  avatar.visible=active;shadow.visible=active&&!climb&&!haul;
  camera.zoom=1;camera.near=.003;fadeDepth.value=0;
  camera.updateProjectionMatrix();
  if(!active){camera.fov=camera.aspect<1?70:55;camera.updateProjectionMatrix();camera.position.set(-.024,.591,.049);camera.rotation.set(-.15,Math.PI-.35,0,"YXZ");return}
- stride+=((moving||climb?1:0)-stride)*Math.min(1,dt*12);
- const pace=climb?Math.PI*(p.y-.129)/.043:step;
- const swing=Math.sin(pace)*stride;
+ const climbing=!!(climb||haul),air=jump>.002;
+ const busy=!!art;
+ const target=climbing?1:air?0:moving?1:0;
+ stride+=(target-stride)*(1-Math.exp(-dt*(target?14:11)));
+ turn+=Math.atan2(Math.sin(travel-turn),Math.cos(travel-turn))*(1-Math.exp(-15*dt));
+ if(climbing||busy||film)turn=0;
+ if(!air&&wasAir)softLand=1;
+ wasAir=air;softLand*=Math.exp(-dt*11);
+ restTime=(moving||air||climbing||busy||film||modal)?0:restTime+dt;
+ const idle=ease(restTime,.2,1.15),beat=restTime%14.3;
+ const gesture=(start,len)=>ease(beat,start,start+.48)*(1-ease(beat,start+len-.46,start+len));
+ const glance=gesture(1.45,2.1)-.87*gesture(4.1,1.95),scratch=gesture(6.6,2.35),stretch=gesture(10.7,2.42);
+ const breathe=Math.sin(elapsed*2.35),shift=idle*Math.sin(restTime*1.55);
+ const crouch=art?.bend||0,hold=art?.hold||0;
+ walkPhase+=dt*(12.25+stride*.95)*(moving?1:stride);
+ const pace=climb?Math.PI*(p.y-.129)/.043:haul?haul.time*9:walkPhase;
+ const swing=Math.sin(pace)*stride,passing=Math.cos(pace)*stride;
  const lift=haul?Math.sin(Math.PI*haul.time)*.94:climb?clamp(Math.min(climb.time,2.5-climb.time)*4,0,1):0;
- const wave=Math.min(1,jump/.092);
- for(const {o,rest,axis,base,side} of bones){
-  const s=swing*side,knee=Math.max(0,Math.cos(pace)*side)*stride;
-  let angle=0,roll=0;
-  if(o.name.endsWith('UpperLeg'))angle=T.MathUtils.lerp(.43*s-.31*knee,-.75+.61*s,lift)-wave*(side===1?.72:.21);
-  if(o.name.endsWith('LowerLeg'))angle=T.MathUtils.lerp(.09*stride+.72*knee,.92-.43*s,lift)+wave*.63;
-  if(o.name.endsWith('Foot'))angle=-.24*s-.29*knee-.18*lift;
-  if(o.name.endsWith('UpperArm')){angle=T.MathUtils.lerp(-.45*s,-1.72-.58*s,lift)-.28*wave;roll=-side*(.51-.25*wave-.12*lift+.025*Math.sin(elapsed*2))}
-  if(o.name.endsWith('LowerArm'))angle=-.14-.28*stride-.26*lift-.16*s;
-  if(o.name==='Head'){angle=.04*Math.sin(elapsed*1.7)-lift*.21+(film&&film.t<15?-.24:0);roll=swing*.035}
-  if(o.name==='Spine'){angle=.075*stride+.12*lift+.012*Math.cos(elapsed*2.3);roll=.04*swing}
-  o.quaternion.setFromAxisAngle(axis,angle).multiply(new T.Quaternion().setFromAxisAngle(rest,roll)).multiply(base)
+ const wave=Math.min(1,jump/.069);
+ const squat=.26*softLand+.1*idle*(1+breathe)*.16+1.00*crouch;
+ const hips= .105*shift+.08*swing;
+ for(const {o,rest,axis,base,side,twist} of bones){
+  const s=swing*side,knee=Math.max(0,-passing*side);
+  let angle=0,roll=0,spin=0;
+  const shuffle=art?.shuffle?Math.max(0,side*Math.sin(art.phase))*art.shuffle:0;
+  if(o.name.endsWith('UpperLeg')){
+   angle=T.MathUtils.lerp(.61*s-.46*knee-.035*stride,-.75+.61*s,lift)-wave*(side===1?.83:.27)-squat;
+   angle-=shuffle*.23;roll=-side*.052*crouch+shuffle*side*.095;
+  }
+  if(o.name.endsWith('LowerLeg'))angle=T.MathUtils.lerp(.085*stride+.86*knee,.92-.43*s,lift)+wave*.68+1.94*squat+.42*shuffle;
+  if(o.name.endsWith('Foot'))angle=-.45*s-.29*knee-.18*lift-squat*.94;
+  if(o.name.endsWith('UpperArm')){
+   angle=T.MathUtils.lerp(-.65*s+.12*stride,-1.72-.58*s,lift)-.47*wave+.09*idle*breathe;
+   roll=-side*(.51-.37*wave-.12*lift+.034*breathe-.065*stride-.21*crouch);
+   if(side===-1){roll+=(-.94+.24*Math.sin(13*restTime))*scratch;angle-=(.99+.1*Math.sin(13*restTime))*scratch}
+   roll+=side*2.12*stretch;angle-=.36*stretch;
+   if(side===1){angle-=.48*crouch+.22*hold;roll+=.4*hold}
+  }
+  if(o.name.endsWith('LowerArm'))angle=-.15-.45*stride-.26*lift-.22*s-.17*wave-(side<0?(1.51+.25*Math.sin(12*restTime))*scratch:.15*crouch)-stretch*.45;
+  if(o.name==='Head'){
+   angle=.04*breathe+.14*hold-lift*.21+(film&&film.t<15?-.24:0)-.13*idle+.17*glance-.26*stretch+.15*crouch-.06*stride;
+   roll=swing*.058+.13*shift+.16*scratch+.12*glance;spin=-.12*hold+.57*glance-.19*scratch+.09*swing;
+  }
+  if(o.name==='Spine'){angle=.13*stride+.12*lift+.025*breathe+.47*crouch+.08*hold+.17*softLand-.2*stretch;roll=hips*.55;spin=.18*swing+.12*glance}
+  if(o.name==='Chest'){angle=.17*crouch-.03*breathe;roll=.04*shift;spin=.065*swing}
+  o.quaternion.setFromAxisAngle(axis,angle).multiply(new T.Quaternion().setFromAxisAngle(rest,roll)).multiply(new T.Quaternion().setFromAxisAngle(twist,spin)).multiply(base)
  }
- avatar.position.copy(p);avatar.position.y+=jump+Math.abs(swing)*.003+.0006*Math.sin(elapsed*2.5);
- avatar.rotation.y=yaw;
- shadow.position.copy(p);shadow.position.y+=.002;shadow.material.opacity=1-jump*10;
- orbit(dt);
+ avatar.rotation.y=yaw+turn;
+ avatar.position.copy(p);
+ avatar.position.y+=jump+.0027*passing*passing+.00075*breathe+.0026*stretch-.046*(1-Math.cos(squat))-.0017*softLand;
+ const sway=.0028*swing+.0019*shift;
+ avatar.position.x+=Math.cos(yaw)*sway;avatar.position.z-=Math.sin(yaw)*sway;
+ shadow.position.copy(p);shadow.position.y+=.002;shadow.material.opacity=clamp(1-jump*9,0,1);
+ if(!art)orbit(dt);
 }
+
 function resize(){
  const a=innerWidth/innerHeight;
  camera.aspect=a;
@@ -355,12 +404,13 @@ function closeTo(id){
  if(id===1)return perched||(!topFloor&&p.x>.395&&p.x<.558&&p.z>.265&&p.z<.33);
  if(perched)return false;
  const a=pts[id],d=Math.hypot(a.x-p.x,a.z-p.z);
+ if(id===5)return Math.abs(p.x+.349)<.042&&p.z>.28&&p.z<.37;
  if(id===2)return p.z<.118&&Math.abs(p.x-railX)<.078&&d<.175;
  if(id===6)return Math.abs(p.x-railX)<.073&&p.z<.329;
  return d<=a.range
 }
 // Each step has a safe approach point on the correct side of the furniture.
-const stops=[[-.306,.083],[.447,.277],[-.086,.07],[-.16,.274],[-.395,.31],[-.36,.279],[-.083,.28],[-.214,.461]];
+const stops=[[-.306,.083],[.447,.277],[-.086,.07],[-.16,.274],[-.395,.31],[-.349,.308],[-.083,.28],[-.214,.461]];
 let extras=false,auto=false,path=[],routeKey='',lastRoute='',corner=0;
 function solve(id){
  const [tx,tz]=stops[id],q=[{x:p.x,z:p.z}],used=new Set();
@@ -444,13 +494,14 @@ function direct(dt,walking,dist){
   a=b
  }
 }
-function reset(){perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
+function reset(){stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
  p.set(-.2,.129,-.012);yaw=1.55;pitch=.285;phase=1;buffer=grace=0;step=opening=jump=velocity=0;
  seen=[];boxOpen=guide=topFloor=climb=false;
 }
 reset();
 try{saveData=JSON.parse(localStorage.getItem(slot))}catch{}
 function save(){
+ if(art)return;
  if(climb||haul)return;
  saveData={x:p.x,z:p.z,yaw,pitch,phase,topFloor,seen,boxOpen,perched};
  try{localStorage.setItem(slot,JSON.stringify(saveData))}catch{}
@@ -528,7 +579,7 @@ function sequence(dt){
  $('cut').style.opacity=t<12.5?String(Math.max(0,1-Math.min(part,4-part)*3.3)):0;
  $('line').style.width=Math.min(100,t/18*100)+'%';
  for(const m of crumbs)m.visible=false;
- token.visible=true;hinge.rotation.y=.87;glow.intensity=.26;
+ token.visible=dino.visible=snap.visible=print.visible=paperNote.visible=true;hinge.rotation.y=.87;glow.intensity=.26;
  avatar.visible=shadow.visible=false;
  if(t<12){
   camera.fov=camera.aspect<1?70:55;camera.near=idx===1?.31:.006;camera.zoom=idx===1&&camera.aspect>1.2?1.27:1;camera.updateProjectionMatrix();
@@ -553,14 +604,14 @@ function start(resume){
  }
  active=true;$('cover').style.display='none';$('hud').style.display='block';
  say('');
- reach=.72;bag();save();if(!resume)beginFilm();else {tone(330);if(phase===1&&!perched)talk(14)}
+ reach=.72;paperState();bag();save();if(!resume)beginFilm();else {tone(330);if(phase===1&&!perched)talk(14)}
 }
 function pause(){auto=false;
  if(!active||modal||haul||climb||film)return;
  stopTalk();save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
  $('continue').hidden=false;$('start').textContent='重新开始';
 }
-function advance(i){stopTalk();chosen='';phase=i;bag();save();tone(520);guide=true}
+function advance(i){stopTalk();chosen='';phase=i;paperState();bag();save();tone(520);guide=true}
 function ladder(){auto=false;
  clearKeys();guide=false;velocity=jump=buffer=grace=0;
  climb={from:p.clone(),time:0,yaw,pitch};talk(topFloor?7:15);
@@ -624,22 +675,203 @@ function thumbnail(i){
 function showTicket(n){
  $('picture').hidden=false;$('picture').src=ticket(n).toDataURL()
 }
-function rub(){
- message('轻轻涂一遍','按住纸面来回擦，找出三个图案。','先放下',()=>el.remove());
- const el=ticket(0),c=el.getContext('2d'),image=ticket(3,true),found=new Set();
- $('picture').after(el);el.style='width:100%;touch-action:none;cursor:crosshair';
- function move(e){
-  if(!el.hasPointerCapture(e.pointerId))return;
-  const b=el.getBoundingClientRect(),x=(e.clientX-b.left)*700/b.width,y=(e.clientY-b.top)*268/b.height;
-  c.save();c.beginPath();c.arc(x,y,52,0,7);c.clip();c.drawImage(image,0,0);
-  c.strokeStyle='#52443627';c.lineWidth=1;for(let i=0;i<22;i++){let a=Math.random()*104-52;c.beginPath();c.moveTo(x-48,y+a+9);c.lineTo(x+48,y+a-9);c.stroke()}c.restore();
-  for(let i=0;i<3;i++)if(Math.hypot(x-126-i*224,y-134)<56&&!found.has(i)){
-   found.add(i);tone(260+i*80);$('body').textContent='拓出的图案　'+found.size+' / 3';
-  }
-  if(found.size===3){el.remove();advance(6);message('拓出来了','这就是门票上的三个印章！我记得画本里还有一张空票。','回到画本');$('picture').hidden=false;$('picture').src=image.toDataURL()}
- }
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);move(e)};el.onpointermove=move;
+// Binding the original attic pencil. Coordinates are in scene space.
+let art=null, pencil, gripBones, page, pageMap, reveal, blankSheet, pencilNoise, rubGain;
+const tipRest=new V(-.394,.452,.390),axisRest=new V(.081,-.004,-.022).normalize();
+const gripLength=.043,gripRest=tipRest.clone().addScaledVector(axisRest,gripLength);
+const onPaper=(x,z,extra=0)=>new V(x,.505+(z-.41)*.218+extra,z);
+const surface=onPaper(-.252,.417,.0012),rw=.087,rh=.0333;
+const landing=new V(-.346,.445,.354);
+const axisLift=new V(-.49,.84,.23).normalize();
+function bindPen(root){
+ pencil=new T.Group();scene.add(pencil);pencil.position.copy(tipRest);
+ pencil.attach(root.getObjectByName('pen'));
+ const at=n=>avatar.getObjectByName('Right_'+n);
+ gripBones=[at('UpperArm'),at('LowerArm'),at('Hand')];
+ const geo=new T.PlaneGeometry(rw,rh);
+ const xy=geo.attributes.position;
+ for(let i=0;i<xy.count;i++)xy.setXYZ(i,-xy.getX(i),xy.getY(i)*.218,xy.getY(i));
+ geo.computeVertexNormals();
+ blankSheet=ticket(0);reveal=ticket(3,true);
+ const sheet=document.createElement('canvas');sheet.width=700;sheet.height=268;
+ pageMap=new T.CanvasTexture(sheet);pageMap.colorSpace=T.SRGBColorSpace;
+ pageMap.anisotropy=Math.min(8,r.capabilities.getMaxAnisotropy());
+ page=new T.Mesh(geo,new T.MeshStandardMaterial({map:pageMap,roughness:.98}));
+ page.position.copy(surface);scene.add(page);page.visible=false;
 }
+function paperState(){
+ if(!page)return;
+ page.visible=phase>=5;
+ pageMap.image.getContext('2d').drawImage(phase>5?reveal:blankSheet,0,0);
+ pageMap.needsUpdate=true;
+}
+function aimBone(bone,from,to,strength){
+ const parent=bone.parent.getWorldQuaternion(new T.Quaternion());
+ const q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
+ const end=parent.clone().invert().multiply(q).multiply(parent).multiply(bone.quaternion);
+ bone.quaternion.slerp(end,strength);bone.updateWorldMatrix(false,true)
+}
+const where=o=>o.getWorldPosition(new V());
+function reachFor(target,mix){
+ if(mix<=0)return;
+ const [arm,fore,wrist]=gripBones;
+ arm.updateWorldMatrix(true,true);
+ const a=where(arm),b=where(fore),c=where(wrist);
+ const l=a.distanceTo(b),m=b.distanceTo(c)+.0054;
+ const ray=target.clone().sub(a),d=clamp(ray.length(),Math.abs(l-m)+.00001,l+m-.00001);
+ ray.normalize();
+ const span=(l*l-m*m+d*d)/(2*d);
+ const pole=new V(-1,-.48,-.82).applyAxisAngle(upAxis,yaw);
+ pole.addScaledVector(ray,-pole.dot(ray)).normalize();
+ const elbow=ray.clone().multiplyScalar(span).addScaledVector(pole,Math.sqrt(Math.max(0,l*l-span*span)));
+ aimBone(arm,b.sub(a),elbow,mix);
+ const joint=where(fore);
+ aimBone(fore,where(wrist).sub(joint),target.clone().sub(joint),mix)
+}
+function placePen(tip,axis,weight){
+ pencil.position.copy(tip);pencil.quaternion.setFromUnitVectors(axisRest,axis);
+ reachFor(tip.clone().addScaledVector(axis,gripLength).add(new V(-.002,.001,-.006)),weight)
+}
+function pencilSound(value){
+ if(!ac||muted)value=0;
+ if(!pencilNoise&&value>0){
+  const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),data=b.getChannelData(0);
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+  pencilNoise=ac.createBufferSource();pencilNoise.buffer=b;pencilNoise.loop=true;
+  const filter=ac.createBiquadFilter();filter.type='bandpass';filter.frequency.value=2500;filter.Q.value=.8;
+  rubGain=ac.createGain();rubGain.gain.value=0;pencilNoise.connect(filter).connect(rubGain).connect(ac.destination);pencilNoise.start()
+ }
+ if(rubGain){const t=ac.currentTime;rubGain.gain.cancelScheduledValues(t);rubGain.gain.setTargetAtTime(value*.045,t,.018);rubGain.gain.setTargetAtTime(0,t+.07,.026)}
+}
+function rub(){
+ if(art)return;
+ auto=guide=false;clearKeys();drag=null;near=null;buffer=jump=velocity=0;
+ stopTalk();say('');save();paperState();clearTimeout(say.timer);
+ art={time:0,from:p.clone(),startYaw:yaw,oldPitch:pitch,oldCamera:camera.position.clone(),oldRot:camera.quaternion.clone(),oldFov:camera.fov,
+  aim:new T.Vector2(126,134),tip:new T.Vector2(126,134),points:[0,0,0],complete:0,bend:0,hold:0,leaving:0,down:false};
+ for(const m of crumbs)m.visible=false;
+ $('hud').style.display='none';$('pad').hidden=false;
+ $('gesture').textContent='拿起铅笔…';$('count').textContent='0 / 3';
+}
+function showStroke(d,a,b){
+ if(a.distanceTo(b)<.35||d.complete)return;
+ const c=pageMap.image.getContext('2d');
+ c.save();c.lineCap='round';c.lineWidth=49;c.strokeStyle='#66544624';
+ c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();
+ const steps=Math.ceil(a.distanceTo(b)/11);
+ for(let i=1;i<=steps;i++){
+  const q=a.clone().lerp(b,i/steps);
+  c.save();c.beginPath();c.ellipse(q.x,q.y,30,21,-.3,0,7);c.clip();c.drawImage(reveal,0,0);
+  c.lineWidth=1;c.strokeStyle='#6554423a';
+  for(let n=0;n<7;n++){const y=q.y+(Math.random()-.5)*44;c.beginPath();c.moveTo(q.x-28,y+7);c.lineTo(q.x+28,y-8);c.stroke()}
+  c.restore();
+  for(let n=0;n<3;n++){
+   if(d.points[n]>=85||Math.hypot(q.x-126-n*224,q.y-134)>82)continue;
+   d.points[n]+=a.distanceTo(b)/steps;
+   if(d.points[n]>=85){
+    c.save();c.beginPath();c.arc(126+224*n,134,81,0,7);c.clip();c.drawImage(reveal,0,0);c.restore();tone([330,415,523][n])
+   }
+  }
+ }
+ c.restore();pageMap.needsUpdate=true;
+ const got=d.points.filter(v=>v>=85).length;
+ $('count').textContent=got+' / 3';
+ if(got===3){
+  d.complete=d.time;d.down=false;pencilSound(0);talk(10);$('gesture').textContent='拓印收好了';
+  pageMap.image.getContext('2d').drawImage(reveal,0,0);
+ }
+}
+function readPointer(e){
+ const rc=canvas.getBoundingClientRect();
+ const screen=new T.Vector2(2*(e.clientX-rc.left)/rc.width-1,1-2*(e.clientY-rc.top)/rc.height);
+ const ray=new T.Raycaster();ray.setFromCamera(screen,camera);
+ const point=ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(new V(0,1,-.218).normalize(),surface),new V());
+ if(point)art.aim.set(clamp(350-(point.x-surface.x)*700/rw,34,666),clamp(134-(point.z-surface.z)*268/rh,48,220))
+}
+function leavePage(){
+ if(!art||art.leaving)return;
+ if(art.time<2.5&&!art.complete){finishPage();return}
+ art.leaving=art.time;art.down=false;art.returnFrom=p.clone();pencilSound(0)
+}
+function finishPage(){
+ const done=art.complete;
+ if(art.pointer!==undefined&&canvas.hasPointerCapture(art.pointer))canvas.releasePointerCapture(art.pointer);
+ p.copy(art.from);yaw=art.startYaw;pitch=art.oldPitch;jump=velocity=0;
+ art=null;pencil.position.copy(tipRest);pencil.quaternion.identity();clearKeys();pencilSound(0);
+ $('pad').hidden=true;$('hud').style.display='block';shadow.rotation.x=-Math.PI/2;
+ if(done){advance(6);say('拓印已收好，选中它给门票盖章。')}
+ else{stopTalk();say('再按 E 可以拿起笔。')}
+ routeKey='';near=null;guide=true;paperState();save()
+}
+function work(dt){
+ const d=art;
+ d.time+=dt;elapsed+=dt;
+ const t=d.time;
+ if(d.complete&&!d.leaving&&t-d.complete>2.55)leavePage();
+ const out=d.leaving?d.time-d.leaving:0;
+ const clock=out?Math.max(0,2.55-out*1.42):Math.min(t,2.55);
+ const approach=ease(clock,0,.65),take=ease(clock,1.22,1.81),leap=ease(clock,1.82,2.53);
+ const down=ease(clock,.67,1.21)*(1-take),bound=Math.sin(leap*Math.PI);
+ const writing=t>2.54&&!d.complete&&!out;
+ if(writing){
+  $('gesture').textContent=matchMedia('(pointer:coarse)').matches?'在三个圆圈上来回涂':'按住拖动，涂出三个图案　·　也可按住空格';
+  const keysDown=keys.space||keys.e;
+  if(keysDown){
+   const n=d.points.findIndex(v=>v<85);d.aim.set(126+n*224+Math.sin(t*11)*58,134+Math.cos(t*8)*42)
+  }
+  const was=d.tip.clone();const delta=d.aim.clone().sub(was).clampLength(0,dt*880);d.tip.add(delta);
+  if(d.down||keysDown){
+   showStroke(d,was,d.tip);
+   if(delta.length()>1.2)pencilSound(Math.min(1,delta.length()/(dt*420)))
+  }
+ }
+ const marker=onPaper(surface.x+(350-d.tip.x)*rw/700,surface.z+(134-d.tip.y)*rh/268,.0017);
+ const stance=onPaper(clamp(marker.x+.020,-.275,-.195),marker.z-.030,.001);
+ if(out)stance.copy(d.returnFrom);
+ const end=d.complete?ease(t-d.complete,.19,.91)*(1-ease(t-d.complete,2.16,2.54)):0;
+
+ const motion=stance.x-p.x;
+ d.shuffle=writing?Math.min(1,Math.abs(motion)/(dt*.068)):0;
+ d.phase=(d.phase||0)+Math.abs(motion)*205*d.shuffle;
+ stance.z-=end*.011;stance.y-=end*.002;
+
+ p.lerpVectors(d.from,landing,approach).lerp(stance,leap);
+ jump=.046*bound;
+ yaw=d.startYaw+Math.atan2(Math.sin(-d.startYaw),Math.cos(d.startYaw))*approach;
+ yaw-=.56*leap;
+ pitch=.62;
+ if(!writing&&!d.complete)$('gesture').textContent=out?'放回铅笔…':clock>1.78?'跳上画本…':'拿起铅笔…';
+ const press=writing&&(d.down||keys.space||keys.e);
+ d.touch=(d.touch||0)+((press?1:0)-(d.touch||0))*(1-Math.exp(-dt*22));
+ d.hold=take;d.bend=1.26*down+leap*(.55+.11*d.touch-.47*end)+.2*Math.sin(Math.PI*take);
+ follow(dt,clock<.58);
+ shadow.rotation.x=-Math.PI/2-.215*leap;
+ const axis=axisRest.clone().lerp(axisLift,take).normalize();
+ const activeAxis=new V(-.125+(marker.x-surface.x)*.7,.98,-.012+.056*d.touch).normalize();
+ axis.lerp(activeAxis,leap).normalize();
+ const readyGrip=p.clone().add(new V(-.020,.057+jump,.020));
+ const tip=gripRest.clone().lerp(readyGrip,take).addScaledVector(axis,-gripLength);
+ marker.y+=.003*(1-d.touch)+end*.012;
+ tip.lerp(marker,leap);tip.y+=jump*leap;
+ placePen(tip,axis,ease(clock,.7,1.18));
+ const camMix=ease(clock,0,.88);
+
+ const center=new V(-.353,.489,.365).lerp(surface.clone().add(new V(.008,.023,-.008)),leap);
+ center.y+=.054*bound;
+ const eye=new V(-.095,.084,-.113).lerp(new V(-.074,.14,-.092),leap);
+ const coverFov=2*Math.atan(.072/(.172*Math.min(1.15,camera.aspect)))*180/Math.PI;
+ const fov=T.MathUtils.lerp(Math.max(49,coverFov),Math.max(42,coverFov),leap)+bound*13;
+ camera.position.copy(center).add(eye);camera.lookAt(center);
+ camera.position.lerp(d.oldCamera,1-camMix);
+ camera.quaternion.slerp(d.oldRot,1-camMix);
+ camera.fov=T.MathUtils.lerp(d.oldFov,fov,camMix);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ if(out>1.8){jump=0;finishPage()}
+}
+$('leavePage').onclick=leavePage;
+function releaseStroke(){if(art){art.down=false;pencilSound(0)}}
+canvas.onpointerup=canvas.onpointercancel=releaseStroke;
+
+
 function puzzle(sequence=[]){
  const answer=['小船','铅笔','星星'];
  function pick(item){
@@ -664,7 +896,7 @@ function interact(){
  return message('未完成博物馆','我把拓印对着空票比了比。三个印子正好一样大。最后那个空位，刚好能贴下纸星星。','先收好',null,false,{'铺好拓印，贴上纸星星':()=>puzzle()})
  }
  return message('摊开的画本',phase>=7?'纸星星贴好了。去桌子底下试试这张票。':phase===4?'有点暗。台灯开关在窗边。':'顺着纸面轻轻涂一遍，应该能看清了。');
- case 4:if(phase===4){advance(5);return message('灯亮了','纸上还真有印子！我以前上课就爱这么玩，拿铅笔侧着蹭两下就出来了。','去找铅笔')}
+ case 4:if(phase===4){advance(5);talk(9);return}
  return message('台灯',phase<4?'灯下摊着我的画本。':'灯罩上还粘着一小块双面胶。');
  case 5:if(phase===5)return rub();
  return message('短铅笔','上面两排小牙印。小时候一想不出来画什么，我就咬笔头。');
@@ -694,7 +926,7 @@ const objects=[
  ['木梯','回到书桌前，爬上靠在桌边的小木梯。','M14 72L44 7 49 9 19 75Z M54 80L76 14 81 16 59 83Z M43 17L74 23 73 27 41 21Z M36 32L69 38 68 42 34 36Z M30 45L64 51 63 55 28 49Z M23 60L59 66 58 70 21 64Z'],
  ['画本','翻开桌上摊着的画本，看看那页凹印。','M8 25Q31 13 50 28Q66 16 89 20L94 66Q69 63 51 75Q29 64 6 72Z M50 28L51 75 M10 66Q25 60 46 68 M55 68Q70 57 89 61 M16 34Q28 27 43 34 M17 42L34 41 M59 52L70 34 82 50Z'],
  ['台灯','去水彩盒后面，拨动台灯的开关。','M48 20L76 13 81 19 61 66 M56 65L74 21 54 27 M39 21Q31 13 21 29L13 38 48 54 49 31Z M14 39Q21 47 47 54 M21 44Q19 57 35 49 M42 66Q59 60 78 67L82 74Q59 81 38 73Z M24 56L19 65 M10 47L4 50 M36 61L36 69'],
- ['铅笔','拿起短铅笔，在三个圆圈上来回涂。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
+ ['铅笔','拿笔跳上书页，按住拖动涂出三个图案。也可以按住空格。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
  ['门票','回画本盖章。顺序是小船、铅笔、星星。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
  ['纸星星','收好票，从刚才的木梯下去。','M49 6L61 33 92 35 68 55 74 82 49 67 22 81 29 53 7 32 38 31Z M49 6L49 47 92 35 M22 81L49 47 74 82 M7 32L49 47'],
  ['小门','在小门前选中门票，按 E 投入检票口。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
@@ -754,7 +986,7 @@ $('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD �
 function leap(){if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
- if(e.repeat)return;if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
+ if(e.repeat)return;if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
  if(e.code==='Escape'&&modal){$('next').click();return}
  if(climb)return;
  if(modal){if(e.target.tagName==='BUTTON'&&e.code==='Enter')return;if(['Enter','KeyE','Space'].includes(e.code)){e.preventDefault();$('next').click()}return}
@@ -765,21 +997,22 @@ onkeydown=e=>{
  else if(e.code==='KeyF')route();
  else keys[e.key.toLowerCase()]=true;
 };
-onkeyup=e=>keys[e.key.toLowerCase()]=false;onblur=clearKeys;
+onkeyup=e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space')keys.space=false};onblur=()=>{clearKeys();releaseStroke()};
 onpagehide=()=>{if(active&&!film)save()};
 for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true};
  b.onlostpointercapture=()=>keys[b.dataset.key]=false;
 }
 let drag;
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e};
-canvas.onlostpointercapture=()=>drag=null;
-canvas.onpointermove=e=>{
+canvas.onpointerdown=e=>{if(art){if(art.time<2.54||art.complete||art.leaving)return;canvas.setPointerCapture(e.pointerId);art.down=true;art.pointer=e.pointerId;readPointer(e);return}canvas.setPointerCapture(e.pointerId);drag=e};
+canvas.onlostpointercapture=()=>{drag=null;releaseStroke()};
+canvas.onpointermove=e=>{if(art){if(art.down&&e.pointerId===art.pointer)readPointer(e);return}
  if(film||haul||climb||!drag||!active||modal)return;
  auto=guide=false;yaw-=(e.clientX-drag.clientX)*4.4/innerWidth;
  pitch=clamp(pitch+(e.clientY-drag.clientY)*1.8/innerHeight,.12,.88);drag=e;
 };
 function update(dt){
+ if(art){work(dt);return}
  if(haul){
   const u=Math.min(1,haul.time+=dt*1.18),v=u*u*(3-2*u);
   const a=haul.down?Math.PI:0;
@@ -795,6 +1028,7 @@ function update(dt){
  const walking=active&&!modal&&!climb&&!(phase===9&&opening<1);
  const dx=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft));
  const dz=Number(!!(keys.w||keys.arrowup))-Number(!!(keys.s||keys.arrowdown));
+ const before=p.clone();
  const dist=Math.hypot(dx,dz),speed=.215*dt/(dist||1);
  if(walking&&dist&&!perched){
   const x=p.x+(Math.sin(yaw)*dz-Math.cos(yaw)*dx)*speed,z=p.z+(Math.cos(yaw)*dz+Math.sin(yaw)*dx)*speed;
@@ -814,14 +1048,16 @@ function update(dt){
   pitch=T.MathUtils.lerp(climb.pitch,topFloor?-.69:.52-.85*clamp((a-.64)/.36,0,1),approach);
   if(t===1){pitch=.32;climb=null;topFloor=!topFloor;if(!topFloor&&phase===7)advance(8);guide=true;save();tone(396)}
  }
- 
- token.visible=phase<2;
- glow.intensity=active&&phase<5?.084:.28;
+
+ token.visible=phase<2;dino.visible=snap.visible=print.visible=paperNote.visible=!topFloor;
+ glow.intensity+=((active&&phase<5?.084:.28)-glow.intensity)*(1-Math.exp(-dt*7));
  if(phase===9&&opening<1&&active&&!modal){
   opening=Math.min(1,opening+dt*.57);if(opening===1)finish()
  }
  hinge.rotation.y= .87-opening*1.31;portal.intensity=.002+opening*.067;
- follow(dt,!perched&&walking&&(dist||auto));
+ const moved=Math.hypot(p.x-before.x,p.z-before.z)>.00001;
+ travel=moved?Math.atan2(p.x-before.x,p.z-before.z)-yaw:0;
+ follow(dt,!perched&&walking&&moved);
  near=null;if(climb)$('help').textContent=topFloor?'正在下梯…':'正在上梯…';if(!walking){$('pin').hidden=true;$('prompt').style.display='none'}
  if(walking){
   const id=targetId(),arrived=closeTo(id);
@@ -960,13 +1196,13 @@ Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
   const prop=a.scene.getObjectByName(name);
   if(prop){const pos=prop.getWorldPosition(new V());pos.z+=.052;prop.position.copy(prop.parent.worldToLocal(pos))}
  }
- a.scene.updateMatrixWorld(true);obstacles(a.scene);character(h.scene);scene.children.filter(m=>m.isMesh&&m.geometry.type==='BoxGeometry').forEach(m=>{cutaway(m.material);if(Math.abs(m.position.x-railX)<.06&&m.position.z>.135&&m.position.z<.27){m.updateMatrixWorld();const g=m.geometry.clone().applyMatrix4(m.matrixWorld);bake(g);g.dispose()}});
+ a.scene.updateMatrixWorld(true);obstacles(a.scene);character(h.scene);bindPen(a.scene);scene.children.filter(m=>m.isMesh&&m.geometry.type==='BoxGeometry').forEach(m=>{cutaway(m.material);if(Math.abs(m.position.x-railX)<.06&&m.position.z>.135&&m.position.z<.27){m.updateMatrixWorld();const g=m.geometry.clone().applyMatrix4(m.matrixWorld);bake(g);g.dispose()}});
  a.scene.traverse(o=>{if(/small.?door/i.test(o.name))door=o});
  hinge=new T.Group();scene.add(hinge);hinge.position.set(-.17,.132,.712);
  if(door)hinge.attach(door);
  const lightPanel=solid(-.21,.24,.812,.27,.29,.01,0xffdda0);
  lightPanel.material.emissive.set(0xffbc61);lightPanel.material.emissiveIntensity=2;
- 
+
  $('start').disabled=false;$('start').textContent='进入阁楼';$('status').textContent='';
  $('continue').hidden=!saveData;brushMaterials();ready=true;loop();
 }).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
