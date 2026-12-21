@@ -256,20 +256,58 @@ function star(x,y,z,size){
 const token=star(.508,.286,.473,.035);
 const paperNote=solid(.514,.276,.488,.109,.003,.078,0xf1dcb2);paperNote.rotation.y=.28;
 const snap=solid(.466,.281,.492,.074,.003,.058,0xfff2dc);snap.rotation.y=-.16;
-const photo=document.createElement('canvas');photo.width=240;photo.height=150;
-const paint=photo.getContext('2d');
-paint.fillStyle='#8cbcc1';paint.fillRect(0,0,240,150);
-paint.fillStyle='#719355';paint.fillRect(0,77,240,75);
-function dot(x,y,r,color){paint.fillStyle=color;paint.beginPath();paint.arc(x,y,r,0,Math.PI*2);paint.fill()}
-dot(199,32,17,'#fbe494');
-for(const x of [28,170,8,220,55])dot(x,70,21,'#a3b269');
-for(const x of [79,147]){
- dot(x,137,38,x===79?'#b6553b':'#426180');dot(x,69,36,'#553527');dot(x,77,30,'#edbc86');
- for(let i=-1;i<2;i++)dot(x+i*15,51,12,'#553527');
- for(const i of [-1,1]){dot(x+i*12,76,3,'#553527');if(x===147)paint.fillRect(x+i*12-6,74,12,4)}
- paint.beginPath();paint.arc(x,82,10,.2,Math.PI-.2);paint.lineWidth=3;paint.strokeStyle='#8b3e2b';paint.stroke();
+// The same half-coloured sheet is in the box, the opening shot and the collection.
+const sketch=document.createElement('canvas');sketch.width=840;sketch.height=476;
+{
+ const c=sketch.getContext('2d'),{draw,rnd}=ink(c,647);
+ c.fillStyle='#f8edcf';c.fillRect(0,0,840,476);
+ const line=(pts,color='#544c40',w=2)=>draw(pts,color,'',w);
+ // Loose strokes clipped to each patch of colour, with gaps in the sails and water.
+ function shade(pts,color,tilt=0){
+  c.save();c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);c.closePath();c.clip();
+  c.fillStyle=color+'33';c.fill();
+  c.strokeStyle=color;c.lineCap='round';
+  for(let i=0;i<2600;i++){
+   const x=rnd()*880-30,y=rnd()*510-20,d=15+65*rnd();
+   c.globalAlpha=.1+.38*rnd();c.lineWidth=.6+5*rnd();
+   c.beginPath();c.moveTo(x,y);c.lineTo(x+d,y+tilt*d+rnd()*6);c.stroke()
+  }
+  c.restore()
+ }
+ const hills=[[44,291],[103,249],[167,275],[244,215],[327,267],[412,224],[535,275],[599,245],[634,265],[722,207],[795,257]];
+ shade([...hills.slice(0,6),[466,300],[45,299]],'#779a93',-.32);line(hills,'#726952a0');
+ line([[39,300],[417,296],[802,300]],'#80755e',1.4);
+ for(let i=0;i<54;i++){
+  const x=55+rnd()*654,y=314+rnd()*124;
+  line([[x,y],[x+28,y-3],[x+48+rnd()*23,y]],x<435?'#367b90a0':'#94857076',1+rnd()*3)
+ }
+ shade([[63,303],[394,307],[520,350],[355,359],[485,384],[342,430],[57,422]],'#4a8b9b',-.02);
+ const hull=[[224,309],[463,302],[589,291],[553,349],[485,367],[312,368],[264,354],[224,309]];
+ shade(hull,'#246788',-.09);line(hull,'#4f4236',3);
+ line([[245,323],[468,319],[574,306]],'#f8db9d',5);
+ line([[404,301],[398,66],[407,76],[411,298]],'#664a36',3);
+ const sail=[[386,90],[350,124],[301,188],[273,240],[260,286],[393,281],[386,90]];
+ shade(sail,'#da9240',-.59);line(sail);
+ line([[385,79],[315,139],[257,226],[242,284]],'#91836f66',1.7);
+ line([[399,81],[280,285],[399,282]],'#99847788',1.4);
+ line([[419,107],[424,278],[545,275],[476,183],[419,107]]);
+ line([[424,93],[562,275],[418,279]],'#91836f99',1.6);
+ shade([[423,125],[458,175],[422,208]],'#c16b4a',-.4);
+ const flag=[[400,68],[330,51],[356,74],[334,91],[402,82],[400,68]];
+ shade(flag,'#b0442e');line(flag);
+ for(const [x,y] of [[180,123],[227,90],[667,154]])line([[x-22,y-6],[x-6,y],[x,y+9],[x+7,y-1],[x+23,y-7]],'#574834ae',2.5);
+ for(let i=0;i<4;i++){const x=634+i*37;shade([[x,49],[x+30,53],[x+23,89],[x-7,85]],['#8bb7c1','#4c8999','#25657f','#32526d'][i],-.7)}
+ c.font='24px KaiTi,serif';c.fillStyle='#655b48';c.fillText('用这个',655,127);line([[710,106],[720,92],[721,100]],'#72634d');
+ flecks(c,840,476)
 }
-paint.globalAlpha=.32;paint.drawImage(grain,0,0,240,150);paint.globalAlpha=1;
+const sketchURL=sketch.toDataURL();
+$('firstSketch').src=sketchURL;
+function showSketch(){
+ $('picture').src=sketchURL;$('picture').hidden=false
+}
+const memory=new T.CanvasTexture(sketch);memory.colorSpace=T.SRGBColorSpace;
+
+
 paperNote.material.map=snap.material.map=timber;
 function stationery(){
  const c=document.createElement('canvas');c.width=384;c.height=256;
@@ -294,7 +332,7 @@ for(const s of [-1,1]){
 }
 for(let i=0;i<3;i++)clay(-.021+i*.012,.038-i*.0002,0,.006,.008,.005,0xedbc64);
 for(const [x,y] of [[-.014,.02],[.002,.026],[.013,.018]])clay(x,y,-.016,.004,.004,.002,0xb4c47d);
-const memory=new T.CanvasTexture(photo);memory.colorSpace=T.SRGBColorSpace;
+
 const print=solid(.466,.283,.492,.065,.001,.044,0xffffff);print.material.map=memory;print.rotation.y=Math.PI-.16;
 
 const dust=new T.BufferGeometry(),dots=[];
@@ -302,9 +340,9 @@ for(let i=0;i<280;i++)dots.push(Math.random()*1.3-.65,Math.random()*.8+.15,Math.
 dust.setAttribute('position',new T.Float32BufferAttribute(dots,3));
 const dusts=new T.Points(dust,new T.PointsMaterial({color:0xffdf9e,size:.0016,transparent:true,opacity:.45,depthWrite:false}));scene.add(dusts);
 const p=new V(),keys={},slot='attic-invite-2';
-let perched=false,haul=null,chosen="",yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
+let leftBlank=false,perched=false,haul=null,chosen="",yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
 const pts=[
- [bx,.30,bz,'查看合照',.235],
+ [bx,.30,bz,'看帆船画',.235],
  [bx,.30,bz,'翻开纸箱',.235],
  [railX,.268,.16,'爬上木梯',.182],
  [-.19,.505,.402,'翻开画本',.21],
@@ -318,13 +356,13 @@ const pts=[
  [-.441,.475,.33,'查看颜料',.14],
  [-.017,.47,.45,'查看草稿',.144]
 ].map(([x,y,z,name,range],i)=>({x,y,z,name,range,up:[3,4,5,6,11,12].includes(i)}));
-const tasks=['春游合照','绕过椅子，爬上纸箱','爬上木梯','翻开桌上的画本','打开台灯','拿铅笔拓印','选中拓印，回画本制票','沿木梯下去','去小门使用门票','重看结局'];
+const tasks=['帆船画','绕过椅子，爬上纸箱','爬上木梯','翻开桌上的画本','打开台灯','拿铅笔拓印','选中拓印，回到画本','沿木梯下去','去小门使用门票','重看结局'];
 function targetId(){
  if(topFloor&&phase>=7)return 6;
  if(!topFloor&&phase>=3&&phase<7)return 2;
  return [0,1,2,3,4,5,3,6,7,7][phase]
 }
-function goal(){if(perched)return phase===1?"翻找箱里的旧物":"跳下纸箱";return targetId()===2?tasks[2]:targetId()===6?tasks[7]:tasks[phase]}
+function goal(){if(perched)return phase===1?"找画里的纸星星":"跳下纸箱";return targetId()===2?tasks[2]:targetId()===6?tasks[7]:tasks[phase]}
 const W=401,H=201,unit=.004;
 const low=new Float32Array(W*H),high=new Float32Array(W*H);
 const cell=(x,z)=>Math.round((x+.8)/unit)+W*Math.round((z+.1)/unit);
@@ -494,7 +532,7 @@ function direct(dt,walking,dist){
   a=b
  }
 }
-function reset(){stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
+function reset(){leftBlank=false;stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
  p.set(-.2,.129,-.012);yaw=1.55;pitch=.285;phase=1;buffer=grace=0;step=opening=jump=velocity=0;
  seen=[];boxOpen=guide=topFloor=climb=false;
 }
@@ -503,7 +541,7 @@ try{saveData=JSON.parse(localStorage.getItem(slot))}catch{}
 function save(){
  if(art)return;
  if(climb||haul)return;
- saveData={x:p.x,z:p.z,yaw,pitch,phase,topFloor,seen,boxOpen,perched};
+ saveData={x:p.x,z:p.z,yaw,pitch,phase,topFloor,seen,boxOpen,perched,leftBlank};
  try{localStorage.setItem(slot,JSON.stringify(saveData))}catch{}
 }
 function clearKeys(){for(const k in keys)keys[k]=false}
@@ -529,7 +567,7 @@ function message(title,body,label='收起',done,pic=false,opts={}){
  }
 }
 let film=null;
-const scriptLines=["搬家那天，我把没做完的都塞进了纸箱。","没画完的画，没寄出去的信。","小宇说，干脆开个未完成博物馆吧。","哎？我怎么变这么小了？","那是我的旧纸箱！","是这个！我剪的那颗星星。","画本还在桌上。得爬上去看看。","慢点，别踩空了。","这一页怎么撕掉了？","拿铅笔蹭一蹭试试。","小船，铅笔，还有星星！","好了，未完成博物馆，第一张门票！","原来入口在桌子底下。","第一件展品，就摆这只没尾巴的恐龙吧。","我去看看那个纸箱。","还好有架小梯子。","好像盖反了。再来一次。"];
+const scriptLines=["这张画啊，我当时还挺喜欢的。","那会儿忙着考试，想着考完了再画。","未完成博物馆？我还给它画了扇门。","哎？我怎么变这么小了？","那是我的旧纸箱！","这艘船的帆，我改了好多遍。","这颗星星，是我夹在画本里的书签。","慢点，别踩空了。","我还给自己画了张门票？","拿铅笔蹭一蹭试试。","小船，铅笔，还有星星！","就拿这张票去试试吧。","原来入口在桌子底下。","我想把这张画，就这么挂起来。","我去看看那个纸箱。","还好有架小梯子。","等一下，我再看看那几个印子。"];
 let voiceOn=true,voiceNode=null;
 try{voiceOn=localStorage.getItem('attic-voice')!=='off'}catch{}
 let lastCue=-1;
@@ -559,7 +597,7 @@ function switchVoice(){
 }
 $('spoken').onclick=()=>{if(lastCue>=0){if(!voiceOn)switchVoice();else talk(lastCue)}};
 $('sound').onclick=switchVoice;$('sound').textContent=voiceOn?'声':'静';
-const dialogue={'椅子旁的纸箱':5,'一张没写完的票':6,'星期六，晴':8,'灯亮了':9,'拓出来了':10,'第一张门票':11,'桌下的检票口':12,'未完成博物馆开门了':13,'顺序不太对':16};
+const dialogue={'椅子旁的纸箱':5,'画里的纸星星':6,'画本的最后一页':8,'灯亮了':9,'拓出来了':10,'第一张门票':11,'桌下的检票口':12,'第一件展品':13,'顺序不太对':16};
 const shots=[0,4,8,12,15].map((t,i)=>[t,scriptLines[i],330+i*30]);
 function beginFilm(){if(window.AudioContext){ac??=new AudioContext();ac.resume()}
  film={t:0,shot:-1};$('cinema').hidden=false;$('hud').style.display='none';clearKeys();
@@ -576,6 +614,9 @@ function sequence(dt){
  if(idx!==f.shot){talk(idx);f.shot=idx;tone(shots[idx][2]);$('subtitle').textContent=shots[idx][1]}
  const u=clamp((t-shots[idx][0])/4,0,1);
  const part=t%4;
+ const sheet=$('firstSketch');
+ sheet.hidden=idx!==0;
+ if(!idx)sheet.style.transform='translate(-50%,-50%) rotate('+(-5+u*3)+'deg) scale('+(1.06-.12*u)+')';
  $('cut').style.opacity=t<12.5?String(Math.max(0,1-Math.min(part,4-part)*3.3)):0;
  $('line').style.width=Math.min(100,t/18*100)+'%';
  for(const m of crumbs)m.visible=false;
@@ -598,7 +639,7 @@ function sequence(dt){
 function start(resume){
  if(!ready)return;reset();
  if(resume&&saveData){
-  const s=saveData;topFloor=s.topFloor;phase=Math.max(1,s.phase);
+  const s=saveData;leftBlank=!!s.leftBlank;topFloor=s.topFloor;phase=Math.max(1,s.phase);
   if(s.perched){perched=true;p.copy(rim);yaw=s.yaw;pitch=.6;seen=s.seen;boxOpen=true}
   else if(boundary(s.x,s.z)&&height(s.x,s.z)<=base()+.09){p.set(s.x,height(s.x,s.z),s.z);yaw=s.yaw;pitch=clamp(s.pitch,.18,.72);seen=s.seen;boxOpen=s.boxOpen;opening=phase===9?1:0}else reset()
  }
@@ -632,13 +673,13 @@ function box(){
  boxOpen=true;save();
  const opts={
  '看看半只恐龙':()=>{if(!seen.includes(10))seen.push(10);save();message('纸箱里的半只恐龙','肚子上还露着一块报纸。尾巴那截我一直没粘上去。','再翻翻',box)},
- '翻过合照':()=>{if(!seen.includes(13))seen.push(13);save();message('春游那天','小宇把眼睛闭上了。背面还有他写的字。\n“这张不要贴！我再去问老师要一张。”','再翻翻',box)},
- '拆开小纸条':()=>{if(!seen.includes(14))seen.push(14);save();message('折了四次的纸条','“你说你房间有个博物馆，我怎么没看见？下次让我第一个进去。”\n\n落款是小宇。','再翻翻',box)},
- '拿起纸星星':()=>{if(phase===1){advance(2);message('一张没写完的票','背面还有一块干掉的双面胶。想起来了，这是我给博物馆门票剪的。\n\n先按空格跳下去，再爬木梯去找画本。','收进物品栏')}else message('纸星星','背面写着“给小宇，第一张”。我好像还画了张图。')}
+  '看看帆船画':()=>{if(!seen.includes(13))seen.push(13);save();message('改了好几遍的帆','帆原来画得太小了。橡皮擦得太使劲，纸都快破了。\n\n右上角这几块蓝，是我拿来试海水颜色的。','再翻翻',box);showSketch()},
+  '翻过考试安排表':()=>{if(!seen.includes(14))seen.push(14);save();message('考试安排表','周一考数学，周二考英语。背面是我写的。\n\n“考完就把海涂完。”\n\n后来放暑假，我跑去做船模了。','再翻翻',box)},
+  '拿起纸星星':()=>{advance(2);message('画里的纸星星','这颗星星原来夹在我画船的那一页。那天要复习，我把笔一搁，就没再翻开过。\n\n画本还在桌上。跳下纸箱，顺着木梯上去看看。','收好书签');showSketch()}
  };
- if(phase===1){const first=opts["拿起纸星星"];delete opts["拿起纸星星"];message("椅子旁的纸箱","那颗黄色的纸星星就夹在照片和纸条中间。","先放下",null,false,{"拿起纸星星":first,...opts});previewBox();return}
+ if(phase===1){const first=opts["拿起纸星星"];delete opts["拿起纸星星"];message("椅子旁的纸箱","一张没涂完的帆船画压在考试安排表底下。纸角露出半颗黄星星。","先放下",null,false,{"拿起纸星星":first,...opts});previewBox();return}
  if(phase===0)delete opts['拿起纸星星'];if(phase>=2)delete opts['拿起纸星星'];
- message('椅子旁的纸箱',phase===1?'找到了！那颗黄星星就夹在照片和纸条中间。':'照片和纸条都还在。','先放下',null,false,opts);previewBox()
+ message('椅子旁的纸箱','帆船画、考试安排表，还有那只没做完的纸恐龙。','先放下',null,false,opts);previewBox()
 }
 function ticket(n,rubbing=false){
  const el=document.createElement('canvas');el.width=700;el.height=268;const c=el.getContext('2d');
@@ -667,7 +708,7 @@ function thumbnail(i){
  if(i===7){c.scale(1.38,1.38);motif(c,2)}
  else{
  const {draw}=ink(c,97);draw([[-90,-53],[89,-53],[89,56],[-90,56],[-90,-53]],'#624028',i===6?'#efc784':'#fff2d7',5);
- if(i===6){draw([[-65,-36],[64,-36],[63,36],[-66,36],[-65,-36]],'#a85432','',4);c.scale(.59,.59);motif(c,2)}
+ if(i===6){draw([[-65,-36],[64,-36],[63,36],[-66,36],[-65,-36]],'#a85432','',4);c.scale(.59,.59);if(!leftBlank)motif(c,2);else draw(silhouette,'#976c43','',3)}
  else for(let j=0;j<3;j++){c.save();c.translate((j-1)*55,0);c.scale(.42,.42);motif(c,j,true);c.restore()}
  }
  return '<img width="100%" height="100%" alt="" src="'+cv.toDataURL()+'">'
@@ -799,7 +840,7 @@ function finishPage(){
  p.copy(art.from);yaw=art.startYaw;pitch=art.oldPitch;jump=velocity=0;
  art=null;pencil.position.copy(tipRest);pencil.quaternion.identity();clearKeys();pencilSound(0);
  $('pad').hidden=true;$('hud').style.display='block';shadow.rotation.x=-Math.PI/2;
- if(done){advance(6);say('拓印已收好，选中它给门票盖章。')}
+ if(done){advance(6);say('选中拓印，回画本看看那张票。')}
  else{stopTalk();say('再按 E 可以拿起笔。')}
  routeKey='';near=null;guide=true;paperState();save()
 }
@@ -873,13 +914,22 @@ canvas.onpointerup=canvas.onpointercancel=releaseStroke;
 
 
 function puzzle(sequence=[]){
- const answer=['小船','铅笔','星星'];
- function pick(item){
-  if(item!==answer[sequence.length]){tone(151);message('顺序不太对','再看看那张拓印。先坐船，再画画，最后盖个星星。','再试一次',()=>puzzle());return}
-  tone(392+sequence.length*90);if(sequence.length<2)return puzzle([...sequence,item]);
-  advance(7);message('第一张门票','未完成博物馆　·　入场券 001\n\n背面是我小时候定的规矩。\n“只收没做完的。做完的别带来。”\n\n桌子底下那扇门上，有个检票口。','收好门票');showTicket(3)
+ const answer=['小船','铅笔'];
+ function issue(blank){
+  leftBlank=blank;advance(7);
+  message('第一张门票',blank?'最后一格我没贴。星星还夹在画本里，下次一翻就能找到这页。\n\n去桌下那扇小门试试。':'最后一格正好贴下这颗星星。帆船画还差半片海，先照原样收着吧。\n\n去桌下那扇小门试试。','收好门票');
+  showTicket(blank?2:3)
  }
- message('补上三枚图章','画本里夹着一句话。\n“从左往右盖，别又把船盖倒啦。”','再看看',null,false,Object.fromEntries(['星星','小船','铅笔'].map(s=>[s,()=>pick(s)])));showTicket(sequence.length)
+ function pick(item){
+  if(item!==answer[sequence.length]){tone(151);message('顺序不太对','纸上从左往右，先是小船，接着是铅笔。','再试一次',()=>puzzle(sequence));return}
+  tone(392+sequence.length*90);puzzle([...sequence,item])
+ }
+ if(sequence.length===2){
+  message('最后一格','星星还在我手里。要不，留一格空着？','再想想',null,false,{'留白，把星星夹回画本':()=>issue(true),'贴上纸星星':()=>issue(false)});
+ }else{
+  message('画本里的门票','拓印上有三个图案。先试试左边两个，从左往右盖。','再看看',null,false,Object.fromEntries(['铅笔','小船'].map(s=>[s,()=>pick(s)])))
+ }
+ showTicket(sequence.length)
 }
 function interact(){
  if(!active||modal||haul||climb||film||phase===9&&opening<1)return;if(near==null){route();return}
@@ -890,12 +940,12 @@ function interact(){
  case 1:return perched?box():mount();
  case 2:if(phase<2)return message('模型梯','上面是我的画本。先去纸箱找找。','看看附近',()=>guide=true);
  if(phase===2)advance(3);return ladder();
- case 3:if(phase===3){advance(4);return message('星期六，晴','“展品一，纸恐龙。尾巴找不到了。\n展品二，给小宇的信。忘了寄。”\n\n下面一页被撕掉了，还留着几个凹印。把台灯打开看看。','去开灯')}
+ case 3:if(phase===3){advance(4);return message('画本的最后一页','“未完成博物馆”\n下面画了几间屋子。第一间挂着我那张船，海也只涂了一半。\n\n旁边夹着张空门票。纸上好像有印子，开灯看看。','去开灯')}
  if(phase===6){
  if(!chosen)return say('点物品栏的拓印或纸星星，再按 E');
- return message('未完成博物馆','我把拓印对着空票比了比。三个印子正好一样大。最后那个空位，刚好能贴下纸星星。','先收好',null,false,{'铺好拓印，贴上纸星星':()=>puzzle()})
+ return message('未完成博物馆','小船、铅笔、星星。原来当时我想把画到一半的东西都摆进来，连画画用的铅笔也算。','先收好',null,false,{'对照拓印盖章':()=>puzzle()})
  }
- return message('摊开的画本',phase>=7?'纸星星贴好了。去桌子底下试试这张票。':phase===4?'有点暗。台灯开关在窗边。':'顺着纸面轻轻涂一遍，应该能看清了。');
+ return message('摊开的画本',phase>=7?'票收好了。去桌子底下试试吧。':phase===4?'有点暗。台灯开关在窗边。':'顺着纸面轻轻涂一遍，应该能看清了。');
  case 4:if(phase===4){advance(5);talk(9);return}
  return message('台灯',phase<4?'灯下摊着我的画本。':'灯罩上还粘着一小块双面胶。');
  case 5:if(phase===5)return rub();
@@ -906,13 +956,17 @@ function interact(){
  if(chosen!=='门票')return say('点物品栏的门票，再按 E');
  return message('桌下的检票口','门上有个小口，刚好这么宽。我把票往里送了一点，里面咔哒响了一声。','投入门票',()=>advance(9));
  case 8:return message('揉皱的纸团','“今天做恐龙。胶水挤多了，报纸一直粘手。尾巴明天再做。”');
- case 9:return message('搬家用的木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
+ case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
  case 10:return message('纸箱里的半只恐龙','尾巴没装，肚子上还露着一块旧报纸。尾巴那截我一直没粘上去。');
- case 11:return message('蓝颜料','盖子都拧不开了。上次为了画一条河，用掉了大半瓶。');
- case 12:return message('展品清单','画了一半的画、少了翅膀的飞机、没寄的信。\n最后一行，小宇写了“我的暑假作业”。');
+ case 11:return message('蓝颜料','这瓶蓝偏绿。我又兑了点白，才调出画上那个颜色。');
+ case 12:return message('几张草稿','画到一半的船，没寄的信，还有一张去青海的路线图。车次都查好了，实习排班一出，又没去成。');
  }
 }
-function finish(){message('未完成博物馆开门了','门后摆着那只没尾巴的纸恐龙。再往里，是一排画架、一艘只搭了骨架的船，还有我攒了很久的旅行地图。\n\n原来我每次说“下次再弄”的东西，都在这里。\n\n序章结束','回到标题',pause)}
+function finish(){
+ const arrival=leftBlank?'票上空着一格，门还是开了。':'检票口咔哒一响，门开了。';
+ message('第一件展品',arrival+'\n门口挂着我的画，海还只涂了一半。\n\n我还记得，调出第三种蓝的时候，我高兴了好半天。','回到标题',pause);
+ $('kind').textContent='未完成博物馆　／　序章结束';showSketch()
+}
 const paper=document.createElement('canvas');paper.width=paper.height=380;
 const pc=paper.getContext('2d');
 for(let i=0;i<85000;i++){
@@ -921,17 +975,18 @@ for(let i=0;i<85000;i++){
 for(let i=0;i<370;i++){pc.fillStyle='#602b1419';pc.fillRect(Math.random()*380,Math.random()*380,Math.random()*5,.9)}
 document.documentElement.style.setProperty('--fiber','url('+paper.toDataURL()+')');
 const objects=[
- ['春游合照','小宇想当第一个观众。','M10 22L83 11 91 65 18 78Z M19 30L78 21 83 55 24 64Z M27 60L41 40 53 50 64 36 80 55'],
+ ['帆船画','考完试再画。那张画后来放哪儿了？','M10 22L83 11 91 65 18 78Z M19 30L78 21 83 55 24 64Z M27 60L41 40 53 50 64 36 80 55'],
  ['旧纸箱','绕过高背椅，在箱沿按空格爬上去，再按 E 找纸星星。','M18 34L56 22 85 32 47 49Z M18 34L7 46 34 62 47 49 58 60 95 45 85 32 M18 53L19 69 48 84 83 69 85 50 M48 53V84 M20 34L14 23 30 20 M72 26L85 19 85 31 M34 39L26 14 34 11 44 36 M46 37L51 13 72 17 68 36 M58 27L63 23 68 30'],
  ['木梯','回到书桌前，爬上靠在桌边的小木梯。','M14 72L44 7 49 9 19 75Z M54 80L76 14 81 16 59 83Z M43 17L74 23 73 27 41 21Z M36 32L69 38 68 42 34 36Z M30 45L64 51 63 55 28 49Z M23 60L59 66 58 70 21 64Z'],
  ['画本','翻开桌上摊着的画本，看看那页凹印。','M8 25Q31 13 50 28Q66 16 89 20L94 66Q69 63 51 75Q29 64 6 72Z M50 28L51 75 M10 66Q25 60 46 68 M55 68Q70 57 89 61 M16 34Q28 27 43 34 M17 42L34 41 M59 52L70 34 82 50Z'],
  ['台灯','去水彩盒后面，拨动台灯的开关。','M48 20L76 13 81 19 61 66 M56 65L74 21 54 27 M39 21Q31 13 21 29L13 38 48 54 49 31Z M14 39Q21 47 47 54 M21 44Q19 57 35 49 M42 66Q59 60 78 67L82 74Q59 81 38 73Z M24 56L19 65 M10 47L4 50 M36 61L36 69'],
  ['铅笔','拿笔跳上书页，按住拖动涂出三个图案。也可以按住空格。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
- ['门票','回画本盖章。顺序是小船、铅笔、星星。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
+ ['门票','先盖小船和铅笔。最后一格，可以贴星星，也可以留白。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
  ['纸星星','收好票，从刚才的木梯下去。','M49 6L61 33 92 35 68 55 74 82 49 67 22 81 29 53 7 32 38 31Z M49 6L49 47 92 35 M22 81L49 47 74 82 M7 32L49 47'],
  ['小门','在小门前选中门票，按 E 投入检票口。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
 ];
 function drawing(i){
+ if(i===0)return '<img alt="只涂了半片海的帆船画" src="'+sketchURL+'">';
  if(i===6||i===7)return thumbnail(i);
  const d=objects[i][2];
  return '<svg viewBox="0 0 100 90" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 79Q53 72 90 79M20 82L72 80" opacity=".32"/><path d="'+d+'" fill="currentColor" fill-opacity=".09"/><path d="'+d+'" transform="translate(1.3 -1) rotate(1 50 45)" opacity=".35" stroke-width=".8"/></svg>'
@@ -950,7 +1005,7 @@ function bag(){
   b.onclick=()=>{
    if(!active||modal||haul||film||climb)return;
    chosen=chosen===name?'':name;bag();tone(432);
-   say(!chosen?'已放回':phase===6?'回到画本，按 E 使用'+name:phase===8?'靠近小门，按 E 使用门票':phase===7?'带着门票下木梯':'星星背后有胶，应该能贴在什么地方。')
+   say(!chosen?'已放回':phase===6?'回到画本，按 E 使用'+name:phase===8?'靠近小门，按 E 使用门票':phase===7?'带着门票下木梯':'画本里原来夹着这颗星星。')
   };
   $('bag').append(b)
  }
@@ -964,12 +1019,13 @@ function journal(){
   const [title,tip]=objects[i];
   $('kind').textContent=i<phase?'已完成　✓':'第 '+i+' 步　／　共八步';
   $('sketch').innerHTML=drawing(i);$('title').textContent=title;
-  $('body').textContent=i<phase?['小宇说，没做完的东西也能开个博物馆。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','那张被撕掉的票还留着印子。','灯一开，纸上的凹印就看清了。','拓出了小船、铅笔和星星。','未完成博物馆的第一张票做好了。','我把票带下了桌。','门开了。第一件展品是那只没尾巴的恐龙。'][i]:tip;
+  $('body').textContent=i<phase?['那学期忙着考试。再翻到这张画，已经过了好几年。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','我在画本里画了座博物馆，专门收那些没做完的东西。','灯一开，纸上的凹印就看清了。','拓出了小船、铅笔和星星。',leftBlank?'我的门票空了一格。星星留在画本里。':'我把纸星星贴在了门票上。','我把票带下了桌。','门开了。我那幅没画完的船就挂在门口。'][i]:tip;
   for(const [n,b] of [...left.children].entries())b.classList.toggle('selected',n===i);
   $('choices').replaceChildren();
   const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
   add(i===current?(phase===9?'重看结局':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
-  if(i===0)add('看合照',()=>{$('next').click();message('春游那天','小宇非说这张不算。说好下次再拍一张。','收好');$('picture').src=photo.toDataURL();$('picture').hidden=false});
+  if(i===0)add('看帆船画',()=>{$('next').click();message('那年期末','考试前我把画收到纸箱里，打算考完再画。后来我做起了船模，没再给这片海上色。','收好');showSketch()});
+  if(i===6&&phase>=7)add('看门票',()=>{$('next').click();message('未完成博物馆',leftBlank?'星星留在画本里了。':'那颗纸星星，现在是票上的最后一枚印章。','收好');showTicket(leftBlank?2:3)});
  }
  objects.forEach(([name],i)=>{
   const b=document.createElement('button');b.disabled=i>current;b.setAttribute('aria-label',b.disabled?'尚未发现':name);
@@ -1203,7 +1259,7 @@ Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  const lightPanel=solid(-.21,.24,.812,.27,.29,.01,0xffdda0);
  lightPanel.material.emissive.set(0xffbc61);lightPanel.material.emissiveIntensity=2;
 
- $('start').disabled=false;$('start').textContent='进入阁楼';$('status').textContent='';
+ $('start').disabled=false;$('start').textContent=saveData?'重新开始':'进入阁楼';$('status').textContent='';
  $('continue').hidden=!saveData;brushMaterials();ready=true;loop();
 }).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
 
