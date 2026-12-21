@@ -98,11 +98,20 @@ body:has(#pad:not([hidden])):has(#spoken:not([hidden])) #gesture{display:none}
 #choices button:active,#next:active,#jump:active,#prompt:active,#tools button:active,#touch button:active{scale:.93;transition:.075s}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
-#pin{pointer-events:auto;cursor:pointer}#pin:after{content:"";position:absolute;inset:-16px}#hud:has(#prompt[style*="block"]) #pin{opacity:.52}#prompt{animation:inkReveal .28s ease-out}</style>
+#pin{pointer-events:auto;cursor:pointer}#pin:after{content:"";position:absolute;inset:-16px}#hud:has(#prompt[style*="block"]) #pin{opacity:.52}#prompt{animation:inkReveal .28s ease-out}</style><style>#inside{position:fixed;inset:0;z-index:9;background:linear-gradient(#100e18a3,transparent 23%,transparent 70%,#100c19e8);font:18px/1.5 KaiTi,serif;text-shadow:0 2px 5px #170d05}
+#inside header,.back{position:absolute;top:5%;letter-spacing:.16em}#inside header{left:5%}.back{right:5%;padding:.2em .8em;border:1px solid #e6d5ad87;border-radius:20px;background:#22162175}
+#inside footer{position:absolute;bottom:6%;width:90%;left:5%;text-align:center;font-size:clamp(16px,2.6vh,23px)}
+#inside .find{position:absolute;width:clamp(64px,17vmin,180px);height:clamp(60px,15vmin,155px);transform:translate(-50%,-50%);padding:0;display:grid;place-items:center}
+.find:before{content:"";width:10px;height:10px;border:2px solid #fff6d3;transform:rotate(45deg);box-shadow:0 0 0 3px #44302170,0 0 16px #ffcf73;background:#754f30ab}
+.find.gold:before,.find:hover:before,.find.selected:before,.find:focus-visible:before{background:#ffd25f;box-shadow:0 0 0 4px #7f501896,0 0 21px 6px #ffd583}
+.find span{position:absolute;top:68%;font-size:clamp(14px,2.15vh,19px);white-space:nowrap;padding:2px 9px;background:#211812cf;border-radius:3px;opacity:0;transition:.2s}
+.find:is(.gold,:hover,:focus-visible,.selected) span{opacity:1}
+@media(pointer:coarse){.find span{opacity:1}}
+</style>
 <div id="cover"><div><svg class="logo" viewBox="0 0 140 54" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 49Q46 41 30 27T22 40Q37 53 76 23" stroke-dasharray="4 4"/><path d="M68 19L133 3 94 46 88 28ZM88 28L133 3 98 32 94 46M98 32L118 42 133 3M48 13h14M55 6v14"/></svg>
 <h1>未完成</h1><small>序章　未完成博物馆</small><nav><button id="continue" hidden>继续探索</button><button id="start" disabled>正在打开阁楼</button><button hidden id="replayIntro">重看开场</button><button id="settings">声音与操作</button></nav><span id="status"></span></div></div>
 <div id="hud"><div id="quest"><small id="chapter"></small><button id="goal"></button><button id="help"></button></div><div id="tools"><button id="sound" aria-label="切换对白">声</button><button id="journal" title="随身本 J" aria-label="随身本"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20M17 4V11L19 9L21 11V4"/></svg></button><button id="pause" aria-label="暂停">Ⅱ</button></div>
 <div id="bag" aria-label="物品栏"></div><span id="pin" hidden></span><span id="intro"></span><button id="prompt"></button><div id="controls">WASD 移动　·　拖动转头　·　空格跳跃　·　E 互动　·　F 自动带路　·　J 随身本</div><div id="touch"><button data-key="w">↑</button><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button><button id="jump">跳</button></div></div>
 <div id="pad" hidden><strong>铅笔拓印<span id="count"></span></strong><button id="leavePage">放下笔</button><div id="gesture"></div></div><div id="cinema" hidden><img hidden id="firstSketch" alt="还没画完的海"><div id="cut"></div><button id="skip">跳过片头　»</button><div id="subtitle"></div><div id="line"></div></div><div id="dialog"><article><div id="leaves"><strong>阁楼手记</strong><div id="album"></div><button id="more"></button></div><div id="leaf"><small id="kind">阁楼手记</small><div id="sketch"></div><h2 id="title"></h2><img id="picture" hidden><p id="body"></p><div id="choices"></div><button id="next"></button></div><button id="fold" aria-label="合上手记">×</button></article></div>
-<button id="spoken" aria-live="polite" title="点一下重听对白" hidden></button><script src="./assets/voice-museum.js?v=memory12"></script><script type="module" src="./game.js?v=dream13"></script></html>
+<button id="spoken" aria-live="polite" title="点一下重听对白" hidden></button><script src="./assets/voice-museum.js?v=memory12"></script><script type="module" src="./game.js?v=box14"></script></html>
 
