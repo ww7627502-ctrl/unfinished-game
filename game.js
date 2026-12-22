@@ -1831,7 +1831,7 @@ visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum')
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- Promise.all([import('./museum.js'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=arches17'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face)=>{
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving)
