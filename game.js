@@ -143,6 +143,8 @@ function follow(dt,moving){
    angle-=shuffle*.23;roll=-side*.052*crouch+shuffle*side*.095;
   }
   if(o.name.endsWith('LowerLeg'))angle=T.MathUtils.lerp(.085*stride+.86*knee,.92-.43*s,lift)+wave*.68+1.94*squat+.42*shuffle;
+  if(galleryMode&&onStairs&&o.name.endsWith('UpperLeg'))angle-=.38*knee
+  if(galleryMode&&onStairs&&o.name.endsWith('LowerLeg'))angle+=.35*knee
   if(o.name.endsWith('Foot'))angle=-.45*s-.29*knee-.18*lift-squat*.94;
   if(o.name.endsWith('UpperArm')){
    angle=T.MathUtils.lerp(-.65*s+.12*stride,-1.78-.69*s,lift)-.47*wave+.09*idle*breathe;
@@ -1825,15 +1827,18 @@ function load(name){
   progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/24104512*100))+'%';
  });
 }
+let onStairs=false;
 const galleryMode=new URLSearchParams(location.search).has('museum');
 const visit=document.createElement('button');
 visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum');
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- Promise.all([import('./museum.js?v=arches17'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=light18'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
-  const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face)=>{
+  const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps)=>{
+   onStairs=onSteps&&!pull&&!air
+   jump=air;haul=pull?{time:pull}:null
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving)
   });
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}
