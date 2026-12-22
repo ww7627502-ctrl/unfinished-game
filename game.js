@@ -166,6 +166,7 @@ function follow(dt,moving){
  const sway=.0028*swing+.0019*shift;
  avatar.position.x+=Math.cos(yaw)*sway;avatar.position.z-=Math.sin(yaw)*sway;
  shadow.position.copy(p);shadow.position.y+=.002;shadow.material.opacity=clamp(1-jump*9,0,1);
+ if(galleryMode)return;
  if(!art)orbit(dt);
  if(climb){
   const a=p.y+.083-.021*swing;
@@ -1154,7 +1155,7 @@ function interact(handled=false){if(action||art)return;
 }
 function finish(){
  const arrival=leftBlank?'票上空着一格，门还是开了。':'检票口咔哒一响，门开了。';
- message('第一件展品',arrival+'\n门口挂着我的画，海还只涂了一半。\n\n我还记得，调出第三种蓝的时候，我高兴了好半天。','回到标题',pause);
+ message('第一件展品',arrival+'\n门口挂着我的画，海还只涂了一半。\n\n我还记得，调出第三种蓝的时候，我高兴了好半天。','进入博物馆',()=>location.assign('?museum'));
  $('kind').textContent='未完成博物馆　／　序章结束';showSketch()
 }
 const paper=document.createElement('canvas');paper.width=paper.height=380;
@@ -1824,7 +1825,21 @@ function load(name){
   progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/24104512*100))+'%';
  });
 }
-Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
+const galleryMode=new URLSearchParams(location.search).has('museum');
+const visit=document.createElement('button');
+visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum');
+$('settings').before(visit);
+if(galleryMode){
+ $('cover').style.display='none';$('hud').style.display='none';
+ Promise.all([import('./museum.js'),load('hero')]).then(async ([module,h])=>{
+  character(h.scene);active=true;jump=0;turn=travel=0;
+  const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face)=>{
+   elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving)
+  });
+  function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}
+  draw()
+ }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点击参观重试　'+e.message});
+}else Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  scene.add(a.scene);a.scene.updateMatrixWorld(true);
  for(const name of ['book','paperball2']){
   const prop=a.scene.getObjectByName(name);
