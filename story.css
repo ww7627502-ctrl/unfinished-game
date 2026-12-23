@@ -1,0 +1,62 @@
+#gallery .thread,#gallery .cue,#gallery .journal,#gallery .bearing{font-family:KaiTi,STKaiti,serif}
+#gallery .thread{display:flex;align-items:center;position:absolute;right:4vw;top:calc(3vh + 48px);gap:12px;text-align:left;color:#4c2e1f;padding:9px 16px 10px 12px;background:linear-gradient(110deg,#eed3a3,#fff0ca 61%,#e7c597);box-shadow:0 5px 17px #25120845,inset 0 0 0 3px #f4deb3,inset 0 0 0 4px #aa7c4777;border:0;transform:rotate(.55deg);text-shadow:none}
+#gallery .thread b{display:block;font-size:13px;color:#924c2c;letter-spacing:.08em;font-weight:normal;line-height:1.65}
+#gallery .thread em{font-style:normal;font-size:17px;font-weight:bold}
+#gallery .thread i{color:#256069;display:block;font-size:13px;font-style:normal}
+.thread img{width:62px;transform:rotate(-5deg);box-shadow:0 1px 5px #54372166}
+#gallery button.journal{position:absolute;right:4vw;bottom:4.7%;font-size:14px;border-bottom:1px solid #ffe7adad}
+#gallery .bearing{position:absolute;transform:translate(-50%,-50%);color:#fff7cb;filter:drop-shadow(0 1px 3px #2f190b);line-height:1;pointer-events:auto}
+.bearing svg{width:30px;height:34px;animation:floatInk 2s ease-in-out infinite}
+@keyframes floatInk{50%{transform:translateY(-5px)}}
+#gallery .cue{position:absolute;bottom:max(11%,61px);left:50%;transform:translateX(-50%);text-align:center;width:min(680px,94vw);color:#fff1cb;font-size:18px;line-height:1.6}
+#gallery .cue p{margin:0 auto 10px;width:fit-content;background:linear-gradient(90deg,transparent,#221309ce 9%,#221309ce 91%,transparent);padding:4px 36px;text-shadow:0 1px 3px #241000}
+#gallery .cue button{margin:2px 4px;padding:4px 14px;background:#372416ef;box-shadow:0 2px 6px #170d0655;color:#ffe7b6;font-size:16px;border-radius:3px;border:1px solid #d4ae74}
+#gallery .cue button.primary{background:#ffebbf;color:#46250d;text-shadow:none;border:1px solid #a17948}
+#gallery .cue button:hover{background:#346367;color:#fff}
+#gallery .cue button:active{transform:translateY(2px)}
+#gallery .cue p:empty,#gallery [hidden],#gallery.reading :is(header,aside,footer,.thread,.clockbar,.bearing,.journal){display:none!important}
+#gallery.reading{background:linear-gradient(#160c0355,transparent 25%,transparent 66%,#150c03b0)}
+#gallery.reading .cue{bottom:4.5%}
+#gallery .chapter{position:absolute;top:5%;width:100%;text-align:center;font-size:20px;letter-spacing:.16em}
+#gallery .booklet{position:absolute;inset:0;background:#19100bbd;display:grid;place-items:center;pointer-events:auto;backdrop-filter:blur(5px)}
+#gallery .booklet section{position:relative;background:linear-gradient(104deg,#e3c597,#fff1d1 46%,#f5dcb7);color:#472f22;text-shadow:none;box-shadow:0 0 0 3px #a67546,0 0 0 7px #694124,0 15px 50px #0006;width:min(700px,90vw);padding:clamp(14px,4vh,36px);font:17px/1.6 KaiTi,STKaiti,serif;max-height:86dvh;overflow:auto;touch-action:pan-y}
+.booklet h2{margin:0 0 8px;font-size:25px;font-weight:normal;color:#813928;letter-spacing:.08em}
+.booklet img{width:43%;max-width:280px;float:right;margin:12px 5px 14px 18px;transform:rotate(3deg);box-shadow:1px 4px 9px #492e184a}
+.booklet p{margin:8px 0}
+.booklet hr{border:0;border-top:1px dashed #aa724d;clear:both}
+#gallery .booklet button{color:#245a60;font-size:16px;text-shadow:none;margin-right:16px;border-bottom:1px solid currentColor}
+#gallery .booklet .close{position:absolute;right:0;top:7px;font-size:21px;border:0}
+@media(max-width:910px),(pointer:coarse){
+ #gallery .thread{top:auto;bottom:11%;right:3%;padding:6px 10px;gap:6px}
+ #gallery .thread em{font-size:15px}
+ #gallery .thread img{width:43px}
+ #gallery .cue{bottom:23%;font-size:16px}
+ #gallery .cue p{padding:3px 19px}
+ #gallery .cue button{font-size:14px;padding:5px 10px}
+ #gallery footer small{display:none}
+ #gallery .booklet section{font-size:15px}
+ #gallery button.journal{bottom:4%;right:4%}
+ #gallery footer:has(button:not([hidden]))~.journal{display:none}
+ #gallery footer output{font-size:13px}
+}
+@media(max-height:510px){
+ #gallery .thread{top:calc(3vh + 46px);bottom:auto}
+ #gallery .thread b,#gallery .thread i{font-size:11px}
+ #gallery .thread em{font-size:13px}
+ #gallery .clockbar button{font-size:12px;padding:4px 6px}
+ #gallery .clockbar svg{display:none}
+ #gallery .cue{bottom:13%;font-size:14px}
+ #gallery .thread img{display:none}
+ #gallery .cue p{margin-bottom:3px}
+ #gallery .chapter{top:2%;font-size:16px}
+}
+@media(max-width:640px) and (max-height:510px){
+ #gallery .thread{top:auto;bottom:15%;max-width:41vw}
+ #gallery .cue{bottom:37%}
+}
+@media(orientation:portrait){
+ #gallery .thread{bottom:10%;max-width:62vw}
+ #gallery .thread img{display:none}
+ #gallery .cue{bottom:25%}
+ #gallery .cue button{margin:2px;padding:5px 8px}
+}

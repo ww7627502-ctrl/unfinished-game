@@ -126,7 +126,7 @@ function follow(dt,moving){
  const gesture=(start,len)=>ease(beat,start,start+.48)*(1-ease(beat,start+len-.46,start+len));
  const glance=gesture(1.45,2.1)-.87*gesture(4.1,1.95),scratch=gesture(6.6,2.35),stretch=gesture(10.7,2.42);
  const breathe=Math.sin(elapsed*2.35),shift=idle*Math.sin(restTime*1.55);
- const crouch=art?.bend||action?.bend||(film?.t>=13.3?.65*(1-ease(film.t,13.5,14.91)):0),hold=art?.hold||0;
+ const crouch=galleryMode?inspectBend:art?.bend||action?.bend||(film?.t>=13.3?.65*(1-ease(film.t,13.5,14.91)):0),hold=art?.hold||0;
  const sprint=galleryMode?gait:0;
  walkPhase+=dt*(12.25+stride*.95+4.8*sprint)*(moving?1:stride);
  const pace=climb?Math.PI*(p.y-.129)/.043:haul?haul.time*9:walkPhase;
@@ -1847,15 +1847,15 @@ function load(name){
   progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/24104512*100))+'%';
  });
 }
-let onStairs=false,gait=0;
-function galleryHands({grip,beam}){
+let onStairs=false,gait=0,inspectBend=0;
+function galleryHands({grip,beam,reachTo,amount}){
  for(const [sign,side] of [[-1,'Right'],[1,'Left']]){
-  if(!grip&&(!beam||sign===1))continue
+  if(!grip&&(!(beam||reachTo)||sign===1))continue
   const [arm,fore,wrist]=['UpperArm','LowerArm','Hand'].map(n=>avatar.getObjectByName(side+'_'+n))
   const shoulder=where(arm)
-  const target=grip?grip.clone().add(new V(sign*.009,0,0).applyAxisAngle(upAxis,yaw)):
+  const target=reachTo?reachTo.clone():grip?grip.clone().add(new V(sign*.009,0,0).applyAxisAngle(upAxis,yaw)):
     shoulder.clone().addScaledVector(beam,.012).add(new V(-.005,-.002,0).applyAxisAngle(upAxis,yaw))
-  const weight=grip?ease(haul.time,0,.26)*(1-ease(haul.time,.56,.88)):1
+  const weight=reachTo?amount:grip?ease(haul.time,0,.26)*(1-ease(haul.time,.56,.88)):1
   const elbow=target.clone().sub(shoulder).multiplyScalar(.5).add(new V(sign*.003,-.005,-.002).applyAxisAngle(upAxis,yaw))
   aimBone(arm,where(fore).sub(shoulder),elbow,weight)
   aimBone(fore,where(wrist).sub(where(fore)),target.sub(where(fore)),weight)
@@ -1867,14 +1867,16 @@ visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum')
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- Promise.all([import('./museum.js?v=sun19'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=blue20';document.head.append(style)
+ Promise.all([import('./museum.js?v=blue20'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
    gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))
    onStairs=onSteps&&!pull&&!air
+   inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull}:null
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving);galleryHands(motion)
-  });
+  },{sketch,tone,foley,star:saveData?.phase>=7&&!saveData.leftBlank});
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}
   draw()
  }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点击参观重试　'+e.message});

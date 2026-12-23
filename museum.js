@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {story} from './story.js?v=blue20'
 import {daylight} from './daylight.js?v=sun19'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
@@ -193,7 +194,7 @@ const passages=[
  [[695,403,2],[613,686,4]],
  [[751,452,3]]
 ]
-export async function museum(avatar,shadow,camera,canvas,pose){
+export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const world=new T.Scene()
  const ui=document.createElement('section')
  document.body.append(ui)
@@ -238,6 +239,21 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  let room,x,z,angle,tilt,face,drag,lift=0
  let air=0,vy=0,mantle=null,queued=false
  let view=0,running=false,grabLock=false
+ const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,
+  gesture(dt,reachTo,amount,bend){
+   const point=pos(x,z,height(x,z)+.002)
+   const delta=Math.atan2(reachTo.x-point.x,reachTo.z-point.z)-face
+   face+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*14))
+   pose(dt,false,point,face,0,0,false,{reachTo,amount,bend})
+   avatar.visible=view!==1
+  },
+  clear(){keys.clear();queued=false;drag=null;document.activeElement.blur()},
+  turn(a,b,h){
+   const d=Math.hypot(a-x,b-z)
+   angle=Math.atan2(a-x,z-b);tilt=T.MathUtils.clamp(Math.atan2(height(x,z)+.057-h,d/200),-.25,.58)
+   if(view===2)$('.view').click()
+  }
+ })
  const views=['背后','第一人称','正面']
  $('.view').onclick=()=>{
   view=(view+1)%3;$('.view').lastChild.textContent=views[view];$('.view').blur();lift=0
@@ -251,6 +267,7 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  function enter(i){
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   room=i;select.value=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0;select.blur()
+  chapter.enter(i)
  }
  enter(Math.min(4,Math.max(0,parseInt(location.hash.slice(1))||0)))
  select.onchange=()=>enter(Number(select.value))
@@ -260,6 +277,7 @@ export async function museum(avatar,shadow,camera,canvas,pose){
   if(e.target===select)return
   if(e.code==='Space'||e.code==='F5')e.preventDefault()
   if(e.repeat)return
+  if(chapter.key(e))return
   keys.add(e.key.toLowerCase())
   if(e.code==='KeyV'||e.code==='F5')$('.view').click()
   if(lights.lit&&['BracketLeft','BracketRight'].includes(e.code))lights.adjust(e.code==='BracketLeft'?-2:2)
@@ -273,10 +291,11 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)}
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
  }
- canvas.onwheel=e=>{if(lights.lit){e.preventDefault();lights.adjust(Math.sign(e.deltaY)*2)}}
- canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);document.activeElement.blur()}
+ canvas.onwheel=e=>{if(lights.lit&&!chapter.busy){e.preventDefault();lights.adjust(Math.sign(e.deltaY)*2)}}
+ canvas.onpointerdown=e=>{if(chapter.pointer(e))return;drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);document.activeElement.blur()}
+ canvas.onpointerup=canvas.onpointercancel=e=>chapter.pointer(e)
  canvas.onlostpointercapture=()=>drag=null
- canvas.onpointermove=e=>{if(!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,view===1?-.97:-.42,1.12);drag=[e.clientX,e.clientY]}
+ canvas.onpointermove=e=>{if(chapter.pointer(e)||!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,view===1?-.97:-.42,1.12);drag=[e.clientX,e.clientY]}
  function height(a,b){
   const key=Math.round(b)*900+Math.round(a)
   if(room===1&&a>250&&a<480&&b<250||room===3&&b>580)return (stairs[key]-7)/200
@@ -328,6 +347,11 @@ export async function museum(avatar,shadow,camera,canvas,pose){
   return null
  }
  return dt=>{
+ if(chapter.paused)return world
+ if(chapter.busy){
+  lights.update(room,pos(x,z,height(x,z)),angle,tilt,camera,false,true,false,false,dt)
+  chapter.cinema(dt);return world
+ }
  const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
  const run=running||keys.has('shift'),held=keys.has(' ')
  let dx=f*Math.sin(angle)+r*Math.cos(angle),dz=-f*Math.cos(angle)+r*Math.sin(angle),speed=dt*(run?78:46)/Math.max(1,Math.hypot(f,r))
@@ -412,6 +436,9 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  }
  camera.updateProjectionMatrix()
  lights.update(room,point.clone().addScaledVector(new V(0,1,0),air),angle,tilt,camera,view===1,mantle,moving,run,dt)
+ if(chapter.guide(dt,room,x,z,floor,!air&&!mantle,!go.hidden)){
+  hint.textContent='';$('small').hidden=true
+ }
  return world
  }
 }
