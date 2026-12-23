@@ -1,11 +1,11 @@
 import * as T from 'three'
-import {daylight} from './daylight.js'
+import {daylight} from './daylight.js?v=sun19'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
 
 // Coordinates share the collision map's 200 px / unit scale.
 const rooms=[
- ['画室',[32,413,226,353],.03,.62,0xc99965,[143,324],.32],
+ ['画室',[32,413,226,353],.03,.62,0xc99965,[132,330],-1.78],
  ['机械馆',[221,355,497,299],.062,1.14,0xe0bc92,[359,291],0],
  ['信件馆',[491,296,782,369],.058,.83,0x577565,[685,313],-1.25],
  ['旅行馆',[696,350,553,695],.044,1.21,0x34506a,[666,508],1.18],
@@ -149,6 +149,43 @@ function fitArchitecture(scene,model){
  const ring=new T.Mesh(new T.TorusGeometry(.009,.002,8,18),gold)
  ring.position.set(.275,.046,-.055);blue.group.add(ring)
 }
+// Each slab follows a single storey. Keep the lower studio separate
+// from the travel gallery above, with a continuous bed under its stairs.
+function sealFloors(world,grid,stairs){
+ const footprints=[
+  [[29,413],[37,261],[179,212],[227,355],[62,419]],
+  [[179,224],[245,172],[362,21],[534,140],[496,306],[222,357]],
+  [[491,301],[529,141],[611,111],[694,103],[815,170],[785,375]],
+  [[693,348],[840,397],[864,471],[745,770],[549,695]],
+  [[694,348],[796,383],[719,637],[587,597]]
+ ]
+ footprints.forEach((points,i)=>{
+  const base=rooms[i][2],y=base-[.011,.013,.016,.017,.013][i]
+  const shape=new T.Shape(points.map(([x,z])=>new T.Vector2((x-360)/200,(220-z)/200)))
+  const slab=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.028,bevelEnabled:false}),
+   mat([0xcaa17a,0xab9983,0xa99168,0x637382,0xb09b82][i]))
+  slab.rotation.x=-Math.PI/2;slab.position.y=y-.028;world.add(slab)
+  // Bridge only short, bounded gaps. Never turn exterior voids or
+  // the opening above a staircase into a new walkable route.
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+  const minX=Math.min(...xs),maxX=Math.max(...xs),maxZ=Math.max(...zs)
+  const bias=i===4?103:7
+  for(let z=Math.min(...zs);z<maxZ;z++)for(let x=minX;x<maxX;x++){
+   const map=i===1&&x>250&&x<480&&z<250||i===3&&z>580?stairs:grid
+   const k=z*900+x+(i===4?720000:0)
+   if(map[k])continue
+   const valid=n=>Math.abs(map[n]-bias-base*200)<4
+   for(const d of [1,900]){
+    if(!valid(k-d))continue
+    let gap=1
+    while(gap<=7&&!map[k+d*gap])gap++
+    if(gap>7||!valid(k+d*gap))continue
+    for(let j=0;j<gap;j++)map[k+j*d]=Math.round(y*200)+bias
+    break
+   }
+  }
+ })
+}
 const passages=[
  [[198,309,1]],
  [[212,305,0],[508,242,2]],
@@ -170,29 +207,49 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  #gallery output{display:block}
  #gallery footer button{background:#422816dc;border:1px solid #ebc48e;padding:.28em 1em}
  #gallery aside{display:none}
- .clockbar{display:flex;position:absolute;left:4vw;top:calc(3vh + 50px);gap:7px}
- #gallery .clockbar button{font-size:14px;padding:3px 10px;background:#27190cad;border:1px solid #edcb8c80}
+ .clockbar{display:flex;position:absolute;left:4vw;top:calc(3vh + 44px);gap:5px;flex-wrap:wrap;max-width:92vw}
+ .clockbar label{position:absolute;top:calc(100% + 6px);background:#27190cad;color:#ffeac3;padding:5px 10px;font-size:14px;white-space:nowrap;pointer-events:auto}
+ .clockbar input{accent-color:#ecc57f;vertical-align:middle;width:116px}
+ #gallery button{touch-action:none}
+ #gallery footer small{background:#211407aa;padding:5px 12px;border-radius:3px;font-size:clamp(10px,1.35vw,14px)}
+ #gallery footer output:not(:empty){margin:0 auto 9px;color:#fff1cc;background:#27190cbd;padding:6px 12px;width:fit-content;border-block:1px solid #ebc48e99}
+ @media(max-width:640px){.clockbar svg{display:none}}
+ @media(max-width:510px){#gallery .clockbar button{padding:4px 6px!important;font-size:12px!important}#gallery footer small{display:none}}
+ #gallery .clockbar button{font-size:14px;padding:5px 10px;background:#27190cad;border:1px solid #edcb8c80;border-radius:3px;display:flex;gap:5px;align-items:center;justify-content:center}
+ .clockbar svg{width:16px;height:16px}
+ #gallery .clockbar button:hover{border-color:#ffe1ab}
  #gallery .clockbar [aria-pressed=true]{background:#ffe3a7;color:#3e2613;text-shadow:none}
  @media(max-width:560px){#gallery strong{font-size:16px}#gallery header{font-size:14px;gap:8px}}
  @media(pointer:coarse){#gallery aside{display:grid;position:absolute;bottom:5%;left:4%;grid-template-columns:repeat(3,42px)}#gallery aside button{background:#27190caa;padding:8px}#gallery small{display:none}#gallery footer{text-align:right;padding-right:5%}}
  </style><header><strong>未完成博物馆</strong><select aria-label="选择展厅">${rooms.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select><button>回到阁楼</button></header><footer><output>正在打开博物馆…</output><button hidden></button><small hidden>WASD 移动　·　拖动环顾　·　靠近门或楼梯换馆</small></footer><aside><i></i><button data-k="w">↑</button><i></i><button data-k="a">←</button><button data-k="s">↓</button><button data-k="d">→</button></aside>`
  ui.id='gallery'
  const lights=daylight(world,ui,pos)
- ui.querySelector('small').textContent='WASD 移动　·　拖动环顾　·　空格跳跃 / 攀爬　·　F 手电　·　E 进门'
+ ui.querySelector('small').textContent='WASD 移动　·　拖动环顾　·　Shift 跑步　·　空格跳跃 / 抓边　·　V 视角　·　F 手电　·　E 进门'
  const $=s=>ui.querySelector(s),hint=$('output'),go=$('footer button'),select=$('select')
  $('header button').onclick=()=>location.assign(location.pathname)
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  const [model,grid]=await Promise.all([loader.loadAsync('./assets/museum.glb',e=>hint.textContent='正在打开博物馆　'+Math.floor(e.loaded/92642136*100)+'%'),fetch('./assets/floor.bin').then(r=>r.arrayBuffer()).then(b=>new Uint8Array(b))])
  const stairs=new Uint8Array(await (await fetch('./assets/stairs.bin')).arrayBuffer())
+ sealFloors(world,grid,stairs)
  fitArchitecture(world,model);let destination;const walls=rooms.map((r,i)=>wall(world,r,i))
- world.add(model.scene,avatar,shadow);avatar.scale.setScalar(.54);shadow.scale.multiplyScalar(.54)
+ world.add(model.scene,avatar,shadow);lights.setup(avatar,model.scene);avatar.scale.setScalar(.54);shadow.scale.multiplyScalar(.54)
  const keys=new Set()
  canvas.onpointerup=canvas.onpointercancel=null
  let room,x,z,angle,tilt,face,drag,lift=0
  let air=0,vy=0,mantle=null,queued=false
- lights.hop.onclick=()=>{queued=true;lights.hop.blur()}
+ let view=0,running=false,grabLock=false
+ const views=['背后','第一人称','正面']
+ $('.view').onclick=()=>{
+  view=(view+1)%3;$('.view').lastChild.textContent=views[view];$('.view').blur();lift=0
+  if(view!==1)tilt=Math.max(tilt,-.32)
+ }
+ $('.view').title='V 或 F5 切换视角'
+ $('.run').onclick=()=>{running=!running;$('.run').setAttribute('aria-pressed',String(running));$('.run').blur()}
+ lights.hop.onpointerdown=e=>{lights.hop.setPointerCapture(e.pointerId);queued=true;keys.add(' ')}
+ lights.hop.onlostpointercapture=()=>keys.delete(' ')
+ lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i){
-  air=vy=0;mantle=null;queued=false
+  air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   room=i;select.value=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0;select.blur()
  }
  enter(Math.min(4,Math.max(0,parseInt(location.hash.slice(1))||0)))
@@ -201,9 +258,11 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  hint.textContent='';$('small').hidden=false
  window.onkeydown=e=>{
   if(e.target===select)return
-  if(e.code==='Space')e.preventDefault()
+  if(e.code==='Space'||e.code==='F5')e.preventDefault()
   if(e.repeat)return
   keys.add(e.key.toLowerCase())
+  if(e.code==='KeyV'||e.code==='F5')$('.view').click()
+  if(lights.lit&&['BracketLeft','BracketRight'].includes(e.code))lights.adjust(e.code==='BracketLeft'?-2:2)
   if(e.code==='KeyF')lights.button.click()
   if(e.code==='Space')queued=true
   if(!go.hidden&&e.code==='KeyE')go.click()
@@ -214,9 +273,10 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)}
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
  }
- canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);select.blur()}
+ canvas.onwheel=e=>{if(lights.lit){e.preventDefault();lights.adjust(Math.sign(e.deltaY)*2)}}
+ canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);document.activeElement.blur()}
  canvas.onlostpointercapture=()=>drag=null
- canvas.onpointermove=e=>{if(!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,-.22,.98);drag=[e.clientX,e.clientY]}
+ canvas.onpointermove=e=>{if(!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,view===1?-.97:-.42,1.12);drag=[e.clientX,e.clientY]}
  function height(a,b){
   const key=Math.round(b)*900+Math.round(a)
   if(room===1&&a>250&&a<480&&b<250||room===3&&b>580)return (stairs[key]-7)/200
@@ -252,48 +312,94 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  }
  return true
  }
+ // Find a reachable lip and a flat landing behind it, each with room for
+ // the character. Direction is fixed at grab time while the camera can orbit.
+ function ledge(X,Z,dir,old){
+  const u=Math.sin(dir),v=Math.cos(dir)
+  for(let i=1;i<=14;i++){
+   const a=X+u*i,b=Z+v*i,h=height(a,b)
+   if(!inside(a,b)||h<old-.035||h>old+.127)return null
+   if(h<=old+.04)continue
+   if(!platform(a,b)||steps(a,b))return null
+   const A=a+u*5,B=b+v*5
+   if(!inside(A,B)||![[0,0],[4,0],[-4,0],[0,4],[0,-4]].every(([j,k])=>Math.abs(height(A+j,B+k)-h)<.017))return null
+   return {x:X,z:Z,a:A,b:B,h,old,dir,u,v,lipX:a,lipZ:b}
+  }
+  return null
+ }
  return dt=>{
  const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
- let dx=f*Math.sin(angle)+r*Math.cos(angle),dz=-f*Math.cos(angle)+r*Math.sin(angle),speed=dt*46/Math.max(1,Math.hypot(f,r))
+ const run=running||keys.has('shift'),held=keys.has(' ')
+ let dx=f*Math.sin(angle)+r*Math.cos(angle),dz=-f*Math.cos(angle)+r*Math.sin(angle),speed=dt*(run?78:46)/Math.max(1,Math.hypot(f,r))
  const ox=x,oz=z,old=height(x,z)
- if(queued&&!air&&!mantle){
-  const dir=dx||dz?Math.atan2(dx,dz):Math.PI-angle
-  for(let i=1;i<=15;i++){
-   const a=x+Math.sin(dir)*i,b=z+Math.cos(dir)*i,h=height(a,b)
-   if(!inside(a,b)||h<old-.04||h>old+.125)break
-   if(i>=7&&h>old+.045&&platform(a,b)&&!steps(a,b)&&
-    [[3,0],[-3,0],[0,3],[0,-3]].every(([u,v])=>Math.abs(height(a+u,b+v)-h)<.016)){
-    mantle={a,b,h,x,z,old,t:0};face=dir;break
+ if(!held)grabLock=false
+ const direction=dx||dz?Math.atan2(dx,dz):Math.PI-angle
+ const near=!mantle&&!grabLock&&ledge(x,z,direction,old)
+ if(near&&(queued||held&&air>0)&&air<near.h-old){
+  mantle={...near,start:old+air,t:0,auto:!held,pull:false}
+  face=direction;air=vy=0
+ }else if(queued&&!mantle&&!air)vy=.69
+ let progress=0,grip=null,climbY=0
+ if(mantle){
+  const m=mantle
+  if(m.t<.36){
+   m.t=Math.min(.36,m.t+dt/.75)
+   if(!held)m.auto=true
+  }else if(!m.pull){
+   if(f<0||!held&&!m.auto){
+    x=m.x;z=m.z;air=Math.max(0,m.h-.05-m.old);vy=0
+    mantle=null;grabLock=true
+   }else if(f>0||m.auto||queued)m.pull=true
+   else if(r){
+    const A=m.x-m.v*r*dt*19,B=m.z+m.u*r*dt*19
+    const next=ledge(A,B,m.dir,m.old)
+    if(next&&Math.abs(next.h-m.h)<.01&&Math.abs(height(A,B)-m.old)<.016&&inside(A,B))Object.assign(m,next)
    }
   }
-  if(!mantle)vy=.69
- }
- queued=false
- let progress=0
- if(mantle){
-  const m=mantle,t=m.t=Math.min(1,m.t+dt/.63)
-  progress=t
-  const k=T.MathUtils.smoothstep(t,.26,1)
-  x=m.x+(m.a-m.x)*k;z=m.z+(m.b-m.z)*k
-  if(t===1)mantle=null
+  if(mantle){
+   if(m.pull)m.t=Math.min(1,m.t+dt/.69)
+   const t=progress=m.t,reach=T.MathUtils.smoothstep(t,0,.36),top=T.MathUtils.smoothstep(t,.54,1)
+   const hang=m.h-.051
+   climbY=T.MathUtils.lerp(m.start,hang,reach)+.051*T.MathUtils.smoothstep(t,.36,.73)+.006*Math.sin(top*Math.PI)
+   x=T.MathUtils.lerp(T.MathUtils.lerp(m.x,m.lipX-2.6*m.u,reach),m.a,top)
+   z=T.MathUtils.lerp(T.MathUtils.lerp(m.z,m.lipZ-2.6*m.v,reach),m.b,top)
+   grip=pos(m.lipX,m.lipZ,m.h+.002)
+   if(t===1){mantle=null;progress=0;grip=null}
+  }
  }else{
-  if(clear(x+dx*speed,z))x+=dx*speed
-  if(clear(x,z+dz*speed))z+=dz*speed
+  const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
+  for(let j=0;j<n;j++){
+   if(dx&&clear(x+dx*speed/n,z))x+=dx*speed/n
+   if(dz&&clear(x,z+dz*speed/n))z+=dz*speed/n
+  }
   if(air||vy||old-height(x,z)>.036){
    vy-=2.12*dt;air=Math.max(0,air+vy*dt+old-height(x,z))
    if(!air)vy=0
   }
  }
+ queued=false
  const moving=ox!==x||oz!==z
- if(moving&&!progress){let d=Math.atan2(dx,dz)-face;face+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-dt*18))}
- const floor=mantle?mantle.old+(mantle.h-mantle.old)*T.MathUtils.smoothstep(progress,0,.64)+.014*Math.sin(progress*Math.PI):height(x,z)
+ if(!progress&&(moving||lights.lit||view===1)){
+  let d=(lights.lit||view===1?Math.PI-angle:direction)-face
+  face+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-dt*18))
+ }
+ const floor=mantle?climbY:height(x,z)
  const point=pos(x,z,floor+.002)
- pose(dt,moving,point,face,air,progress,steps(x,z)&&moving&&floor>rooms[room][2]+.02)
- lights.update(room,point.clone().addScaledVector(new V(0,1,0),air),angle,tilt)
+ const beam=lights.lit?new V(Math.sin(angle),-Math.tan(tilt),-Math.cos(angle)).normalize():null
+ pose(dt,moving,point,face,air,progress,steps(x,z)&&moving&&floor>rooms[room][2]+.02,{run,grip,beam})
+ avatar.visible=view!==1
+ const message=mantle&&!mantle.pull&&!mantle.auto?'W 翻上　·　A / D 横移　·　松开空格或按 S 落下':near&&!air?'轻按空格翻上　·　按住空格悬挂':''
+ if(hint.textContent!==message)hint.textContent=message
  const [gx,gz,next]=passages[room].reduce((a,b)=>Math.hypot(a[0]-x,a[1]-z)<Math.hypot(b[0]-x,b[1]-z)?a:b);destination=next;go.hidden=Math.hypot(gx-x,gz-z)>32;
  if(air||mantle||room===4&&(floor<-.395||z<441)||room===3&&next===4&&floor<.28)go.hidden=true
- go.textContent='E　前往'+rooms[next][0];$('small').hidden=!go.hidden
+ go.textContent='E　前往'+rooms[next][0];$('small').hidden=!go.hidden||!!message
  const target=pos(x,z,floor+.057+air*.71),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
+ if(view===1){
+  camera.position.copy(point);camera.position.y+=.051+air
+  camera.lookAt(camera.position.clone().sub(dir))
+  camera.fov=camera.aspect<1?85:73
+ }else{
+ if(view===2){dir.x*=-1;dir.z*=-1}
  let dist=.206
  for(let i=.02;i<dist;i+=.005){
  let a=x+dir.x*i*200,b=z+dir.z*i*200
@@ -302,7 +408,10 @@ export async function museum(avatar,shadow,camera,canvas,pose){
  const rise=Math.max(0,.147-dist)
  lift=Math.max(rise,lift*Math.exp(-dt*8))
  dir.y+=lift/dist;camera.fov=(camera.aspect<1?72:59)+lift*115
- camera.position.copy(target).addScaledVector(dir,dist);camera.lookAt(target);camera.updateProjectionMatrix()
+ camera.position.copy(target).addScaledVector(dir,dist);camera.lookAt(target)
+ }
+ camera.updateProjectionMatrix()
+ lights.update(room,point.clone().addScaledVector(new V(0,1,0),air),angle,tilt,camera,view===1,mantle,moving,run,dt)
  return world
  }
 }

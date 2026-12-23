@@ -127,7 +127,8 @@ function follow(dt,moving){
  const glance=gesture(1.45,2.1)-.87*gesture(4.1,1.95),scratch=gesture(6.6,2.35),stretch=gesture(10.7,2.42);
  const breathe=Math.sin(elapsed*2.35),shift=idle*Math.sin(restTime*1.55);
  const crouch=art?.bend||action?.bend||(film?.t>=13.3?.65*(1-ease(film.t,13.5,14.91)):0),hold=art?.hold||0;
- walkPhase+=dt*(12.25+stride*.95)*(moving?1:stride);
+ const sprint=galleryMode?gait:0;
+ walkPhase+=dt*(12.25+stride*.95+4.8*sprint)*(moving?1:stride);
  const pace=climb?Math.PI*(p.y-.129)/.043:haul?haul.time*9:walkPhase;
  const swing=Math.sin(pace)*stride,passing=Math.cos(pace)*stride;
  const lift=haul?Math.sin(Math.PI*haul.time)*.94:climb?clamp(Math.min(climb.time,2.5-climb.time)*4,0,1):0;
@@ -160,6 +161,22 @@ function follow(dt,moving){
   }
   if(o.name==='Spine'){angle=.13*stride+.12*lift+.025*breathe+.47*crouch+.08*hold+.17*softLand-.2*stretch;roll=hips*.55;spin=.18*swing+.12*glance}
   if(art&&o.name==='Head'){spin+=.13*art.touch||0;roll+=.055*Math.sin(elapsed*6)*art.hold}if(o.name==='Chest'){angle=.17*crouch-.03*breathe;roll=.04*shift;spin=.065*swing}
+  if(sprint){
+   if(o.name.endsWith('UpperLeg'))angle+=sprint*(.27*s-.26*knee);
+   if(o.name.endsWith('LowerLeg'))angle+=sprint*(.14+.38*knee);
+   if(o.name.endsWith('UpperArm'))angle+=sprint*(.26-.26*s);
+   if(o.name.endsWith('LowerArm'))angle-=sprint*.62;
+   if(o.name==='Spine')angle+=sprint*.22;
+   if(o.name==='Head')angle-=sprint*.17;
+  }
+  if(galleryMode&&haul){
+   const stretch=ease(haul.time,.05,.28)*(1-ease(haul.time,.58,.95))
+   const kick=Math.sin(elapsed*5)*side
+   if(o.name.endsWith('UpperLeg'))angle+=stretch*(.28*kick-.13)
+   if(o.name.endsWith('LowerLeg'))angle+=stretch*(.28-.22*kick)
+   if(o.name==='Head')angle-=.21*stretch
+   if(o.name==='Spine')angle+=.28*ease(haul.time,.48,.64)*(1-ease(haul.time,.68,.94))
+  }
   o.quaternion.setFromAxisAngle(axis,angle).multiply(new T.Quaternion().setFromAxisAngle(rest,roll)).multiply(new T.Quaternion().setFromAxisAngle(twist,spin)).multiply(base)
  }
  avatar.rotation.y=yaw+turn;
@@ -168,7 +185,10 @@ function follow(dt,moving){
  const sway=.0028*swing+.0019*shift;
  avatar.position.x+=Math.cos(yaw)*sway;avatar.position.z-=Math.sin(yaw)*sway;
  shadow.position.copy(p);shadow.position.y+=.002;shadow.material.opacity=clamp(1-jump*9,0,1);
- if(galleryMode)return;
+ if(galleryMode){
+  avatar.position.y+=sprint*.002*passing*passing
+  return
+ }
  if(!art)orbit(dt);
  if(climb){
   const a=p.y+.083-.021*swing;
@@ -1827,19 +1847,33 @@ function load(name){
   progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/24104512*100))+'%';
  });
 }
-let onStairs=false;
+let onStairs=false,gait=0;
+function galleryHands({grip,beam}){
+ for(const [sign,side] of [[-1,'Right'],[1,'Left']]){
+  if(!grip&&(!beam||sign===1))continue
+  const [arm,fore,wrist]=['UpperArm','LowerArm','Hand'].map(n=>avatar.getObjectByName(side+'_'+n))
+  const shoulder=where(arm)
+  const target=grip?grip.clone().add(new V(sign*.009,0,0).applyAxisAngle(upAxis,yaw)):
+    shoulder.clone().addScaledVector(beam,.012).add(new V(-.005,-.002,0).applyAxisAngle(upAxis,yaw))
+  const weight=grip?ease(haul.time,0,.26)*(1-ease(haul.time,.56,.88)):1
+  const elbow=target.clone().sub(shoulder).multiplyScalar(.5).add(new V(sign*.003,-.005,-.002).applyAxisAngle(upAxis,yaw))
+  aimBone(arm,where(fore).sub(shoulder),elbow,weight)
+  aimBone(fore,where(wrist).sub(where(fore)),target.sub(where(fore)),weight)
+ }
+}
 const galleryMode=new URLSearchParams(location.search).has('museum');
 const visit=document.createElement('button');
 visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum');
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- Promise.all([import('./museum.js?v=light18'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=sun19'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
-  const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps)=>{
+  const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
+   gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))
    onStairs=onSteps&&!pull&&!air
    jump=air;haul=pull?{time:pull}:null
-   elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving)
+   elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving);galleryHands(motion)
   });
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}
   draw()
