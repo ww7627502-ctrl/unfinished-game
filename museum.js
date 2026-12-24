@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {story} from './story.js?v=craft21'
+import {story} from './story.js?v=craft22'
 import {daylight} from './daylight.js?v=sun19'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
@@ -239,7 +239,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let room,x,z,angle,tilt,face,drag,lift=0
  let air=0,vy=0,mantle=null,queued=false
  let view=0,running=false,grabLock=false
- const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,
+ let path=[]
+ const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,lead,
   gesture(dt,reachTo,amount,bend){
    const point=pos(x,z,height(x,z)+.002)
    const delta=Math.atan2(reachTo.x-point.x,reachTo.z-point.z)-face
@@ -247,7 +248,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    pose(dt,false,point,face,0,0,false,{reachTo,amount,bend})
    avatar.visible=view!==1
   },
-  clear(){keys.clear();queued=false;drag=null;document.activeElement.blur()},
+  clear(){keys.clear();queued=false;drag=null;path=[];document.activeElement.blur()},
   turn(a,b,h){
    const d=Math.hypot(a-x,b-z)
    angle=Math.atan2(a-x,z-b);tilt=T.MathUtils.clamp(Math.atan2(height(x,z)+.057-h,d/200),-.25,.58)
@@ -265,6 +266,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i){
+  path=[]
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   room=i;select.value=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0;select.blur()
   chapter.enter(i)
@@ -318,9 +320,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   if(room===1&&(a>551-b*.225||a>465&&b>271)||room===2&&a<562-b*.225)return false
   return walls[room](a,b)>=(room===3&&b<425?.105:.046)
  }
- function clear(a,b){
+ function clear(a,b,from=height(x,z)){
  if(!inside(a,b))return false
- const y=height(a,b),base=rooms[room][2],from=height(x,z)
+ const y=height(a,b),base=rooms[room][2]
  if(y<base-.024||y>base+.025&&!steps(a,b)&&!platform(a,b))return false
  if(y-from>air+(steps(a,b)?.039:.021))return false
  if(y>base+.025&&steps(a,b))return y<=base+(room===4?.13:.345)
@@ -330,6 +332,26 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(h<base-.025||h>Math.max(y,from)+.026+air&&!steps(A,B))return false
  }
  return true
+ }
+ // Workshop only. Use the same clearance and height checks as manual movement.
+ function lead([,a,b,r]){
+  if(room!==4||air||mantle)return false
+  path=[]
+  const start=[x,z,null],queue=[start],seen=new Set()
+  const directions=[[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,-1],[1,1],[-1,1]]
+  for(const node of queue){
+   const [u,v]=node,from=height(u,v)
+   if(Math.hypot(u-a,v-b)<=r*.65&&from<-.395){
+    for(let n=node;n!==start;n=n[2])path.push(n)
+    return true
+   }
+   for(const [du,dv] of directions){
+    const h=u+du,k=v+dv,id=Math.round(k)*900+Math.round(h)
+    if(seen.has(id)||!clear(h,k,from)||du&&dv&&(!clear(h,v,from)||!clear(u,k,from)))continue
+    seen.add(id);queue.push([h,k,node])
+   }
+  }
+  return false
  }
  // Find a reachable lip and a flat landing behind it, each with room for
  // the character. Direction is fixed at grab time while the camera can orbit.
@@ -357,7 +379,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let dx=f*Math.sin(angle)+r*Math.cos(angle),dz=-f*Math.cos(angle)+r*Math.sin(angle),speed=dt*(run?78:46)/Math.max(1,Math.hypot(f,r))
  const ox=x,oz=z,old=height(x,z)
  if(!held)grabLock=false
- const direction=dx||dz?Math.atan2(dx,dz):Math.PI-angle
+ if(dx||dz||queued||held||air||mantle)path=[]
+ const direction=path.length?Math.atan2(path.at(-1)[0]-x,path.at(-1)[1]-z):dx||dz?Math.atan2(dx,dz):Math.PI-angle
  const near=!mantle&&!grabLock&&ledge(x,z,direction,old)
  if(near&&(queued||held&&air>0)&&air<near.h-old){
   mantle={...near,start:old+air,t:0,auto:!held,pull:false}
@@ -391,6 +414,14 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    if(t===1){mantle=null;progress=0;grip=null}
   }
  }else{
+  for(let remaining=speed;path.length&&remaining>0;){
+   const [a,b]=path.at(-1),dist=Math.hypot(a-x,b-z)
+   const fraction=dist?Math.min(1,remaining/dist):1
+   const u=x+(a-x)*fraction,v=z+(b-z)*fraction
+   if(!clear(u,v)){path=[];break}
+   x=u;z=v;remaining-=dist
+   if(fraction===1)path.pop()
+  }
   const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
   for(let j=0;j<n;j++){
    if(dx&&clear(x+dx*speed/n,z))x+=dx*speed/n

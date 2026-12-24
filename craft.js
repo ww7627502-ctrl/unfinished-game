@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {drawing,symbols,puzzle} from './scraps.js?v=craft21'
+import {drawing,symbols,puzzle} from './scraps.js?v=craft22'
 
 const keyName='unfinished.museum.craft.1',V=T.Vector3
 const notes=[0,1,2,1],names=['月亮','星星','太阳'],tune=notes.map(i=>names[i]).join(' · ')
@@ -83,7 +83,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
  function tag(el,away){
   el.querySelector('b').textContent='再玩五分钟　·　'+(stage===4?'已收藏':(stage+1)+' / 4')
   el.querySelector('em').textContent=stage===4?'翻看时间存钱罐':(away?'去手工馆，':'')+stations[stage][5]
-  el.querySelector('i').textContent=stage===4?(end?'纸星星　·　留在随身本':'纸星星　·　已存入'):(['手工馆','带着图案暗号','带着六块碎片','带着纸星星'][stage]+'　·　点击转向线索')
+  el.querySelector('i').textContent=stage===4?(end?'纸星星　·　留在随身本':'纸星星　·　已存入'):(['手工馆','带着图案暗号','带着六块碎片','带着纸星星'][stage]+(away?'　·　点击转向线索':'　·　点击带路'))
   const icon=el.querySelector('img')
   icon.hidden=!stage
   if(stage)icon.src=(stage===1?strip.material.map.image:stage===2?getBoard().material.map.image:stage===3?paperStar.children[0].material.map.image:art||=drawing()).toDataURL()

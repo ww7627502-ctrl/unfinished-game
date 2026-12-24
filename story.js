@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {workshop} from './craft.js?v=craft21'
+import {workshop} from './craft.js?v=craft22'
 import {stationery,notes} from './postcard.js?v=blue20'
 
 const saveKey='unfinished.museum.blue.1'
@@ -20,7 +20,7 @@ const memories=[
 ]
 const item=['','试色纸','第三种蓝','帆船明信片','未寄的明信片','']
 const V=T.Vector3,clamp=T.MathUtils.clamp
-export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,tone,foley,star,paperStar,turn,clear,gesture}){
+export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,tone,foley,star,paperStar,turn,clear,gesture,lead}){
  let saved={}
  try{saved=JSON.parse(localStorage.getItem(saveKey))||{}}catch{}
  let step=Number.isInteger(saved.step)?clamp(saved.step,0,5):0
@@ -127,6 +127,7 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
  function pointTo(){
   if(!aim)return
   turn(...aim)
+  if(room===4&&craft.station&&lead(craft.station))return
   if(room!==(headingToCraft()?4:stops[step]?.[0]))say('沿着金色标记去下一道门，也可以从右上角选择展厅。')
  }
  function button(label,action,primary=false){
