@@ -124,12 +124,33 @@ body:has(#pad.sealing:not([hidden]))>canvas{cursor:default}
 .find span{position:absolute;top:68%;font-size:clamp(14px,2.15vh,19px);white-space:nowrap;padding:2px 9px;background:#211812cf;border-radius:3px;opacity:0;transition:.2s}
 .find:is(.gold,:hover,:focus-visible,.selected) span{opacity:1}
 @media(pointer:coarse){.find span{opacity:1}}
+#cover{padding:5vh 8.4vw;align-items:center;background:linear-gradient(90deg,#171421f7 0%,#201927bf 22%,#17142200 60%),linear-gradient(0deg,#17132099,transparent 26%);isolation:isolate}
+#cover .logo{display:none}
+#cover>div{position:relative;display:flex;flex-direction:column;align-items:flex-start}
+#cover h1{font:500 clamp(55px,min(8.8vw,15vh),156px)/1.24 STKaiti,KaiTi,serif;letter-spacing:.075em;text-shadow:0 3px 18px #26101475;color:#fff0ce;margin:2vh 0 0 -.07em}
+#cover small{order:-1;color:#f4cf94;font:15px KaiTi,serif;letter-spacing:.4em;gap:14px}
+#cover small:before{content:"✧";font-size:21px}
+#cover h1:after{content:"U N F I N I S H E D";display:block;font:12px Georgia,serif;letter-spacing:.44em;color:#efc485;margin:9px 0 0 9px}
+#cover nav{gap:clamp(4px,1.2vh,16px);margin-top:clamp(18px,7vh,84px);padding-left:5px}
+#cover nav button,#cover nav #start,#cover nav #continue:not([hidden]){background:none;color:#ffecc8;clip-path:none;font:19px/1.6 KaiTi,serif;padding:3px 0;letter-spacing:.19em;text-shadow:0 1px 6px #211118;min-width:0;display:flex;align-items:center;gap:15px}
+#cover nav button[hidden]{display:none}
+#cover nav button:before,#cover nav #start:before,#cover nav #continue:before{display:block;content:"";width:7px;height:7px;border:1px solid #dfbd82;transform:rotate(45deg);margin:0 3px}
+#cover nav button:hover:before,#cover nav #continue:before,#cover nav #continue[hidden]+#start:before{background:#ffe09d;box-shadow:0 0 12px #ffb74d}
+#cover nav #continue:not([hidden]),#cover nav #continue[hidden]+#start{color:#fff3d7;font-size:25px}
+#cover nav #start:after,#cover nav #continue:after{display:none}
+#cover nav button:hover{color:#ffd989;transform:translateX(7px)}
+#cover #status{position:static;letter-spacing:.06em;color:#e9cca0}
+@media(max-aspect-ratio:93/100){
+ #cover{align-items:start;padding:6dvh 8vw;background:linear-gradient(#111222b0,transparent 42%,#140e1ac9 89%)}
+ #cover>div{width:100%;height:100%}#cover h1{font-size:15vw}#cover nav{margin-top:auto}
+}
+@media(max-height:520px){#cover nav{margin-top:13px;gap:0}#cover nav button,#cover nav #start{font-size:15px;padding:1px 0}#cover h1{font-size:46px}}
 </style>
 <div id="cover"><div><svg class="logo" viewBox="0 0 140 54" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 49Q46 41 30 27T22 40Q37 53 76 23" stroke-dasharray="4 4"/><path d="M68 19L133 3 94 46 88 28ZM88 28L133 3 98 32 94 46M98 32L118 42 133 3M48 13h14M55 6v14"/></svg>
-<h1>未完成</h1><small>序章　未完成博物馆</small><nav><button id="continue" hidden>继续探索</button><button id="start" disabled>正在打开阁楼</button><button hidden id="replayIntro">重看开场</button><button id="settings">声音与操作</button></nav><span id="status"></span></div></div>
+<h1>未完成</h1><small>未完成博物馆</small><nav><button id="continue" hidden>继续探索</button><button id="start" disabled>正在打开阁楼</button><button hidden id="replayIntro">重看开场</button><button id="settings">声音与操作</button></nav><span id="status"></span></div></div>
 <div id="hud"><div id="quest"><small id="chapter"></small><button id="goal"></button><button id="help"></button></div><div id="tools"><button id="sound" aria-label="切换对白">声</button><button id="journal" title="随身本 J" aria-label="随身本"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20M17 4V11L19 9L21 11V4"/></svg></button><button id="pause" aria-label="暂停">Ⅱ</button></div>
 <div id="bag" aria-label="物品栏"></div><span id="pin" hidden></span><span id="intro"></span><button id="prompt"></button><div id="controls">WASD 移动　·　拖动转头　·　空格跳跃　·　E 互动　·　F 自动带路　·　J 随身本</div><div id="touch"><button data-key="w">↑</button><button data-key="a">←</button><button data-key="s">↓</button><button data-key="d">→</button><button id="jump">跳</button></div></div>
 <div id="pad" hidden><strong>铅笔拓印<span id="count"></span></strong><button id="leavePage">放下笔</button><div id="gesture"></div></div><div id="cinema" hidden><img hidden id="firstSketch" alt="还没画完的海"><div id="cut"></div><button id="skip">跳过片头　»</button><div id="subtitle"></div><div id="line"></div></div><div id="dialog"><article><div id="leaves"><strong>阁楼手记</strong><div id="album"></div><button id="more"></button></div><div id="leaf"><small id="kind">阁楼手记</small><div id="sketch"></div><h2 id="title"></h2><img id="picture" hidden><p id="body"></p><div id="choices"></div><button id="next"></button></div><button id="fold" aria-label="合上手记">×</button></article></div>
-<button id="spoken" aria-live="polite" title="点一下重听对白" hidden></button><script src="./assets/voice-museum.js?v=memory12"></script><script type="module" src="./game.js?v=craft23"></script></html>
+<button id="spoken" aria-live="polite" title="点一下重听对白" hidden></button><script src="./assets/voice-museum.js?v=memory12"></script><script type="module" src="./game.js?v=model24"></script></html>
 
 

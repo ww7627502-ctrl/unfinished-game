@@ -1,4 +1,13 @@
 #gallery .thread,#gallery .cue,#gallery .journal,#gallery .bearing{font-family:KaiTi,STKaiti,serif}
+#gallery .rescue{font-size:14px;color:#ffdeb1}
+#gallery.reading:before{content:"";position:absolute;inset:0;pointer-events:none;animation:focusCut .86s both}
+@keyframes focusCut{0%,100%{background:transparent}38%,54%{background:#231b1b}}
+@media(max-width:620px){
+ #gallery header{gap:8px}
+ #gallery .rescue{font-size:12px}
+ #gallery header strong{font-size:14px;letter-spacing:0}
+}
+@media(max-width:395px){#gallery header strong{display:none}#gallery header select{margin-right:auto}}
 #gallery .thread{display:flex;align-items:center;position:absolute;right:4vw;top:calc(3vh + 48px);gap:12px;text-align:left;color:#4c2e1f;padding:9px 16px 10px 12px;background:linear-gradient(110deg,#eed3a3,#fff0ca 61%,#e7c597);box-shadow:0 5px 17px #25120845,inset 0 0 0 3px #f4deb3,inset 0 0 0 4px #aa7c4777;border:0;transform:rotate(.55deg);text-shadow:none}
 #gallery .thread b{display:block;font-size:13px;color:#924c2c;letter-spacing:.08em;font-weight:normal;line-height:1.65}
 #gallery .thread em{font-style:normal;font-size:17px;font-weight:bold}

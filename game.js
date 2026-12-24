@@ -129,7 +129,7 @@ function follow(dt,moving){
  const crouch=galleryMode?inspectBend:art?.bend||action?.bend||(film?.t>=13.3?.65*(1-ease(film.t,13.5,14.91)):0),hold=art?.hold||0;
  const sprint=galleryMode?gait:0;
  walkPhase+=dt*(12.25+stride*.95+4.8*sprint)*(moving?1:stride);
- const pace=climb?Math.PI*(p.y-.129)/.043:haul?haul.time*9:walkPhase;
+ const pace=climb?Math.PI*(p.y-.129)/.043:haul?haul.time*9+(haul.rise||0)*92:walkPhase;
  const swing=Math.sin(pace)*stride,passing=Math.cos(pace)*stride;
  const lift=haul?Math.sin(Math.PI*haul.time)*.94:climb?clamp(Math.min(climb.time,2.5-climb.time)*4,0,1):0;
  const wave=Math.min(1,jump/.069)+(haul?.down?lift*.8:0);
@@ -1829,9 +1829,33 @@ function illustrate(lens,w,h,world=scene){
  r.setRenderTarget(washTarget);r.clear();r.render(world,lens);
  r.setRenderTarget(null);r.clear();r.render(flatScene,quadCam)
 }
+// Live title shot. The book, light, actor and desk all belong to the playable attic.
+function titleShot(){
+ const t=quietMotion?0:elapsed,a=camera.aspect,portrait=a<.93
+ const breath=Math.sin(t*1.74)
+ avatar.visible=shadow.visible=true
+ avatar.position.set(-.222,.446+breath*.0008,.282)
+ shadow.position.set(-.222,.447,.282);shadow.material.opacity=.8
+ avatar.rotation.y=-1.37+.036*Math.sin(.54*t)
+ for(const {o,base,axis,side,rest} of bones){
+  const arm=o.name.endsWith('UpperArm')
+  o.quaternion.setFromAxisAngle(axis,o.name==='Head'?-.08+.06*breath:arm?.065*side+.023*breath:o.name.endsWith('LowerArm')?-.21:0)
+    .multiply(new T.Quaternion().setFromAxisAngle(rest,arm?-side*.48:0)).multiply(base)
+ }
+ camera.position.set(-.097+.009*Math.sin(.37*t),.635+.004*Math.sin(.5*t),-.045)
+ camera.fov=portrait?68:42
+ camera.lookAt(-.245,.503,.41)
+ camera.updateProjectionMatrix()
+ camera.projectionMatrix.elements[8]=portrait?-.16:-.28
+ camera.projectionMatrix.elements[9]=portrait?-.08:0
+ camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+ camera.updateMatrixWorld()
+ illustrate(camera,canvas.width,canvas.height)
+}
 function render(){
  if(lightPanel)lightPanel.material.emissiveIntensity=active&&!film?2*ease(opening,0,.32):0;
- const isDream=!active||film&&film.t<2.38;
+ if(!active&&!film){titleShot();return}
+ const isDream=film&&film.t<2.38;
  if(isDream){
   dreamFrame(elapsed,film?ease(film.t,0,2.4):0);
   illustrate(seaCam,canvas.width,canvas.height,sea);
@@ -1853,7 +1877,8 @@ function galleryHands({grip,beam,reachTo,amount}){
   if(!grip&&(!(beam||reachTo)||sign===1))continue
   const [arm,fore,wrist]=['UpperArm','LowerArm','Hand'].map(n=>avatar.getObjectByName(side+'_'+n))
   const shoulder=where(arm)
-  const target=reachTo?reachTo.clone():grip?grip.clone().add(new V(sign*.009,0,0).applyAxisAngle(upAxis,yaw)):
+  const alternating=grip && haul?.rise ? .009*sign*Math.sin(haul.rise*92) : 0
+  const target=reachTo?reachTo.clone():grip?grip.clone().add(new V(sign*.009,alternating,0).applyAxisAngle(upAxis,yaw)):
     shoulder.clone().addScaledVector(beam,.012).add(new V(-.005,-.002,0).applyAxisAngle(upAxis,yaw))
   const weight=reachTo?amount:grip?ease(haul.time,0,.26)*(1-ease(haul.time,.56,.88)):1
   const elbow=target.clone().sub(shoulder).multiplyScalar(.5).add(new V(sign*.003,-.005,-.002).applyAxisAngle(upAxis,yaw))
@@ -1867,14 +1892,14 @@ visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum')
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=craft23';document.head.append(style)
- Promise.all([import('./museum.js?v=craft23'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=model24';document.head.append(style)
+ Promise.all([import('./museum.js?v=model24'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
    gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))
    onStairs=onSteps&&!pull&&!air
    inspectBend=motion.bend||0
-   jump=air;haul=pull?{time:pull}:null
+   jump=air;haul=pull?{time:pull,rise:motion.climbing}:null
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving);galleryHands(motion)
   },{sketch,tone,foley,paperStar:token.clone(),star:saveData?.phase>=7&&!saveData.leftBlank});
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}

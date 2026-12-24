@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {drawing,symbols,puzzle} from './scraps.js?v=craft22'
+import {fitPage,lens} from './exhibits.js?v=24'
+import {drawing,symbols,puzzle} from './scraps.js?v=model24'
 
 const keyName='unfinished.museum.craft.1',V=T.Vector3
 const notes=[0,1,2,1],names=['月亮','星星','太阳'],tune=notes.map(i=>names[i]).join(' · ')
@@ -19,7 +20,7 @@ const endings=['星星落进去了。五分钟，刚好够我陪它再玩一次�
 const closeups=[
  [694,391,-.386,-.35,.31,1,.24],
  [644,565,-.422,.94,.30,.3,.365],
- [718,521,-.26,-1,1.6,-.41,.185],
+ [722,523,-.26,-1,1.55,-.4,.215],
  [694,391,-.386,-.7,1.3,1,.246]
 ]
 function sheet(canvas){
@@ -90,7 +91,15 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
  }
  function getBoard(){
   if(!board){
-   art||=drawing();tiles=puzzle(art);board=sheet(tiles.canvas);world.add(board)
+   art||=drawing();tiles=puzzle(art);board=sheet(tiles.canvas)
+   const [x,z,y,a,b,c,d]=closeups[2]
+   const cam=lens(pos(x,z,y),new V(a,b,c).normalize(),d)
+   const notebook=world.getObjectByName('art_supplies_3d_model001')
+   if(!fitPage(board,notebook,cam,[[201,167],[444,137],[188,263],[480,239]])){
+    // The outer cover is a separate mesh on some exports.
+    board.position.copy(pos(721,524,-.249));board.rotation.set(-Math.PI/2,0,-1.88);board.scale.setScalar(.107)
+   }
+   world.add(board)
    tiles.paint(order,-1,-1,false,stage>2)
   }
   return board
@@ -287,7 +296,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
   fill.intensity=.033*t
   const lens=2*Math.atan(Math.tan(26*Math.PI/180)*Math.max(1,1.28/camera.aspect))
   camera.fov=T.MathUtils.lerp(m.lens,T.MathUtils.radToDeg(lens),t)
-  camera.position.lerpVectors(m.from,dest,t);camera.quaternion.slerpQuaternions(m.rot,q,t)
+  if(m.t>=.44){camera.position.copy(dest);camera.quaternion.copy(q)}
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   if(m.t<.44)gesture(dt,target,T.MathUtils.smoothstep(m.t,0,.38),.35*t)
   else avatar.visible=shadow.visible=false
@@ -304,14 +313,8 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
    pads.forEach((pad,i)=>pad.scale.setScalar(.029+(m.pad===i?.005*Math.sin(m.pulse/.29*Math.PI):0)))
    hinge.rotation.z=Math.sin(m.pulse/.29*Math.PI)*.17+T.MathUtils.smoothstep(u,0,.34)*.58
    hinge.rotation.x=!m.count?Math.sin(m.pulse/.29*Math.PI*2)*.07:0
-   if(m.after){
-    board.visible=true;board.scale.setScalar(.098)
-    board.position.copy(target).add(new V(.04+.095*u,.018+.085*u,0));board.quaternion.copy(q);board.rotateZ(.15-u*.31)
-   }
   }else if(k===2){
-   board.visible=t>.64;board.quaternion.copy(q)
-   board.position.copy(dest).addScaledVector(view,-.107).addScaledVector(new V(0,1,0).applyQuaternion(q),.004)
-   board.scale.setScalar(.10*T.MathUtils.smoothstep(t,.64,1))
+   board.visible=m.t>=.44
    board.updateMatrixWorld()
   }else{
    paperStar.visible=t>.58;paperStar.quaternion.copy(q)
@@ -330,5 +333,9 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
    leave([null,'怪兽盒在工作台旁边，红色的那只。','找到桌上的空位，把画纸铺开。','把星星带回纸恐龙身边。','手工馆回忆已收录。按 J 翻看那张旧画。'][stage])
   }
  }
- return {get busy(){return !!mode},get stage(){return stage},get done(){return stage===4},get station(){return stations[stage]},tag,journal,start,key,pointer,cinema}
+ return {get objects(){
+  if(stage===1)return [lid,world.getObjectByName('cardboard_box_3d_model001')]
+  if(stage===2)return [world.getObjectByName('art_supplies_3d_model001'),world.getObjectByName('wooden_workbench_3d_model')]
+  return [toy]
+ },get busy(){return !!mode},get stage(){return stage},get done(){return stage===4},get station(){return stations[stage]},tag,journal,start,key,pointer,cinema}
 }

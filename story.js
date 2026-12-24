@@ -1,18 +1,19 @@
+import {exhibits} from './exhibits.js?v=24'
 import * as T from 'three'
-import {workshop} from './craft.js?v=craft22'
+import {workshop} from './craft.js?v=model24'
 import {stationery,notes} from './postcard.js?v=blue20'
 
 const saveKey='unfinished.museum.blue.1'
 const stops=[
  // Room, player approach, interaction radius, physical exhibit, prompt
- [0,76,335,16,[76,335,.115],'爬上窗边展台，找画本','抽出试色纸'],
- [0,150,268,21,[150,261,.173],'到画架前比一比蓝色','对照帆船画'],
- [1,436,138,22,[437,110,.567],'沿左侧楼梯上楼，找木船','把试色纸叠在船前'],
- [2,648,282,20,[646,269,.215],'走到长桌前的黄铜牌旁','翻到明信片背面'],
+ [0,76,335,16,[76,335,.115],'爬上窗边展台，找画本','对照两页水彩'],
+ [0,108,274,19,[100,258,.139],'到木桌前，找水彩盒','从颜料盒取色'],
+ [1,436,138,22,[437,110,.567],'沿左侧楼梯上楼，找木船','沿着木船描边'],
+ [2,648,282,20,[646,269,.215],'到长桌上的绿皮本旁','在右页留字'],
  [3,724,540,21,[728,539,.186],'爬上行李箱旁的展台，找相册','翻开旅行相册']
 ]
 const memories=[
- '为了考试，我把画收进了纸箱。试色纸竟然还夹在画本里。',
+ '为了考试，我把画收进了纸箱。画本里留下了两次试色。',
  '第三种蓝。调出它的那天，我把颜料蹭得两只袖口都是。',
  '画到一半，我去做了船模。那年我最喜欢的，其实是给船装帆的下午。',
  '我给那年夏天的自己留了一张明信片。',
@@ -43,30 +44,9 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
    close();say(message,6)
   }})
  const headingToCraft=()=>room===4||step===5&&!craft.done
- const group=new T.Group();world.add(group)
- const face=new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false})
- const card=new T.Mesh(new T.PlaneGeometry(1,476/840),face)
- const backing=new T.Mesh(new T.BoxGeometry(1.008,.575,.008),new T.MeshStandardMaterial({color:0xbb885c}))
- backing.position.z=-.0045;card.add(backing);group.add(card)
- const trace=new T.Mesh(new T.PlaneGeometry(1,.56),new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false}))
- trace.renderOrder=90;trace.visible=false;group.add(trace)
  const blank=paper.front(0)
- function texture(m,c){
-  if(m.map)m.map.dispose()
-  m.map=new T.CanvasTexture(c);m.map.colorSpace=T.SRGBColorSpace;m.map.anisotropy=4;m.needsUpdate=true
- }
- function place(x,z,h,width,yaw=0,slope=0){
-  card.position.copy(pos(x,z,h));card.scale.setScalar(width);card.rotation.set(-slope,yaw,0,'YXZ')
- }
- function resting(){
-  trace.visible=false;card.visible=false
-  if(room===0){
-   card.visible=true
-   if(!step){place(76,335,.109,.054,-1.47,Math.PI/2);texture(face,blank)}
-   else{place(150.9,257.7,.138,.119,-.40,.29);texture(face,sketch)}
-  }
-  if(room===3&&step===5){card.visible=true;place(736,531,.181,.093,-1.96,Math.PI/2);texture(face,paper.back(line,true))}
- }
+ const props=exhibits({world,pos,camera,paper,notes})
+ function resting(){props.reset(step===5,line)}
  function save(){
   try{localStorage.setItem(saveKey,JSON.stringify({step,line,bonus}))}catch{stored=false}
  }
@@ -85,7 +65,7 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
  function enter(i){
   room=i;ttl=0;refresh()
   if(i===4&&!craft.stage)say('以前每次放学，我都要在这里多玩五分钟。那只纸恐龙还在吗？',6)
-  if(!entry&&!step&&i===0)say('画本里还夹着一张试色纸。记得那天，我调了四种蓝。',6)
+  if(!entry&&!step&&i===0)say('我画了两次同一座拱门。记得那天，我一直在找一种蓝。',6)
   entry=true
  }
  function journal(show=true,side=room===4){
@@ -146,132 +126,65 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   save();close()
   tone(523);foley('leaf')
   say([
-   '纸背有一行铅笔字。去画架前，对照那幅没画完的海。',
+   '这片蓝，和阁楼里那片海好像。去木桌上找找当年的水彩盒。',
    '找到了，第三种蓝。后来没再画海，我跑去做木船了。',
    '我把船描在试色纸上。翻过来，正好能写几句话。',
    notes[line]?'没有写地址。先把它夹进那本旅行相册吧。':'我想留白。旅行相册里，有一页也一直空着。',
    '青海湖，我还没去。那一页先放这张画。'
   ][old],6)
  }
- function drawTrace(){
-  const c=document.createElement('canvas');c.width=1000;c.height=560
-  const ctx=c.getContext('2d')
-  function line(x,color,dash){
-   ctx.save();ctx.translate(x,0)
-   ctx.strokeStyle=color;ctx.lineWidth=4;ctx.lineJoin='round';ctx.setLineDash(dash)
-   const p=new Path2D('M151 233 Q419 290 905 222 Q830 390 511 423 Q209 427 151 233 M594 247L597 91 575 91 572 248 M550 107 Q396 161 355 246L550 246Z M609 124L761 226 610 238Z M590 91L666 108 591 122Z')
-   ctx.fillStyle=choice===0?'#ffebad26':'#ffedc90c';ctx.fill(p);ctx.stroke(p);ctx.restore()
-  }
-  line(0,'#fff4ca',[10,9]);line(choice*26,choice===0?'#ffd279':'#9edfea',[])
-  texture(trace.material,c)
+ function instructions(){
+  const k=mode.kind
+  cue.textContent=[
+   choice?'第二遍，我把拱门后的天涂得更蓝了。':'点画本另一页，找找我改过的地方。',
+   '在水彩盒里，找出画天空用的那格湖蓝。',
+   choice===10?'轮廓描好了。船还没有帆。':'从发亮处沿船身向右描，或按 D。　'+choice+' / 10',
+   notes[choice]||'最后一行，还是留白吧。',
+   mode.moved?'把帆船画夹进右页。':'相机压住了相册。点它，挪出一块空位。'
+  ][k]
  }
  function adjust(delta){
   if(!mode||mode.done)return
   const k=mode.kind
-  if(k===2){choice=clamp(choice+delta,-8,8);drawTrace()}
-  else if(k===1){choice=(choice+delta+4)%4;texture(face,paper.front(1,choice))}
-  else if(k===3){choice=(choice+delta+3)%3;texture(face,paper.back(choice))}
-  else if(k===4&&!mode.flip){mode.flip=.001}
-  else return
+  if(k===4)mode.moved=true
+  else if(k===2)choice=clamp(choice+delta*2,0,10)
+  else choice=(choice+delta+[2,4,0,3][k])%[2,4,1,3][k]
   foley('leaf');instructions()
  }
- function instructions(){
-  const k=mode.kind
-  cue.textContent=[
-   '这张纸，竟然还夹在原来的地方。',
-   '画的右上角，我用铅笔标出了最喜欢的蓝。',
-   choice===0?'两根桅杆重合了。把这艘船描下来。':'左右挪动蓝色描线，让桅杆和虚线重合。',
-   choice===2?'这一次，就留白吧。':'要给那年夏天的自己，留一句什么话？',
-   '车次都查好了，实习排班一出，青海就没去成。'
-  ][k]
- }
  function confirm(){
-  if(!mode||mode.done||mode.flip)return
+  if(!mode||mode.done)return
   const k=mode.kind
+  if(k===0&&!choice||k===4&&!mode.moved){adjust(1);return}
   if(k===1&&choice!==2){
-   cue.textContent=['浅得像窗玻璃上的雾。再往右看看。','还差一点深蓝。铅笔箭头指的是下一格。','','这一格太暗了。试试左边那一格。'][choice]
-   tone(220);return
+   cue.textContent=['这一格太暖了。','这格像傍晚的天。再亮一点。','','这格偏绿了。'][choice];return
   }
-  if(k===2&&choice!==0){
-   cue.textContent=choice<0?'蓝线还在左边，向右挪一点。':'蓝线偏右了，再往左一点。';tone(220);return
-  }
+  if(k===2&&choice<10){adjust(1);return}
   mode.done=true;mode.out=0;buttons.replaceChildren()
-  if(k===4){texture(face,paper.back(line,true));foley('stamp')}
-  if(k===2){cue.textContent='只描下轮廓。船身露出的木骨架，我很喜欢。'}
-  if(k===1)cue.textContent='就是它。那天我连袖口都染蓝了。'
-  if(k===3)cue.textContent=notes[choice]||'给以后的我，留一点空白。'
-  if(k===4)cue.textContent='第一章　·　第三种蓝　　未寄出'
-  tone(392)
+  cue.textContent=['两张画之间，藏着同一个下午。','就是它。那天我连袖口都染蓝了。','这艘没装帆的船，先画进明信片。',notes[choice]||'给以后的我，留一点空白。','青海湖，我还没去。这一页先放我的画。'][k]
+  foley('leaf')
  }
  function inspect(){
   if(!near||mode||!book.hidden)return
   const k=focus
-  clear();ttl=0;choice=k===2?-5:0
+  clear();ttl=0;choice=0
   if(k===5){craft.start();return}
-  mode={kind:k,t:0,from:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov}
-  chapter.hidden=false;chapter.textContent=['画室　·　夹页','画室　·　第三种蓝','机械馆　·　帆影','信件馆　·　给自己','旅行馆　·　青海湖'][k]
-  ui.classList.add('reading');buttons.replaceChildren();tone(330);foley('leaf')
-  card.visible=k!==2
-  if(k===1)texture(face,paper.front(1))
-  if(k===2){trace.visible=true;drawTrace()}
-  if(k===3){place(649,260,.248,.178,.21,1.23);texture(face,paper.back(0))}
-  if(k===4){place(736,531,.253,.146,-1.96,1.24);texture(face,paper.front(3))}
-  mode.base=card.position.clone();mode.width=card.scale.x
+  mode={kind:k,t:0,line}
+  chapter.hidden=false;chapter.textContent=['画室　·　两次试色','画室　·　第三种蓝','机械馆　·　船影','信件馆　·　写给自己','旅行馆　·　青海湖'][k]
+  ui.classList.add('reading');buttons.replaceChildren();foley('leaf')
   instructions()
-  if(k===0){confirm();return}
-  if(k>0&&k<4)button('A　‹',()=>adjust(-1))
-  if(k===4)button('翻面',()=>adjust(1))
-  button(['','E　取色','E　描下船影','E　收好','E　夹进相册'][k],confirm,true)
-  if(k>0&&k<4)button('›　D',()=>adjust(1))
+  if(k<4)button('A　‹',()=>adjust(-1))
+  button(['E　对照 / 记下','E　取色','E　描下船影','E　收好','E　挪开 / 夹入'][k],confirm,true)
+  if(k<4)button('›　D',()=>adjust(1))
   button('先放下',close)
  }
  function cinema(dt){
   if(craft.busy)return craft.cinema(dt)
   const m=mode,k=m.kind
   m.t+=dt
-  const t=T.MathUtils.smoothstep(m.t,.28,.76)
-  const out=m.done?T.MathUtils.smoothstep(m.out+=dt,0,k===0?1.75:k===4?1.85:1.12):0
-  const above=card.quaternion
-  const target=m.base.clone()
-  const view=new V(0,0,1).applyQuaternion(above)
-  const width=k===2?.49:m.width
-  // Keep the lens on the interior side of the walls, even on portrait screens.
-  // Changing focal length preserves the match between the mast and the tracing.
-  const dist=width*.96
-  const lens=2*Math.atan(Math.tan(26*Math.PI/180)*Math.max(1,1.28/camera.aspect))
-  camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(lens),t)
-  if(k===2){target.copy(pos(437,110,.55));view.set(-.42,.15,1).normalize()}
-  if(k===0)view.set(.9,1,.1).normalize()
-  const dest=target.clone().addScaledVector(view,dist)
-  const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(dest,target,new V(0,1,0)))
-  camera.position.lerpVectors(m.from,dest,t);camera.quaternion.slerpQuaternions(m.q,q,t)
-  camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  if(m.t<.46){
-   const amount=T.MathUtils.smoothstep(m.t,0,.39)
-   gesture(dt,target,amount,k===0||k===4?.6*amount:0)
-  }else{avatar.visible=false;shadow.visible=false}
-  if(k===2){
-   trace.quaternion.copy(q);trace.scale.setScalar(width*.34)
-   trace.position.copy(dest).addScaledVector(view,-dist*.34)
-   trace.material.opacity=t*(1-out)
-  }
-  if(k===0){
-   const u=T.MathUtils.smoothstep(m.out,1.2,1.75)
-   card.position.copy(m.base).addScaledVector(view,.021*u);card.scale.setScalar(m.width*(1-u*.97))
-  }
-  if(k===4&&m.flip){
-   const before=m.flip
-   m.flip=Math.min(1,before+dt/.42)
-   if(before<.5&&m.flip>=.5){choice=1-choice;texture(face,choice?paper.back(line):paper.front(3))}
-   card.scale.x=m.width*Math.max(.008,Math.abs(Math.cos(Math.PI*m.flip)))
-   card.position.y=.253+.028*Math.sin(m.flip*Math.PI)
-   if(m.flip===1)m.flip=0
-  }
-  if(k===4&&m.done){
-   card.position.y=.253-.072*out
-   card.rotation.x=-1.24-.33*out;card.scale.setScalar(.146-.053*out)
-  }
-  if(m.done&&out===1)advance()
+  if(m.t<.34){gesture(dt,props.scenes[k].target,T.MathUtils.smoothstep(m.t,0,.33),.28);return}
+  avatar.visible=shadow.visible=false
+  props.display(m,choice,m.t,dt)
+  if(m.done&&(m.out+=dt)>1.25)advance()
  }
  function key(e){
   if(craft.busy)return craft.key(e)
@@ -327,13 +240,29 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   return !!(label||msg)
  }
  return {enter,key,guide,cinema,get busy(){return !!mode||craft.busy},get paused(){return !book.hidden},
+  touchExhibit(e){
+   if(!near||mode||craft.busy||!book.hidden)return
+   const rect=e.target.getBoundingClientRect(),ray=new T.Raycaster()
+   ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera)
+   const nodes=focus===5?craft.objects:focus===4?[props.scenes[4].model,props.photo]:[props.scenes[focus].model]
+   if(ray.intersectObjects(nodes.filter(Boolean),true).length)inspect()
+  },
   pointer(e){
    if(craft.busy)return craft.pointer(e)
    if(!mode)return false
-   if(e.type==='pointerdown'){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}
-   else if(e.type==='pointermove'&&drag!==null&&Math.abs(e.clientX-drag)>22){
-    adjust(Math.sign(e.clientX-drag));drag=e.clientX
-   }else if(e.type==='pointerup'||e.type==='pointercancel')drag=null
+   if(mode.done||mode.t<.34)return true
+   if(e.type==='pointerdown'){drag=e.pointerId;e.target.setPointerCapture(drag)}
+   else if(e.type==='pointercancel'||e.type==='pointerup'){drag=null;return true}
+   if(e.pointerId!==drag||e.type!=='pointerdown'&&mode.kind!==2)return true
+   const hit=props.pointer(e,mode)
+   if(hit===null)return true
+   if(mode.kind===2){
+    if(hit>=choice&&hit<=choice+3){choice=hit;instructions()}
+   }else if(mode.kind===1){
+    if(hit<0){cue.textContent='往蓝色和绿色的颜料格里找一找。';return true}
+    choice=hit;confirm()
+   }else if(mode.kind===4&&mode.moved)confirm()
+   else adjust(1)
    return true
   }}
 }
