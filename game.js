@@ -1867,8 +1867,8 @@ visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum')
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=craft22';document.head.append(style)
- Promise.all([import('./museum.js?v=craft22'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=craft23';document.head.append(style)
+ Promise.all([import('./museum.js?v=craft23'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
    gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))

@@ -239,7 +239,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let room,x,z,angle,tilt,face,drag,lift=0
  let air=0,vy=0,mantle=null,queued=false
  let view=0,running=false,grabLock=false
- let path=[]
+ let path=[],stride=0
  const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,lead,
   gesture(dt,reachTo,amount,bend){
    const point=pos(x,z,height(x,z)+.002)
@@ -336,7 +336,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  // Workshop only. Use the same clearance and height checks as manual movement.
  function lead([,a,b,r]){
   if(room!==4||air||mantle)return false
-  path=[]
+  path=[];stride=0
   const start=[x,z,null],queue=[start],seen=new Set()
   const directions=[[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,-1],[1,1],[-1,1]]
   for(const node of queue){
@@ -348,6 +348,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    for(const [du,dv] of directions){
     const h=u+du,k=v+dv,id=Math.round(k)*900+Math.round(h)
     if(seen.has(id)||!clear(h,k,from)||du&&dv&&(!clear(h,v,from)||!clear(u,k,from)))continue
+    if(!clear(u+du*.5,v+dv*.5,from))continue
     seen.add(id);queue.push([h,k,node])
    }
   }
@@ -414,13 +415,14 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    if(t===1){mantle=null;progress=0;grip=null}
   }
  }else{
-  for(let remaining=speed;path.length&&remaining>0;){
+  // Advance between the same sampled cells the planner checked. Carry the
+  // fractional stride forward so variable frame times cannot change a corner.
+  if(path.length)stride+=speed
+  while(path.length){
    const [a,b]=path.at(-1),dist=Math.hypot(a-x,b-z)
-   const fraction=dist?Math.min(1,remaining/dist):1
-   const u=x+(a-x)*fraction,v=z+(b-z)*fraction
-   if(!clear(u,v)){path=[];break}
-   x=u;z=v;remaining-=dist
-   if(fraction===1)path.pop()
+   if(dist>stride)break
+   if(!clear(a,b)){path=[];break}
+   x=a;z=b;stride-=dist;path.pop()
   }
   const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
   for(let j=0;j<n;j++){
@@ -433,7 +435,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   }
  }
  queued=false
- const moving=ox!==x||oz!==z
+ const moving=ox!==x||oz!==z||path.length>0
  if(!progress&&(moving||lights.lit||view===1)){
   let d=(lights.lit||view===1?Math.PI-angle:direction)-face
   face+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-dt*18))
