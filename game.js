@@ -1867,8 +1867,8 @@ visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum')
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=blue20';document.head.append(style)
- Promise.all([import('./museum.js?v=blue20'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=craft21';document.head.append(style)
+ Promise.all([import('./museum.js?v=craft21'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
    gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))
@@ -1876,7 +1876,7 @@ if(galleryMode){
    inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull}:null
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving);galleryHands(motion)
-  },{sketch,tone,foley,star:saveData?.phase>=7&&!saveData.leftBlank});
+  },{sketch,tone,foley,paperStar:token.clone(),star:saveData?.phase>=7&&!saveData.leftBlank});
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}
   draw()
  }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点击参观重试　'+e.message});

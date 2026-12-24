@@ -55,6 +55,7 @@
  #gallery .cue{bottom:37%}
 }
 @media(orientation:portrait){
+ #gallery .booklet h2{font-size:clamp(16px,5vw,22px);letter-spacing:.03em}
  #gallery .thread{bottom:10%;max-width:62vw}
  #gallery .thread img{display:none}
  #gallery .cue{bottom:25%}

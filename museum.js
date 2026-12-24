@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {story} from './story.js?v=blue20'
+import {story} from './story.js?v=craft21'
 import {daylight} from './daylight.js?v=sun19'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'

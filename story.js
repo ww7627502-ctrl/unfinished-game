@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {workshop} from './craft.js?v=craft21'
 import {stationery,notes} from './postcard.js?v=blue20'
 
 const saveKey='unfinished.museum.blue.1'
@@ -19,7 +20,7 @@ const memories=[
 ]
 const item=['','试色纸','第三种蓝','帆船明信片','未寄的明信片','']
 const V=T.Vector3,clamp=T.MathUtils.clamp
-export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,tone,foley,star,turn,clear,gesture}){
+export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,tone,foley,star,paperStar,turn,clear,gesture}){
  let saved={}
  try{saved=JSON.parse(localStorage.getItem(saveKey))||{}}catch{}
  let step=Number.isInteger(saved.step)?clamp(saved.step,0,5):0
@@ -36,6 +37,12 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
  <div class="cue"><p aria-live="polite"></p><div></div></div>
  <div class="booklet" hidden><section role="dialog" aria-label="随身本"></section></div>`)
  const pin=$('.bearing'),tag=$('.thread'),book=$('.booklet'),cue=$('.cue p'),buttons=$('.cue div'),chapter=$('.chapter')
+ const craft=workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,paperStar,button,cue,buttons,chapter,
+  finish(message){
+   if(craft.stage&&!bonus){bonus=true;save()}
+   close();say(message,6)
+  }})
+ const headingToCraft=()=>room===4||step===5&&!craft.done
  const group=new T.Group();world.add(group)
  const face=new T.MeshBasicMaterial({side:T.DoubleSide,toneMapped:false})
  const card=new T.Mesh(new T.PlaneGeometry(1,476/840),face)
@@ -72,18 +79,25 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   const img=$('.thread img')
   img.hidden=step===0
   if(step)img.src=(step>=4?paper.back(line,done):step===3?paper.front(3):blank).toDataURL()
+  if(headingToCraft())craft.tag(tag,room!==4)
   resting();near=false;focus=null;last='';buttons.replaceChildren()
  }
  function enter(i){
   room=i;ttl=0;refresh()
+  if(i===4&&!craft.stage)say('以前每次放学，我都要在这里多玩五分钟。那只纸恐龙还在吗？',6)
   if(!entry&&!step&&i===0)say('画本里还夹着一张试色纸。记得那天，我调了四种蓝。',6)
   entry=true
  }
- function journal(show=true){
+ function journal(show=true,side=room===4){
   clear();restart=false;book.hidden=!show
   if(!show)return
   const preview=step>=4?paper.back(line,step===5):step>=3?paper.front(3):step===1?blank:sketch
   const panel=$('.booklet section')
+  panel.scrollTop=0
+  if(side){
+   craft.journal(panel,()=>journal(false),()=>journal(true,false),room===4)
+   return
+  }
   panel.innerHTML='<button class="close" aria-label="合上随身本">×</button><h2>第三种蓝　·　'+step+' / 5</h2><img alt="随身本插页">'+
    (step?memories.slice(0,step).map((s,i)=>'<p>'+s+(i===3?(notes[line]?'「'+notes[line]+'」':'我把想说的话留成了空白。'):'')+'</p>').join(''):'<p>那年期末，海只涂了一半。那张画就这样进了未完成博物馆。</p>')+
    (bonus?'<p>手工馆　·　纸恐龙的肚子上，还看得见那张旧报纸的日期。</p>':'')+
@@ -98,6 +112,9 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
    img.insertAdjacentHTML('afterend','<button class="flip">翻面</button>');$('.flip').onclick=img.onclick
   }
   $('.close').onclick=$('.resume').onclick=()=>journal(false)
+  const other=document.createElement('button')
+  other.textContent='手工馆 · 再玩五分钟　'+craft.stage+' / 4'
+  other.onclick=()=>journal(true,true);$('.close').after(other)
   if(step)$('.again').onclick=()=>{
    if(!restart){restart=true;$('.again').textContent='确认清除本章进度并重玩';return}
    step=line=0;save();journal(false);refresh();say('再去看看画室窗边的那本画本。')
@@ -105,12 +122,12 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
  }
  $('.journal').onclick=()=>journal()
  book.onclick=e=>{if(e.target===book)journal(false)}
- tag.onclick=()=>{if(step===5)journal();else pointTo()}
+ tag.onclick=()=>{if(headingToCraft()?craft.done:step===5)journal();else pointTo()}
  pin.onclick=()=>pointTo()
  function pointTo(){
   if(!aim)return
   turn(...aim)
-  if(stops[step]&&stops[step][0]!==room)say('沿着金色标记去下一道门，也可以从右上角选择展厅。')
+  if(room!==(headingToCraft()?4:stops[step]?.[0]))say('沿着金色标记去下一道门，也可以从右上角选择展厅。')
  }
  function button(label,action,primary=false){
   const b=document.createElement('button');b.textContent=label
@@ -124,11 +141,10 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
  function advance(){
   const old=step
   if(mode.kind===3)line=choice
-  if(mode.kind===5)bonus=true
-  else step++
+  step++
   save();close()
   tone(523);foley('leaf')
-  say(old===step?'原来我只给恐龙的一面涂了颜色。翻到背面，还是那张旧报纸。':[
+  say([
    '纸背有一行铅笔字。去画架前，对照那幅没画完的海。',
    '找到了，第三种蓝。后来没再画海，我跑去做木船了。',
    '我把船描在试色纸上。翻过来，正好能写几句话。',
@@ -165,8 +181,7 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
    '画的右上角，我用铅笔标出了最喜欢的蓝。',
    choice===0?'两根桅杆重合了。把这艘船描下来。':'左右挪动蓝色描线，让桅杆和虚线重合。',
    choice===2?'这一次，就留白吧。':'要给那年夏天的自己，留一句什么话？',
-   '车次都查好了，实习排班一出，青海就没去成。',
-   '纸箱里那只没做完的恐龙，原来还有另一面。'
+   '车次都查好了，实习排班一出，青海就没去成。'
   ][k]
  }
  function confirm(){
@@ -191,10 +206,11 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   if(!near||mode||!book.hidden)return
   const k=focus
   clear();ttl=0;choice=k===2?-5:0
+  if(k===5){craft.start();return}
   mode={kind:k,t:0,from:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov}
-  chapter.hidden=false;chapter.textContent=['画室　·　夹页','画室　·　第三种蓝','机械馆　·　帆影','信件馆　·　给自己','旅行馆　·　青海湖','手工馆　·　纸恐龙'][k]
+  chapter.hidden=false;chapter.textContent=['画室　·　夹页','画室　·　第三种蓝','机械馆　·　帆影','信件馆　·　给自己','旅行馆　·　青海湖'][k]
   ui.classList.add('reading');buttons.replaceChildren();tone(330);foley('leaf')
-  card.visible=k!==2&&k!==5
+  card.visible=k!==2
   if(k===1)texture(face,paper.front(1))
   if(k===2){trace.visible=true;drawTrace()}
   if(k===3){place(649,260,.248,.178,.21,1.23);texture(face,paper.back(0))}
@@ -204,11 +220,12 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   if(k===0){confirm();return}
   if(k>0&&k<4)button('A　‹',()=>adjust(-1))
   if(k===4)button('翻面',()=>adjust(1))
-  button(['','E　取色','E　描下船影','E　收好','E　夹进相册','E　记在随身本'][k],confirm,true)
+  button(['','E　取色','E　描下船影','E　收好','E　夹进相册'][k],confirm,true)
   if(k>0&&k<4)button('›　D',()=>adjust(1))
   button('先放下',close)
  }
  function cinema(dt){
+  if(craft.busy)return craft.cinema(dt)
   const m=mode,k=m.kind
   m.t+=dt
   const t=T.MathUtils.smoothstep(m.t,.28,.76)
@@ -216,14 +233,13 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   const above=card.quaternion
   const target=m.base.clone()
   const view=new V(0,0,1).applyQuaternion(above)
-  const width=k===2?.49:k===5?.24:m.width
+  const width=k===2?.49:m.width
   // Keep the lens on the interior side of the walls, even on portrait screens.
   // Changing focal length preserves the match between the mast and the tracing.
   const dist=width*.96
   const lens=2*Math.atan(Math.tan(26*Math.PI/180)*Math.max(1,1.28/camera.aspect))
   camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(lens),t)
   if(k===2){target.copy(pos(437,110,.55));view.set(-.42,.15,1).normalize()}
-  if(k===5){target.copy(pos(694,391,-.386));view.set(-.35,.31,1).normalize()}
   if(k===0)view.set(.9,1,.1).normalize()
   const dest=target.clone().addScaledVector(view,dist)
   const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(dest,target,new V(0,1,0)))
@@ -257,6 +273,7 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   if(m.done&&out===1)advance()
  }
  function key(e){
+  if(craft.busy)return craft.key(e)
   if(!book.hidden){if(['Escape','KeyJ','KeyE'].includes(e.code))journal(false);return true}
   if(mode){
    if(e.code==='Escape'&&!mode.done)close()
@@ -271,9 +288,9 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
  }
  function guide(dt,i,x,z,y,grounded,atDoor){
   ttl-=dt
-  const goal=stops[step]
   const side=room===4
-  const station=side?[4,694,407,19,[694,391,-.345],'','看看纸恐龙']:goal
+  const goal=headingToCraft()?craft.station:stops[step]
+  const station=goal
   const local=station&&room===station[0]
   let text='',mark=null
   near=false;focus=null
@@ -308,8 +325,9 @@ export function story({ui,world,camera,avatar,shadow,rooms,passages,pos,sketch,t
   if(cue.textContent!==msg)cue.textContent=msg
   return !!(label||msg)
  }
- return {enter,key,guide,cinema,get busy(){return !!mode},get paused(){return !book.hidden},
+ return {enter,key,guide,cinema,get busy(){return !!mode||craft.busy},get paused(){return !book.hidden},
   pointer(e){
+   if(craft.busy)return craft.pointer(e)
    if(!mode)return false
    if(e.type==='pointerdown'){drag=e.clientX;e.target.setPointerCapture(e.pointerId)}
    else if(e.type==='pointermove'&&drag!==null&&Math.abs(e.clientX-drag)>22){
