@@ -45,39 +45,40 @@ export function exhibits({world,pos,camera,paper,notes}){
  photo.updateWorldMatrix(true,false)
  off.copy(photo.parent.worldToLocal(photo.getWorldPosition(new V()).add(new V(.111,-.016,.073))))
  const marker=new T.Mesh(new T.TorusGeometry(1,.12,8,48),new T.MeshBasicMaterial({color:0xfff2ac,toneMapped:false}))
- const stroke=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0x98e4ff,toneMapped:false}))
+ const stroke=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:0x5cadae,toneMapped:false}))
  const page=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({transparent:true,toneMapped:false,side:T.DoubleSide}))
  world.add(marker,stroke,page)
  const samples=(k,points)=>points.map(([x,y])=>{
   const {cam,model}=scenes[k],hit=cast(cam,model,x,y)
-  return hit?.point.lerp(cam.position,.013)
+  return hit?.point.lerp(cam.position,k===2?.011:.013)
  })
  const pigments=samples(1,[[349,196],[398,176],[254,269],[288,255]])
  const blue=samples(0,[[337,128],[362,215]])
  const rail=samples(2,Array.from({length:38},(_,i)=>[163+i*9,197+Math.sin(i/37*Math.PI)*27])).filter(Boolean)
- stroke.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(rail),72,.0019,6,false)
- function ink(text){
+ stroke.geometry=new T.TubeGeometry(new T.CatmullRomCurve3(rail),72,.00142,6,false)
+ function lettering(text){
   const c=document.createElement('canvas');c.width=480;c.height=570
   const ctx=c.getContext('2d');ctx.font='46px KaiTi,serif';ctx.fillStyle='#283e55'
   for(let i=0;i<text.length;i+=8)ctx.fillText(text.slice(i,i+8),27,125+Math.floor(i/8)*76)
   return c
  }
  let pageID=''
- function write(k,line){
-  const id=k+'-'+line
+ function write(k,line,ink=0){
+  const id=k+'-'+line+'-'+ink
   if(pageID===id){page.visible=true;return}
   const {model,cam}=scenes[k]
   const corners=k===3?[[365,126],[483,146],[310,272],[437,311]]:[[356,159],[449,162],[359,219],[468,217]]
   if(!fitPage(page,model,cam,corners))return
   page.material.map?.dispose()
-  page.material.map=new T.CanvasTexture(k===3?ink(notes[line]):paper.front(3))
+  page.material.map=new T.CanvasTexture(k===3?lettering(notes[line]):paper.front(3))
   page.material.map.colorSpace=T.SRGBColorSpace;page.material.needsUpdate=true
   pageID=id;page.visible=true
  }
- function reset(done,line){
+ function reset(done,line,ink,moved){
   marker.visible=stroke.visible=page.visible=false
-  photo.position.copy(done?off:rest)
-  if(done)write(4,line)
+  stroke.visible=ink>0;stroke.geometry.setDrawRange(0,Math.floor(ink*72/10)*36)
+  photo.position.copy(done||moved?off:rest)
+  if(done)write(4,line,ink)
  }
  function pointer(e,m){
   const rect=e.target.getBoundingClientRect(),k=m.kind
@@ -120,5 +121,5 @@ export function exhibits({world,pos,camera,paper,notes}){
    if(m.done)write(k,m.line)
   }
  }
- return {scenes,display,reset,pointer,photo}
+ return {stroke,scenes,display,reset,pointer,photo}
 }

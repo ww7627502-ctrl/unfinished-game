@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {fitPage,lens} from './exhibits.js?v=24'
-import {drawing,symbols,puzzle} from './scraps.js?v=model24'
+import {fitPage,lens} from './exhibits.js?v=25'
+import {drawing,symbols,puzzle} from './scraps.js?v=memory25'
 
 const keyName='unfinished.museum.craft.1',V=T.Vector3
 const notes=[0,1,2,1],names=['月亮','星星','太阳'],tune=notes.map(i=>names[i]).join(' · ')

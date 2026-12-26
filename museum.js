@@ -1,6 +1,7 @@
 import {surfaces} from './surface.js?v=24'
+import {foyer} from './foyer.js?v=memory25'
 import * as T from 'three'
-import {story} from './story.js?v=model24'
+import {story} from './story.js?v=memory25'
 import {daylight} from './daylight.js?v=sun19'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
@@ -223,7 +224,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  #gallery .clockbar [aria-pressed=true]{background:#ffe3a7;color:#3e2613;text-shadow:none}
  @media(max-width:560px){#gallery strong{font-size:16px}#gallery header{font-size:14px;gap:8px}}
  @media(pointer:coarse){#gallery aside{display:grid;position:absolute;bottom:5%;left:4%;grid-template-columns:repeat(3,42px)}#gallery aside button{background:#27190caa;padding:8px}#gallery small{display:none}#gallery footer{text-align:right;padding-right:5%}}
- </style><header><strong>未完成博物馆</strong><select aria-label="选择展厅">${rooms.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select><button>回到阁楼</button></header><footer><output>正在打开博物馆…</output><button hidden></button><small hidden>WASD 移动　·　拖动环顾　·　靠近门或楼梯换馆</small></footer><aside><i></i><button data-k="w">↑</button><i></i><button data-k="a">←</button><button data-k="s">↓</button><button data-k="d">→</button></aside>`
+ </style><header><strong>未完成博物馆</strong><select aria-label="选择展厅"><option value="5">中央大厅</option>${rooms.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select><button>回到阁楼</button></header><footer><output>正在打开博物馆…</output><button hidden></button><small hidden>WASD 移动　·　拖动环顾　·　靠近门或楼梯换馆</small></footer><aside><i></i><button data-k="w">↑</button><i></i><button data-k="a">←</button><button data-k="s">↓</button><button data-k="d">→</button></aside>`
  ui.id='gallery'
  const lights=daylight(world,ui,pos)
  ui.querySelector('small').textContent='WASD 移动　·　拖动环顾　·　Shift 跑步　·　空格跳跃 / 攀爬　·　V 视角　·　Q 近看　·　F 手电　·　E 互动'
@@ -245,7 +246,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let air=0,vy=0,mantle=null,queued=false
  let view=0,running=false,grabLock=false
  let path=[],stride=0,safeFoot,zoom=false
- const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,lead,
+ const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,lead,home:enter,
   gesture(dt,reachTo,amount,bend){
    const point=pos(x,z,height(x,z)+.002)
    const delta=Math.atan2(reachTo.x-point.x,reachTo.z-point.z)-face
@@ -270,14 +271,18 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onpointerdown=e=>{lights.hop.setPointerCapture(e.pointerId);queued=true;keys.add(' ')}
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
+ const hub=foyer({world,ui,camera,avatar,shadow,pose,keys,enter,chapter})
  function enter(i){
   path=[];zoom=false
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
+  go.hidden=true;keys.clear();select.blur();drag=null
+  if(i===5||room===5)hub.open(i===5)
+  if(i===5){if(lights.lit)lights.button.click();room=5;chapter.enter(5);return}
   room=i;select.value=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0;select.blur()
   chapter.enter(i)
   safeFoot=[x,z]
  }
- enter(Math.min(4,Math.max(0,parseInt(location.hash.slice(1))||0)))
+ enter(/^#[0-4]$/.test(location.hash)?Number(location.hash.slice(1)):5)
  function home(){
   if(chapter.busy||chapter.paused)chapter.key({code:'Escape'})
   if(chapter.busy)return
@@ -294,6 +299,11 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   if(e.code==='Space'||e.code==='F5')e.preventDefault()
   if(e.repeat)return
   if(chapter.key(e))return
+  if(room===5){
+   if(e.code==='KeyE')hub.act()
+   else keys.add(e.key.toLowerCase())
+   return
+  }
   if(e.code==='KeyQ'){zoom=!zoom;return}
   if(e.code==='Escape'||e.code==='KeyV'||e.code==='F5')zoom=false
   keys.add(e.key.toLowerCase())
@@ -313,11 +323,11 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let pressed=null
  canvas.onpointerdown=e=>{pressed=null;if(chapter.pointer(e))return;drag=pressed=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);document.activeElement.blur()}
  canvas.onpointerup=canvas.onpointercancel=e=>{
-  if(!chapter.pointer(e)&&e.type==='pointerup'&&pressed&&Math.hypot(e.clientX-pressed[0],e.clientY-pressed[1])<5)chapter.touchExhibit(e)
+  if(!chapter.pointer(e)&&e.type==='pointerup'&&pressed&&Math.hypot(e.clientX-pressed[0],e.clientY-pressed[1])<5)(room===5?hub.pick(e):chapter.touchExhibit(e))
   pressed=drag=null
  }
  canvas.onlostpointercapture=()=>drag=null
- canvas.onpointermove=e=>{if(chapter.pointer(e)||!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,view===1?-.97:-.42,1.12);drag=[e.clientX,e.clientY]}
+ canvas.onpointermove=e=>{if(room===5||chapter.pointer(e)||!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,view===1?-.97:-.42,1.12);drag=[e.clientX,e.clientY]}
  function height(a,b){
   const key=Math.round(b)*900+Math.round(a)
   const ground=room===1&&a>250&&a<480&&b<250||room===3&&b>580?(stairs[key]-7)/200:
@@ -416,6 +426,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   ;[x,z]=safeFoot
  }
  return dt=>{
+ if(room===5)return hub.tick(dt)
  if(chapter.paused)return world
  if(chapter.busy){
   lights.update(room,pos(x,z,height(x,z)),angle,tilt,camera,false,true,false,false,dt)

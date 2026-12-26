@@ -1,3 +1,4 @@
+@import url("./memory.css?v=memory25");
 #gallery .thread,#gallery .cue,#gallery .journal,#gallery .bearing{font-family:KaiTi,STKaiti,serif}
 #gallery .rescue{font-size:14px;color:#ffdeb1}
 #gallery.reading:before{content:"";position:absolute;inset:0;pointer-events:none;animation:focusCut .86s both}

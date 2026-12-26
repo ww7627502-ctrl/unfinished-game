@@ -1,0 +1,34 @@
+#gallery:not(.lobby) .portal,#gallery.lobby :is(.clockbar,.cue,.thread,.bearing),#gallery.reading .dawn,#gallery:has(.notice:not([hidden])) .cue{display:none}
+#gallery .portal{position:absolute;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,#23181aee 16% 84%,transparent);color:#ffdf9e;font:clamp(16px,1.7vw,28px) KaiTi,serif;letter-spacing:.13em;padding:.38em 1.4em;white-space:nowrap;border-block:1px solid #f4c59290}
+#gallery .portal:hover,#gallery .portal.lit{color:#fff8d7;background:#7b4229}
+#gallery .feeling,#gallery button.dawn{position:absolute;left:4vw;font:14px KaiTi,serif;color:#ffe7c7}
+#gallery .feeling{bottom:9%;line-height:1.6;text-shadow:0 1px 3px #110809,0 0 6px #311b15}
+.feeling b{letter-spacing:.18em;font-size:12px;color:#a8ede3}
+.feeling div+div b{color:#ffb187}
+#gallery button.dawn{bottom:4.7%;border-bottom:1px solid #f7cc9d}
+#gallery .strain{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse,transparent 34%,#17102dbf);transition:opacity 1s}
+#gallery .notice{position:absolute;pointer-events:auto;top:13%;right:4%;width:min(360px,92vw);padding:15px 20px;background:linear-gradient(106deg,#f5e7cd,#ead1aa);color:#40251b;text-shadow:none;box-shadow:0 8px 32px #10090966;border-left:4px solid #99422d;animation:arrival .36s ease-out;font:17px/1.6 KaiTi,serif}
+@keyframes arrival{from{transform:translateY(-14px);opacity:0}}
+.notice small{color:#97351e;letter-spacing:.05em}
+.notice p{margin:8px 0 14px}
+.notice div{display:flex;flex-wrap:wrap;gap:12px}
+#gallery .notice button{color:#20545b;text-shadow:none;font-size:15px;border-bottom:1px solid}
+#gallery .booklet{z-index:10}
+.scrapTime{display:flex;gap:5px;margin:16px 0}
+#gallery .scrapTime button{flex:1;min-width:0;margin:0;padding:0;border:0}
+#gallery .scrapTime .chosen{outline:3px solid #ab512f;transform:translateY(-5px)}
+.scrapTime canvas{display:block;width:100%;margin-bottom:8px}
+.scrapTime.whole{gap:0}
+@media(max-width:910px),(pointer:coarse){
+ #gallery .feeling{bottom:auto;top:calc(3vh + 90px);font-size:12px}
+ #gallery.lobby .feeling,#gallery.reading .feeling{top:calc(3vh + 48px)}
+ #gallery .portal{font-size:14px;letter-spacing:0;padding:.4em .6em}
+ #gallery .notice{top:auto;bottom:7%}
+ #gallery aside{bottom:12%}
+ #gallery .feeling b{font-size:10px}
+}
+@media(max-width:640px){
+ #gallery.lobby footer{bottom:16%}
+ #gallery.lobby output{max-width:55vw;font-size:13px}
+ #gallery button.dawn{bottom:4%}
+}

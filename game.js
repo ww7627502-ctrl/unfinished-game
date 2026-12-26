@@ -1177,7 +1177,7 @@ function interact(handled=false){if(action||art)return;
 }
 function finish(){
  const arrival=leftBlank?'票上空着一格，门还是开了。':'检票口咔哒一响，门开了。';
- message('第一件展品',arrival+'\n门口挂着我的画，海还只涂了一半。\n\n我还记得，调出第三种蓝的时候，我高兴了好半天。','进入博物馆',()=>location.assign('?museum'));
+ message('第一件展品',arrival+'\n门后是一座大厅。正中间的木船还没装帆。\n\n我还记得，调出第三种蓝的时候，我高兴了好半天。','进入博物馆',()=>location.assign('?museum'));
  $('kind').textContent='未完成博物馆　／　序章结束';showSketch()
 }
 const paper=document.createElement('canvas');paper.width=paper.height=380;
@@ -1892,8 +1892,8 @@ visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum')
 $('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=model24';document.head.append(style)
- Promise.all([import('./museum.js?v=model24'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=memory25';document.head.append(style)
+ Promise.all([import('./museum.js?v=memory25'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
    gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))

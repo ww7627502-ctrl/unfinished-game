@@ -29,7 +29,19 @@ function sample(c,x,y,i){
  }
  c.restore()
 }
-export function stationery(sketch,star){
+export function impression(sketch,ink){
+ if(ink>=10)return sketch
+ const print=document.createElement('canvas');print.width=840;print.height=476
+ const c=print.getContext('2d')
+ c.fillStyle='#f9eccf';c.fillRect(0,0,840,476)
+ c.globalAlpha=.16;c.drawImage(sketch,0,0);c.globalAlpha=1
+ const edge=176+ink*49
+ c.beginPath();c.moveTo(0,0)
+ for(let j=0;j<=480;j+=5)c.lineTo(edge+8*Math.sin(j*.12)+3*Math.sin(j*.47),j)
+ c.lineTo(0,476);c.clip();c.drawImage(sketch,0,0)
+ return print
+}
+export function stationery(sketch,star,getInk){
  function front(stage,choice=0){
   const card=sheet(),c=card.getContext('2d')
   if(stage===1){
@@ -48,7 +60,7 @@ export function stationery(sketch,star){
    }
    write(c,'哪一种，最像我想去的那片水？',140,408,34,teal)
   }else{
-   c.drawImage(sketch,0,0,840,476,24,24,792,428)
+   c.drawImage(impression(sketch,getInk()),0,0,840,476,24,24,792,428)
    c.fillStyle='#f8edcf';c.fillRect(585,52,190,105)
    write(c,'青 海 湖',625,91,31,teal)
    write(c,'还没去过的地方',599,127,23)
