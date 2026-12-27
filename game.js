@@ -398,6 +398,13 @@ function obstacles(root){
  root.traverse(o=>{
   if(!o.isMesh)return;
   const g=o.geometry.clone().applyMatrix4(o.matrixWorld);
+  // Both contact grids expect tightly packed XYZ, even when the GLB interleaves UVs.
+  const xyz=g.attributes.position;
+  if(xyz.isInterleavedBufferAttribute){
+   const packed=new T.BufferAttribute(new Float32Array(xyz.count*3),3);
+   for(let i=0;i<xyz.count;i++)packed.setXYZ(i,xyz.getX(i),xyz.getY(i),xyz.getZ(i));
+   g.setAttribute('position',packed);
+  }
   if(!o.name.includes('door'))bake(g);cutaway(o.material);stamp(g,o.name);g.dispose()
  });
  pad(low);pad(high)
