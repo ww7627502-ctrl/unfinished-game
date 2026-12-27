@@ -1,3 +1,5 @@
+import {pick} from './visits.js?v=studio26'
+import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
 import {GLTFLoader} from './assets/GLTFLoader.js';
 const $=s=>document.querySelector('#'+s), V=T.Vector3, clamp=T.MathUtils.clamp;
@@ -261,10 +263,10 @@ function motif(c,i,gray=false){
   for(let j=0;j<10;j+=2)draw([silhouette[j],[0,4],silhouette[j+1]],tint('#b26a29'),tint('#f9da75'),.92);
   draw([[-47,-14],[-15,-15],[-6,-33]],'#fff0b1','',2)
  }else if(i===0){
-  draw([[-49,11],[47,8],[28,32],[-30,34],[-49,11]],outline,tint('#397f87'));
-  draw([[-5,6],[-5,-51],[-41,5],[-5,6]],outline,tint('#e8ab54'));
-  draw([[3,3],[4,-37],[35,2],[3,3]],outline,tint('#c36a4c'));
-  for(const y of [39,45])draw([[-45,y],[-26,y-3],[-6,y+1],[16,y-4],[39,y]],tint('#407681'))
+  draw([[-48,-28],[-15,-37],[47,-23],[49,29],[12,46],[-45,28],[-48,-28]],outline,tint('#ce8a51'))
+  draw([[-48,-28],[12,-9],[47,-23],[13,-39],[-15,-37]],outline,tint('#f0c273'))
+  draw([[12,-9],[12,45]],outline)
+  draw([[-22,-35],[32,-16],[33,36]],tint('#903f27'),'',6)
  }else{
   c.save();c.rotate(.76);
   draw([[-14,34],[-14,-49],[13,-49],[14,34],[0,57],[-14,34]],outline,tint('#df8b50'));
@@ -290,50 +292,7 @@ function star(x,y,z,size){
 const token=star(.508,.286,.473,.035);
 const paperNote=solid(.514,.276,.488,.109,.003,.078,0xf1dcb2);paperNote.rotation.y=.28;
 const snap=solid(.466,.281,.492,.074,.003,.058,0xfff2dc);snap.rotation.y=-.16;
-// The same half-coloured sheet is in the box, the opening shot and the collection.
-const sketch=document.createElement('canvas');sketch.width=840;sketch.height=476;
-{
- const c=sketch.getContext('2d'),{draw,rnd}=ink(c,647);
- c.fillStyle='#f8edcf';c.fillRect(0,0,840,476);
- const line=(pts,color='#544c40',w=2)=>draw(pts,color,'',w);
- // Loose strokes clipped to each patch of colour, with gaps in the sails and water.
- function shade(pts,color,tilt=0){
-  c.save();c.beginPath();for(const [x,y] of pts)c.lineTo(x,y);c.closePath();c.clip();
-  c.fillStyle=color+'33';c.fill();
-  c.strokeStyle=color;c.lineCap='round';
-  for(let i=0;i<2600;i++){
-   const x=rnd()*880-30,y=rnd()*510-20,d=15+65*rnd();
-   c.globalAlpha=.1+.38*rnd();c.lineWidth=.6+5*rnd();
-   c.beginPath();c.moveTo(x,y);c.lineTo(x+d,y+tilt*d+rnd()*6);c.stroke()
-  }
-  c.restore()
- }
- const hills=[[44,291],[103,249],[167,275],[244,215],[327,267],[412,224],[535,275],[599,245],[634,265],[722,207],[795,257]];
- shade([...hills.slice(0,6),[466,300],[45,299]],'#779a93',-.32);line(hills,'#726952a0');
- line([[39,300],[417,296],[802,300]],'#80755e',1.4);
- for(let i=0;i<54;i++){
-  const x=55+rnd()*654,y=314+rnd()*124;
-  line([[x,y],[x+28,y-3],[x+48+rnd()*23,y]],x<435?'#367b90a0':'#94857076',1+rnd()*3)
- }
- shade([[63,303],[394,307],[520,350],[355,359],[485,384],[342,430],[57,422]],'#4a8b9b',-.02);
- const hull=[[224,309],[463,302],[589,291],[553,349],[485,367],[312,368],[264,354],[224,309]];
- shade(hull,'#246788',-.09);line(hull,'#4f4236',3);
- line([[245,323],[468,319],[574,306]],'#f8db9d',5);
- line([[404,301],[398,66],[407,76],[411,298]],'#664a36',3);
- const sail=[[386,90],[350,124],[301,188],[273,240],[260,286],[393,281],[386,90]];
- shade(sail,'#da9240',-.59);line(sail);
- line([[385,79],[315,139],[257,226],[242,284]],'#91836f66',1.7);
- line([[399,81],[280,285],[399,282]],'#99847788',1.4);
- line([[419,107],[424,278],[545,275],[476,183],[419,107]]);
- line([[424,93],[562,275],[418,279]],'#91836f99',1.6);
- shade([[423,125],[458,175],[422,208]],'#c16b4a',-.4);
- const flag=[[400,68],[330,51],[356,74],[334,91],[402,82],[400,68]];
- shade(flag,'#b0442e');line(flag);
- for(const [x,y] of [[180,123],[227,90],[667,154]])line([[x-22,y-6],[x-6,y],[x,y+9],[x+7,y-1],[x+23,y-7]],'#574834ae',2.5);
- for(let i=0;i<4;i++){const x=634+i*37;shade([[x,49],[x+30,53],[x+23,89],[x-7,85]],['#8bb7c1','#4c8999','#25657f','#32526d'][i],-.7)}
- c.font='24px KaiTi,serif';c.fillStyle='#655b48';c.fillText('用这个',655,127);line([[710,106],[720,92],[721,100]],'#72634d');
- flecks(c,840,476)
-}
+const sketch=toyPlan()
 const sketchURL=sketch.toDataURL();
 $('firstSketch').src=sketchURL;
 function showSketch(){
@@ -384,7 +343,7 @@ const dusts=new T.Points(dust,new T.PointsMaterial({color:0xffdf9e,size:.0016,tr
 const p=new V(),keys={},slot='attic-invite-2';
 let stamped=0,leftBlank=false,perched=false,haul=null,chosen="",yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
 const pts=[
- [bx,.30,bz,'看帆船画',.235],
+ [bx,.30,bz,'看恐龙草图',.235],
  [bx,.30,bz,'翻开纸箱',.235],
  [railX,.268,.16,'爬上木梯',.182],
  [-.19,.505,.402,'翻开画本',.21],
@@ -398,13 +357,13 @@ const pts=[
  [-.441,.475,.33,'查看颜料',.14],
  [-.017,.47,.45,'查看草稿',.144]
 ].map(([x,y,z,name,range],i)=>({x,y,z,name,range,up:[3,4,5,6,11,12].includes(i)}));
-const tasks=['帆船画','绕过椅子，爬上纸箱','爬上木梯','翻开桌上的画本','走上灯座，按下开关','拿铅笔拓印','回画本给门票盖章','沿木梯下去','去小门使用门票','重看结局'];
+const tasks=['纸恐龙','爬上纸箱，选展馆','爬上木梯','翻开桌上的画本','走上灯座，按下开关','拿铅笔拓印','回画本给门票盖章','沿木梯下去','去小门使用门票','选一个展馆'];
 function targetId(){
  if(topFloor&&phase>=7)return 6;
  if(!topFloor&&phase>=3&&phase<7)return 2;
  return [0,1,2,3,4,5,3,6,7,7][phase]
 }
-function goal(){if(perched)return phase===1?"翻找纸箱":"跳下纸箱";return targetId()===2?tasks[2]:targetId()===6?tasks[7]:tasks[phase]}
+function goal(){if(perched)return phase===1?"翻纸箱，选展馆":"跳下纸箱";return targetId()===2?tasks[2]:targetId()===6?tasks[7]:tasks[phase]}
 const W=401,H=201,unit=.004;
 const low=new Float32Array(W*H),high=new Float32Array(W*H);
 const cell=(x,z)=>Math.round((x+.8)/unit)+W*Math.round((z+.1)/unit);
@@ -537,7 +496,7 @@ function mount(){if(action||art)return;
 }
 function route(){if(action||art)return;
  if(haul)return;
- if(perched&&active&&!modal&&!film)return phase===1?perform('search',.65,box):mount();
+ if(perched&&active&&!modal&&!film)return phase===1?perform('search',.65,()=>outings(true)):mount();
  if(!active||modal||haul||climb||film)return;if(phase===9){if(opening===1)finish();return}
  if(near===targetId()){interact();return}
  auto=!auto;routeKey='';guide=false;clearKeys()
@@ -612,7 +571,7 @@ function message(title,body,label='收起',done,pic=false,opts={}){
  }
 }
 let film=null;
-const scriptLines=["这张画啊，我当时还挺喜欢的。","那会儿忙着考试，想着考完了再画。","未完成博物馆？我还给它画了扇门。","哎？我怎么变这么小了？","那是我的旧纸箱！","这艘船的帆，我改了好多遍。","这颗星星，是我夹在画本里的书签。","慢点，别踩空了。","我还给自己画了张门票？","拿铅笔蹭一蹭试试。","小船，铅笔，还有星星！","就拿这张票去试试吧。","原来入口在桌子底下。","我想把这张画，就这么挂起来。","我去看看那个纸箱。","还好有架小梯子。","等一下，我再看看那几个印子。"];
+const scriptLines=["这张画啊，我当时还挺喜欢的。","那会儿忙着考试，想着考完了再画。","未完成博物馆？我还给它画了扇门。","哎？我怎么变这么小了？","那是我的旧纸箱！","","这颗星星，是我夹在画本里的书签。","慢点，别踩空了。","我还给自己画了张门票？","拿铅笔蹭一蹭试试。","","就拿这张票去试试吧。","原来入口在桌子底下。","我想把这张画，就这么挂起来。","我去看看那个纸箱。","还好有架小梯子。","等一下，我再看看那几个印子。"];
 let voiceOn=true,voiceNode=null;
 try{voiceOn=localStorage.getItem('attic-voice')!=='off'}catch{}
 let lastCue=-1;
@@ -642,18 +601,18 @@ function switchVoice(){
 }
 $('spoken').onclick=()=>{if(lastCue>=0){if(!voiceOn)switchVoice();else talk(lastCue)}};
 $('sound').onclick=switchVoice;$('sound').textContent=voiceOn?'声':'静';
-const dialogue={'椅子旁的纸箱':5,'画里的纸星星':6,'画本的最后一页':8,'灯亮了':9,'拓出来了':10,'第一张门票':11,'桌下的检票口':12,'第一件展品':13,'顺序不太对':16};
-const shots=[0,4,8,12,15].map((t,i)=>[t,scriptLines[i],330+i*30]);
+const dialogue={'椅子旁的纸箱':5,'画里的纸星星':6,'画本的最后一页':8,'灯亮了':9,'拓出来了':10,'第一张门票':11,'桌下的检票口':12,'顺序不太对':16};
+const shots=[[0,'搬家那天，我在阁楼里找到了一个纸箱。'],[3,'那是我的旧纸箱！'],[6,'未完成博物馆？我还给它画了扇门。'],[9,'哎？我怎么变这么小了？']]
 function beginFilm(){if(window.AudioContext){ac??=new AudioContext();ac.resume()}
  film={t:0,shot:-1};$('cinema').hidden=false;$('hud').style.display='none';clearKeys();
 }
 $('replayIntro').onclick=()=>{
  if(!ready||active||film||modal||!saveData)return;
- dock();reset();paperState();active=true;avatar.visible=false;
+ reset();paperState();active=true;avatar.visible=false;
  $('cover').style.display='none';beginFilm();film.preview=true
 };
 function endFilm(skip){
- if(!film)return;dock();stopTalk();
+ if(!film)return;stopTalk();
  if(film.preview){
   film=null;active=false;clearKeys();drag=null;
   $('cinema').hidden=true;$('hud').style.display='none';$('cover').style.display='flex';return
@@ -664,39 +623,35 @@ function endFilm(skip){
 $('skip').onclick=()=>endFilm(true);
 function sequence(dt){
  fadeDepth.value=0;const f=film;f.t+=dt;
- const t=f.t<2.4?f.t:2.4+(f.t-2.4)*.55;
- const shotTime=f.t<5.3?t:f.t-1.305,idx=shots.findLastIndex(s=>s[0]<=shotTime);
- if(idx!==f.shot){talk(idx);f.shot=idx;
- const root=[294,247,196,220,294][idx];
- for(const [i,n] of [1,1.5,2,2.5,3].entries())note(root*n,.024-i*.003,2.2,i*.36);$('subtitle').textContent=shots[idx][1]}
- const u=clamp((shotTime-shots[idx][0])/4,0,1);
- const part=shotTime%4;if(shotTime>=2.38)dock();
- const sheet=$('firstSketch');
- sheet.hidden=idx!==0||t<2.38;
- if(!idx)sheet.style.transform='translate(-50%,-50%) rotate('+(-3+u*3)+'deg) scale('+(1.5-.57*ease(t,2.32,4))+')';
- $('cut').style.background=t<3.5?'#fff3ce':shotTime>10?'#f1dec1':'#1b283e';
- const wash=shotTime<3.6?ease(t,1.79,2.38)*(1-ease(t,2.39,3.14)):shotTime<12.6?1-ease(Math.min(part,4-part),0,.50):0;
- $('cut').style.opacity=wash;
- $('line').style.width=Math.min(100,f.t/19.305*100)+'%';
- for(const m of crumbs)m.visible=false;
- token.visible=dino.visible=snap.visible=print.visible=paperNote.visible=true;hinge.rotation.y=1.04;glow.intensity=.116;
- avatar.visible=shadow.visible=false;
- if(shotTime<12){
-  camera.fov=camera.aspect<1?70:55;camera.near=idx===1?.095:.006;camera.zoom=idx===1?Math.max(1.22,camera.aspect*.78):1;camera.updateProjectionMatrix();
+ const t=f.t,idx=Math.min(3,Math.floor(t/3)),u=clamp(t/3-idx,0,1)
+ if(f.shot!==idx){
+  f.shot=idx;stopTalk()
+  if(idx)talk([0,4,2,3][idx])
+  $('subtitle').textContent=shots[idx][1]
+ }
+ $('firstSketch').hidden=true
+ $('cut').style.background='#281f23'
+ $('cut').style.opacity=idx===3?1-ease(u,0,.18):1-ease(Math.min(u,1-u),0,.13)
+ $('line').style.width=Math.min(100,t/12.5*100)+'%'
+ for(const m of crumbs)m.visible=false
+ token.visible=dino.visible=snap.visible=print.visible=paperNote.visible=true;hinge.rotation.y=1.04;glow.intensity=.116
+ avatar.visible=shadow.visible=false
+ if(idx<3){
+  camera.fov=camera.aspect<1?70:55;camera.near=idx===1?.095:.006;camera.zoom=idx===1?Math.max(1.22,camera.aspect*.78):1;camera.updateProjectionMatrix()
   if(idx===0){camera.position.set(-.055-.095*u,.633-.048*u,.041);camera.lookAt(-.217,.518,.391)}
   if(idx===1){camera.position.set(.466+.045*u,.599-.016*u,.302);camera.lookAt(.505,.28,.481)}
   if(idx===2){camera.position.set(-.245+.045*u,.212+.018*u,.286+.102*u);camera.lookAt(-.234,.23,.68)}
  }else{
-  const w=clamp((shotTime-14.6)/1.45,0,1);
+  const shotTime=t+3,w=clamp((shotTime-13.6)/1.45,0,1)
   p.set(-.298+.098*w,.129,-.012);
   yaw=.42+1.13*clamp((shotTime-13.2)/1.5,0,1);pitch=.13+.285*clamp((shotTime-12)/4,0,1);
   if(w>0&&w<1)step=14*w;
   follow(dt,w>0&&w<1);
  }
- if(shotTime>=18)endFilm(false);
+ if(t>=12.5)endFilm(false);
 }
 function start(resume){
- if(!ready)return;dock();reset();
+ if(!ready)return;reset();
  if(resume&&saveData){
   const s=saveData;leftBlank=!!s.leftBlank;stamped=clamp(s.stamped||0,0,2);topFloor=s.topFloor;phase=Math.max(1,s.phase);
   if(s.perched){perched=true;p.copy(rim);yaw=s.yaw;pitch=.6;seen=s.seen;boxOpen=true}
@@ -726,8 +681,8 @@ function box(){
  $('hud').style.display='none';avatar.visible=shadow.visible=false;fadeDepth.value=0;
  const contents=[
   [10,'纸恐龙','尾巴还没粘好呢。上次找了半天，也没找到那截报纸。',[[dino,.54,.288,.51]],.032],
-  [13,'帆船画',scriptLines[5],[[snap,.465,.294,.506],[print,.465,.296,.506]],0],
-  [14,'考试安排表','周一数学，周二英语。背面还写着“考完就把海涂完”。',[[paperNote,.532,.292,.458]],0],
+  [13,'恐龙草图','它原本是个存钱罐。我想把每天放学后的五分钟都存起来。',[[snap,.465,.294,.506],[print,.465,.296,.506]],0],
+  [14,'考试安排表','周一数学，周二英语。背面还写着“考完就给恐龙粘尾巴”。',[[paperNote,.532,.292,.458]],0],
   [0,'拿起纸星星','',[[token,.47,.299,.441]],0]
  ];
  if(phase!==1)contents.pop();
@@ -740,7 +695,7 @@ function box(){
    if(!looking||l.t<.25)return;
    if(!id){leaveBox();perform('collect',.98,()=>{advance(2);talk(6)});return}
    if(!seen.includes(id))seen.push(id);save();l.which=i;
-   stopTalk();if(id===13){talk(5);$('spoken').hidden=true}else foley('click');
+   stopTalk();foley('click');
    l.buttons.forEach(el=>el.classList.toggle('selected',el===b));
    ui.querySelector('footer').textContent=line;
   }
@@ -923,7 +878,7 @@ function showStroke(d,a,b){
  const got=d.points.filter(v=>v>=85).length;
  $('count').textContent=got+' / 3';
  if(got===3){
-  sparkle(523);d.complete=d.time;d.down=false;pencilSound(0);talk(10);$('gesture').textContent='拓印收好了';
+  sparkle(523);d.complete=d.time;d.down=false;pencilSound(0);$('gesture').textContent='拓印收好了';
   pageMap.image.getContext('2d').drawImage(reveal,0,0);
  }
 }
@@ -1048,7 +1003,7 @@ const cutStar=star(0,0,0,.008);cutStar.visible=false;
 const tools=document.createElement('div');tools.id='sealTools';$('pad').append(tools);
 function toolChoices(d){
  tools.replaceChildren();
- const texts=d.index===2?['贴上星星','留一格空白']:['铅笔','小船'];
+ const texts=d.index===2?['贴上星星','留一格空白']:['铅笔','纸箱'];
  texts.forEach((text,i)=>{
   const b=document.createElement('button'),cv=document.createElement('canvas');cv.width=cv.height=144;
   const g=cv.getContext('2d');g.translate(72,72);g.scale(.94,.94);
@@ -1061,7 +1016,7 @@ function toolChoices(d){
 function pressSeal(i){
  const d=art;if(!d?.sealing||d.move||d.leaving||d.issued||d.transition<.99)return;
  if(d.index<2&&1-i!==d.index){
-  foley('step');$('gesture').textContent=d.index?'第二格是支铅笔。':'再看看，第一格有面帆。';return
+  foley('step');$('gesture').textContent=d.index?'第二格是支铅笔。':'再看看，第一格是个箱子。';return
  }
  d.move={time:0,blank:d.index===2&&i===1,from:p.clone()};tools.replaceChildren();
  $('gesture').textContent='';stopTalk()
@@ -1153,7 +1108,7 @@ function interact(handled=false){if(action||art)return;
  if(!seen.includes(near))seen.push(near);save();
  switch(near){
  case 15:return mount();
- case 1:return perched?perform('search',.65,box):mount();
+ case 1:return perched?perform('search',.65,()=>outings(true)):mount();
  case 2:if(phase<2)return message('模型梯','上面是我的画本。先去纸箱找找。','看看附近',()=>guide=true);
  if(phase===2)advance(3);return ladder();
  case 3:if(phase===3)return perform('leaf',.89,()=>{advance(4);talk(8)});
@@ -1171,15 +1126,17 @@ function interact(handled=false){if(action||art)return;
  case 8:return message('揉皱的纸团','“今天做恐龙。胶水挤多了，报纸一直粘手。尾巴明天再做。”');
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
  case 10:return message('纸箱里的半只恐龙','尾巴没装，肚子上还露着一块旧报纸。尾巴那截我一直没粘上去。');
- case 11:return message('蓝颜料','这瓶蓝偏绿。我又兑了点白，才调出画上那个颜色。');
- case 12:return message('几张草稿','画到一半的船，没寄的信，还有一张去青海的路线图。车次都查好了，实习排班一出，又没去成。');
+ case 11:return message('蓝颜料','颜料已经干了，盖子还是没拧紧。');
+ case 12:return message('几张草稿','没开演的小剧场、只包了一半的木翼、忘了送的生日礼物。原来那时我想做这么多事。');
  }
 }
-function finish(){
- const arrival=leftBlank?'票上空着一格，门还是开了。':'检票口咔哒一响，门开了。';
- message('第一件展品',arrival+'\n门后是一座大厅。正中间的木船还没装帆。\n\n我还记得，调出第三种蓝的时候，我高兴了好半天。','进入博物馆',()=>location.assign('?museum'));
- $('kind').textContent='未完成博物馆　／　序章结束';showSketch()
+function finish(){outings()}
+function outings(fromBox=false){
+ if(modal||art||action||climb||haul||film||document.getElementById('visits'))return
+ auto=false;clearKeys();stopTalk();save();modal=true
+ pick(i=>location.assign('?museum#'+i),()=>{modal=false;clearKeys()},fromBox?box:null)
 }
+$('outings').onclick=()=>outings(perched)
 const paper=document.createElement('canvas');paper.width=paper.height=380;
 const pc=paper.getContext('2d');
 for(let i=0;i<85000;i++){
@@ -1188,18 +1145,18 @@ for(let i=0;i<85000;i++){
 for(let i=0;i<370;i++){pc.fillStyle='#602b1419';pc.fillRect(Math.random()*380,Math.random()*380,Math.random()*5,.9)}
 document.documentElement.style.setProperty('--fiber','url('+paper.toDataURL()+')');
 const objects=[
- ['帆船画','考完试再画。那张画后来放哪儿了？','M10 22L83 11 91 65 18 78Z M19 30L78 21 83 55 24 64Z M27 60L41 40 53 50 64 36 80 55'],
+ ['恐龙草图','纸箱里还留着那些没做完的东西。','M10 22L83 11 91 65 18 78Z M19 30L78 21 83 55 24 64Z M27 60L41 40 53 50 64 36 80 55'],
  ['旧纸箱','绕过高背椅，在箱沿按空格爬上去，再按 E 找纸星星。','M18 34L56 22 85 32 47 49Z M18 34L7 46 34 62 47 49 58 60 95 45 85 32 M18 53L19 69 48 84 83 69 85 50 M48 53V84 M20 34L14 23 30 20 M72 26L85 19 85 31 M34 39L26 14 34 11 44 36 M46 37L51 13 72 17 68 36 M58 27L63 23 68 30'],
  ['木梯','回到书桌前，爬上靠在桌边的小木梯。','M14 72L44 7 49 9 19 75Z M54 80L76 14 81 16 59 83Z M43 17L74 23 73 27 41 21Z M36 32L69 38 68 42 34 36Z M30 45L64 51 63 55 28 49Z M23 60L59 66 58 70 21 64Z'],
  ['画本','翻开桌上摊着的画本，看看那页凹印。','M8 25Q31 13 50 28Q66 16 89 20L94 66Q69 63 51 75Q29 64 6 72Z M50 28L51 75 M10 66Q25 60 46 68 M55 68Q70 57 89 61 M16 34Q28 27 43 34 M17 42L34 41 M59 52L70 34 82 50Z'],
  ['台灯','绕过水彩盒，走上灯座，按下小开关。','M48 20L76 13 81 19 61 66 M56 65L74 21 54 27 M39 21Q31 13 21 29L13 38 48 54 49 31Z M14 39Q21 47 47 54 M21 44Q19 57 35 49 M42 66Q59 60 78 67L82 74Q59 81 38 73Z M24 56L19 65 M10 47L4 50 M36 61L36 69'],
  ['铅笔','拿笔跳上书页，按住拖动涂出三个图案。也可以按住空格。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
- ['门票','先盖小船和铅笔。最后一格，可以贴星星，也可以留白。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
+ ['门票','先盖纸箱和铅笔。最后一格，可以贴星星，也可以留白。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
  ['纸星星','收好票，从刚才的木梯下去。','M49 6L61 33 92 35 68 55 74 82 49 67 22 81 29 53 7 32 38 31Z M49 6L49 47 92 35 M22 81L49 47 74 82 M7 32L49 47'],
  ['小门','在小门前选中门票，按 E 投入检票口。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
 ];
 function drawing(i){
- if(i===0)return '<img alt="只涂了半片海的帆船画" src="'+sketchURL+'">';
+ if(i===0)return '<img alt="纸恐龙的设计稿" src="'+sketchURL+'">';
  if(i===6||i===7)return thumbnail(i);
  const d=objects[i][2];
  return '<svg viewBox="0 0 100 90" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 79Q53 72 90 79M20 82L72 80" opacity=".32"/><path d="'+d+'" fill="currentColor" fill-opacity=".09"/><path d="'+d+'" transform="translate(1.3 -1) rotate(1 50 45)" opacity=".35" stroke-width=".8"/></svg>'
@@ -1230,14 +1187,14 @@ function journal(){if(action||art)return;
  const left=$('album');left.replaceChildren();
  function select(i){
   const [title,tip]=objects[i];
-  $('kind').textContent=i<phase?'已完成　✓':'第 '+i+' 步　／　共八步';
+  $('kind').textContent=i<phase?'阁楼　·　已看过':'自制入场券　·　可选';
   $('sketch').innerHTML=drawing(i);$('title').textContent=title;
-  $('body').textContent=i<phase?['那学期忙着考试。再翻到这张画，已经过了好几年。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','我在画本里画了座博物馆，专门收那些没做完的东西。','灯一开，纸上的凹印就看清了。','拓出了小船、铅笔和星星。',leftBlank?'我的门票空了一格。星星留在画本里。':'我把纸星星贴在了门票上。','我把票带下了桌。','门开了。我那幅没画完的船就挂在门口。'][i]:tip;
+  $('body').textContent=i<phase?['那学期忙着考试。再翻到这张画，已经过了好几年。','我把纸星星从箱子里拿了出来。','木梯正好能搭到桌边。','我想把没做完的东西都放进一个博物馆。','灯一开，纸上的凹印就看清了。','拓出了纸箱、铅笔和星星。',leftBlank?'我的门票空了一格。星星留在画本里。':'我把纸星星贴在了门票上。','我把票带下了桌。','门开了。我想去哪间展馆都行。'][i]:tip;
   for(const [n,b] of [...left.children].entries())b.classList.toggle('selected',n===i);
   $('choices').replaceChildren();
   const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
-  add(i===current?(phase===9?'重看结局':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
-  if(i===0)add('看帆船画',()=>{$('next').click();message('那年期末','考试前我把画收到纸箱里，打算考完再画。后来我做起了船模，没再给这片海上色。','收好');showSketch()});
+  add(i===current?(phase===9?'选展馆':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
+  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末','草图上写着：存一颗星星，再玩五分钟。后来我把它做成了一只纸恐龙。','收好');showSketch()});
   if(i===6&&phase>=7)add('看门票',()=>{$('next').click();message('未完成博物馆',leftBlank?'星星留在画本里了。':'那颗纸星星，现在是票上的最后一枚印章。','收好');showTicket(leftBlank?2:3)});
  }
  objects.forEach(([name],i)=>{
@@ -1251,10 +1208,12 @@ function journal(){if(action||art)return;
 $('fold').onclick=()=>$('next').click();
 $('journal').onclick=journal;$('start').onclick=()=>start(false);$('continue').onclick=()=>start(true);
 $('pause').onclick=pause;$('prompt').onclick=interact;$('goal').onclick=$('help').onclick=route;
-$('settings').onclick=()=>message('声音与操作','拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点字幕可以重听，静音时点字幕会恢复声音。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
+$('settings').onclick=()=>message('声音与操作','M 选择展馆，G 在馆内带路，E 动手。留在阁楼也可以自己做一张入场券。\n\n拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点字幕可以重听，静音时点字幕会恢复声音。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
 function leap(){if(action||art)return;if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
+ if(document.getElementById('visits'))return
+ if(e.code==='KeyM'&&active&&!modal&&!e.repeat){outings(perched);return}
  if(looking)return boxKey(e);if(e.repeat||action)return;if(art?.sealing){if(e.code==='Escape')leavePage();else if(/^Digit[12]$/.test(e.code))pressSeal(+e.key-1);return}if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
  if(e.code==='Escape'&&modal){$('next').click();return}
  if(climb)return;
@@ -1471,11 +1430,11 @@ function update(dt){
     if(a.up===topFloor&&(i!==1||phase>=2)&&d<a.range&&(i!==1||closeTo(1))&&x*Math.sin(yaw)+z*Math.cos(yaw)>d*.87){near=i;break}
    }
   }
-  $('chapter').textContent=(topFloor?'书桌':'阁楼')+'　·　第 '+Math.min(phase,8)+' / 8 步';
+  $('chapter').textContent=phase===1?'阁楼　·　旧纸箱':phase===9?'阁楼　·　展馆入口':'阁楼　·　自制入场券';
   $('goal').textContent=goal();
   $('help').textContent=perched?'空格跳下箱子':auto?'带路中 · 点击停止':arrived?'按 E 或点下方提示':'点这里带路  /  F';
   $('prompt').style.display=near==null?'none':'block';
-  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　翻找纸箱':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(chosen==='门票'?'把票塞进门缝':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name);
+  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　选展馆':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(phase===9?'选展馆':chosen==='门票'?'把票塞进门缝':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name);
   if(near!=null&&matchMedia('(pointer:coarse),(max-width:700px)').matches){
    $('prompt').textContent=$('prompt').textContent.replace(/^(空格|E)　/,'');
    $('help').textContent='点击右下角提示'
@@ -1590,135 +1549,6 @@ const washMaterial=new T.ShaderMaterial({
  }`
 });
 flatScene.add(new T.Mesh(new T.PlaneGeometry(2,2),washMaterial));
-// Moonlit sea. Screen coordinates are measured in units of viewport height.
-const sea=new T.Scene(),seaCam=new T.PerspectiveCamera(38,1,.01,9);
-const skyTime={value:0},skyRatio={value:1},voyage={value:0};
-const noisePixels=new Uint8Array(256*256);
-{const {rnd}=ink(null,1972);for(let i=0;i<noisePixels.length;i++)noisePixels[i]=rnd()*256}
-const noiseTile=new T.DataTexture(noisePixels,256,256,T.RedFormat);
-noiseTile.wrapS=noiseTile.wrapT=T.RepeatWrapping;
-noiseTile.magFilter=noiseTile.minFilter=T.LinearFilter;noiseTile.needsUpdate=true;
-const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
- depthTest:false,depthWrite:false,toneMapped:false,
- uniforms:{t:skyTime,ratio:skyRatio,sail:voyage,tile:{value:noiseTile}},
- vertexShader:`varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,1.,1.);}`,
- fragmentShader:`varying vec2 uv0;uniform float t,ratio,sail;uniform sampler2D tile;
- float noise(vec2 q){return texture2D(tile,q/256.).r;}
- float cloud(vec2 q){
-  return .5*noise(q)+.26*noise(q*2.13)+.14*noise(q*4.41)+.07*noise(q*9.2)+.03*noise(q*19.);
- }
- float stars(vec2 p,float scale){
-  vec2 id=floor(p*scale);
-  vec2 h=vec2(noise(id+.5),noise(id.yx+86.5));
-  vec2 q=(fract(p*scale)-.15-.7*h);
-  float k=.58+.42*cos(t*(.6+h.y)+h.x*64.);
-  float f=length(q);
-  float core=1.-smoothstep(.008,.023,f);
-  float arms=exp(-35.*sqrt(abs(q.x*q.y))-12.*f);
-  return step(.72,h.x)*k*(core+step(.93,h.x)*(2.*arms+exp(-11.*f)));
- }
- void main(){
-  vec2 p=uv0;
-  float wide=smoothstep(.69,1.38,ratio);
-  float horizon=mix(.365,.425,wide)-.055*sail;
-  vec2 moon=vec2(mix(.72,.53,wide)-.17*sail,.712+.038*sail);
-  vec2 q=(p-moon)*vec2(ratio,1.);
-  float v=p.y-horizon;
-  float radius=mix(.099,.143,wide)+.049*sail;
-  float width=abs(q.x);
-  float d=length(q)/radius;
-  float paper=noise(p*vec2(ratio,1.)*620.);
-  float time=t*.034;
-  vec2 a=vec2(q.x+time*.18,p.y);
-  float haze=cloud(a*vec2(4.,9.));
-  vec3 gold=vec3(1.,.709,.363);
-  vec3 col=mix(vec3(.97,.611,.419),vec3(.171,.397,.510),smoothstep(.0,.23,v+.06*haze));
-  col=mix(col,vec3(.025,.066,.163),smoothstep(.08,.61,v+.06*haze));
-  col+=vec3(.04,.13,.105)*smoothstep(.38,.81,haze);
-  col+=vec3(.94,.55,.235)*exp(-1.38*d);
-  col+=vec3(.33,.16,.074)*exp(-8.*abs(d-1.));
-  float craters=cloud(q*28.+18.);
-  vec3 lunar=mix(vec3(.96,.704,.39),vec3(1.,.98,.797),smoothstep(.03,.75,craters+.16*q.y/radius));
-  col=mix(col,lunar,1.-smoothstep(.993,1.006,d));
-  col+=vec3(1.,.92,.68)*smoothstep(1.,1.4,d)*(stars(a,14.)+stars(a,36.)*.53)*smoothstep(.067,.27,v);
-  for(int i=0;i<3;i++){
-   float f=float(i);
-   vec2 b=vec2(a.x*4.+f*48.+time*(.2+f*.15),p.y*(10.+f*3.));
-   float band=cloud(b);
-   float curve=v-(.07+.092*f)-.08*sin(4.*q.x+f*3.)-.15*(band-.5);
-   float w=(.067+.04*band)*smoothstep(.36,.64,cloud(b*.4));
-   float edge=abs(curve)-w;
-   vec3 vapor=mix(vec3(.24,.317,.449),vec3(.991,.711,.50),clamp(.34+.28*band+.32*exp(-2.*width)-.15*f+.26*curve/.07,0.,1.));
-   col=mix(col,vapor,(1.-smoothstep(-.02,.016,edge))*.84*smoothstep(.0,.027,w));
-   col+=vec3(.22,.154,.092)*exp(-140.*abs(edge))*smoothstep(.008,.04,w);
-  }
-  for(int i=0;i<3;i++){
-   float f=float(i),x=q.x+f*53.-sail*.05*(1.+f);
-   float hill=(.1+.13*cloud(vec2(x*7.,22.))-.064*f)*smoothstep(.02,.49,abs(q.x-.065))+.019;
-   hill*=.38+.81*cloud(vec2(x*12.,1.));
-   vec3 ridge=mix(vec3(.40,.417,.521),vec3(.048,.165,.236),f*.47);
-   ridge+=gold*(.48-.145*f)*exp(-width*3.);
-   col=mix(col,ridge,1.-smoothstep(hill-.003,hill+.001,v));
-  }
-  if(v<0.){
-   float z=-v;
-   vec2 r=vec2(q.x*6./(.4+z),7./(.16+z)+time*3.);
-   float waves=cloud(r*vec2(1.,2.8)+vec2(time,0.));
-   float streak=noise(r*vec2(3.,5.)+vec2(-time*2.,0.));
-   float wx=abs(q.x+(waves-.51)*(.28+1.25*z));
-   float path=exp(-wx*8.);
-   col=mix(vec3(.108,.35,.417),vec3(.019,.071,.16),smoothstep(.0,.48,z));
-   col+=vec3(.10,.29,.30)*(waves-.42)*1.34;
-   col+=vec3(.58,.37,.22)*exp(-z*15.-width*3.);
-   col+=gold*path*(.16+smoothstep(.39,.63,waves+.13*streak)*.84)*exp(-3.*z);
-   col+=vec3(.32,.73,.81)*smoothstep(.64,.77,waves*.6+streak*.4)*.42;
-   col+=vec3(1.,.88,.55)*smoothstep(.55,.65,waves*.48+streak*.52)*exp(-wx*11.-z*2.7);
-   vec2 wake=vec2((q.x-.17*ratio+.06*sail)*.64,(p.y-(.246-.08*sail))*2.7);
-   float ring=length(wake)+.015*(streak-.5);
-   col*=1.-.55*exp(-ring*11.);
-   col+=vec3(.41,.829,.829)*pow(max(0.,cos(157.*ring-t*2.3)),9.)*exp(-7.*ring)*waves;
-  }
-  col+=.042*(paper-.5);
-  gl_FragColor=vec4(pow(max(col,vec3(0.)),vec3(2.2)),.79);
- }`
-}));
-sky.renderOrder=-120;sky.frustumCulled=false;sea.add(sky);
-const ship=new T.Group(),lantern=new T.PointLight(0xff972e,.083,.7);
-sea.add(ship,new T.HemisphereLight(0xbad9ff,0x73647d,1.38));
-const bounceLight=new T.DirectionalLight(0xffe8c4,1.11);bounceLight.position.set(-2,1,4);sea.add(bounceLight);
-const moonLight=new T.DirectionalLight(0xffe7ae,2.6);
-moonLight.position.set(1,3,-2);sea.add(moonLight);
-const paperHull=document.createElement('canvas');paperHull.width=paperHull.height=512;
-{
- const c=paperHull.getContext('2d');c.fillStyle='#fff1d3';c.fillRect(0,0,512,512);
- for(let i=0;i<512;i+=30){c.fillStyle='#54737350';c.fillRect(0,i,512,1.6)}
- c.fillStyle='#ba554962';c.fillRect(75,0,2,512);
- c.save();c.translate(352,258);c.scale(.28,.28);motif(c,2);c.restore();flecks(c,512,512)
-}
-const leafMap=new T.CanvasTexture(paperHull);leafMap.colorSpace=T.SRGBColorSpace;
-function fold(points,color,printed=false){
- const g=new T.BufferGeometry().setFromPoints(points.map(a=>new V(...a)));
- g.setAttribute('uv',new T.Float32BufferAttribute(points.flatMap(([x,y])=>[x*1.4+.52,y*1.8+.2]),2));
- g.setIndex(points.length===4?[0,1,2,0,2,3]:[0,1,2]);g.computeVertexNormals();
- const sheet=new T.Mesh(g,new T.MeshStandardMaterial({color,map:printed?leafMap:null,roughness:1,side:T.DoubleSide}));
- ship.add(sheet);
- const edge=new T.LineLoop(g,new T.LineBasicMaterial({color:0x663721,transparent:true,opacity:.54}));
- ship.add(edge);return sheet
-}
-const bow=[-.363,.175,0],stern=[.383,.146,0];
-for(const s of [-1,1]){
- const l=[-.201,.005,s*.051],r=[.209,.005,s*.051],m=[.024,.084,s*.094];
- fold([bow,l,m],0xffd9a0,true);fold([l,r,m],0xffedcc,true);fold([m,r,stern],0xdbc8b3,true);
- fold([bow,m,[.04,.056,0]],0xffde9a);fold([m,stern,[.04,.056,0]],0xffcd89)
-}
-fold([[-.25,.06,-.065],[.25,.06,-.065],[.25,.06,.065],[-.25,.06,.065]],0x815237);
-const mast=new T.Mesh(new T.CylinderGeometry(.003,.005,.457,8),new T.MeshStandardMaterial({color:0x814730}));
-mast.position.set(.055,.29,-.023);ship.add(mast);
-{const high=[.063,.485,-.023],low=[.064,.121,-.023],corner=[.288,.104,0],mid=[.126,.196,.06];
-fold([high,low,mid],0xffedbb,true);fold([high,mid,corner],0xffdf94,true);fold([mid,low,corner],0xffb56a);
-fold([[.04,.425,-.028],[-.080,.303,-.06],[.04,.228,-.033]],0xffce78,true);
-fold([[.052,.503,-.014],[-.084,.526,-.024],[-.046,.488,-.01],[.051,.458,-.02]],0xe35436);
-}
 const haloTex=document.createElement('canvas');haloTex.width=haloTex.height=128;
 {
  const c=haloTex.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);
@@ -1730,49 +1560,6 @@ function aura(parent,color,size,x,y,z){
  const sprite=new T.Sprite(new T.SpriteMaterial({map:auraTexture,color,depthWrite:false,blending:T.AdditiveBlending,transparent:true}));
  sprite.position.set(x,y,z);sprite.scale.setScalar(size);parent.add(sprite);return sprite
 }
-lantern.position.set(-.245,.192,.028);ship.add(lantern);
-const beacon=aura(ship,0xffb33f,.236,-.26,.208,.055);
-const lucky=new T.Mesh(new T.ExtrudeGeometry(new T.Shape(silhouette.map(([x,y])=>new T.Vector2(x*.0005,-y*.0005))),{depth:.003,bevelEnabled:false}),new T.MeshBasicMaterial({color:0xffec9b}));
-ship.add(lucky);
-const motes=[];
-{const {rnd}=ink(null,548);for(let i=0;i<72;i++){
- const s=aura(sea,i%4?0xffcf67:0xbbffff,.011+.031*rnd(),0,0,.10+.6*rnd());
- motes.push({s,x:rnd()*2.4-1.2,y:rnd()-.5,ph:rnd()*7})
-}}
-function dreamFrame(t,f){
- const a=camera.aspect,portrait=1-ease(a,.68,1.35);
- const k=Math.min(.99,a*1.13)*(1+f*.34);
- const center=(.201*(1-portrait)+portrait*.042)*a*(1-f);
- ship.scale.setScalar(k);ship.position.set(center+.009*Math.sin(t*.69),-.242-.08*f-.086*portrait+.009*Math.sin(t*1.42),0);
- ship.rotation.set(.034*Math.sin(t*.79),.196+.108*Math.sin(t*.37)+f*.45,.028*Math.sin(t*1.22));
- skyTime.value=t;skyRatio.value=a;voyage.value=f;
- seaCam.position.set(0,.125,1.449);seaCam.lookAt(0,0,0);seaCam.aspect=a;seaCam.updateProjectionMatrix();
- for(const {s,x,y,ph} of motes){
-  s.position.x=x+.12*Math.sin(t*.33+ph);
-  s.position.y=y+.043*Math.sin(t*.84+ph*3.7);
-  s.material.opacity=.58+.41*Math.sin(ph+t*1.23)
- }
- if(avatar.parent!==ship)ship.add(avatar);
- avatar.visible=true;avatar.scale.setScalar(1.73);
- avatar.position.set(-.127,.064,.007);avatar.rotation.set(.012,-1.91+.097*Math.cos(t*.84),-.021*Math.sin(t*1.22));
- for(const {o,rest,axis,base,side,twist} of bones){
-  let roll=0,tilt=0,spin=0;
-  if(o.name.endsWith('UpperArm')){roll=-side*(.42+.05*Math.sin(t*1.27));tilt=side===-1?-.98-.94*f:.11}
-  if(o.name.endsWith('LowerArm'))tilt=side===-1?-.58:-.21;
-  if(o.name==='Head'){tilt=.067+.15*Math.sin(.92*t)-.43*f;spin=.17*Math.sin(t*.7)}
-  if(o.name==='Spine')tilt=.048+.026*Math.cos(t*2.1);
-  o.quaternion.setFromAxisAngle(axis,tilt).multiply(new T.Quaternion().setFromAxisAngle(rest,roll)).multiply(new T.Quaternion().setFromAxisAngle(twist,spin)).multiply(base)
- }
- lucky.position.set(-.23+.139*f,.208+.015*Math.sin(t*1.6)+.324*f,.047);
- lucky.rotation.z=t*.49+f*3.2;beacon.position.copy(lucky.position);beacon.position.z+=.01;lantern.position.copy(beacon.position);
- lantern.intensity=.062+.009*Math.sin(t*2.4)+.04*f;
-}
-function dock(){
- if(avatar.parent!==ship)return;
- scene.add(avatar);avatar.scale.setScalar(1);avatar.rotation.set(0,yaw,0);avatar.visible=false
-}
-
-
 const moonbeam=new T.DirectionalLight(0xaccdff,1.9);
 moonbeam.position.set(-.54,1.28,1.33);moonbeam.target.position.set(.02,.115,.1);scene.add(moonbeam,moonbeam.target);
 moonbeam.castShadow=true;moonbeam.shadow.mapSize.set(1024,1024);
@@ -1821,7 +1608,7 @@ function illuminate(){
 
 function illustrate(lens,w,h,world=scene){
  w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
- washUniforms.mood.value.set(film||world===sea?1:0,world===scene?1:0,opening);if(world===scene)illuminate();
+ washUniforms.mood.value.set(film?1:0,world===scene?1:0,opening);if(world===scene)illuminate();
  washTarget.setSize(w,h);
  washUniforms.planes.value.set(lens.near,lens.far);
  const weight=clamp(h/718,.93,1.87);
@@ -1855,11 +1642,7 @@ function titleShot(){
 function render(){
  if(lightPanel)lightPanel.material.emissiveIntensity=active&&!film?2*ease(opening,0,.32):0;
  if(!active&&!film){titleShot();return}
- const isDream=film&&film.t<2.38;
- if(isDream){
-  dreamFrame(elapsed,film?ease(film.t,0,2.4):0);
-  illustrate(seaCam,canvas.width,canvas.height,sea);
- }else illustrate(camera,canvas.width,canvas.height)
+ illustrate(camera,canvas.width,canvas.height)
 }
 
 const clock=new T.Clock();
@@ -1887,24 +1670,22 @@ function galleryHands({grip,beam,reachTo,amount}){
  }
 }
 const galleryMode=new URLSearchParams(location.search).has('museum');
-const visit=document.createElement('button');
-visit.textContent='参观博物馆';visit.onclick=()=>location.assign('?museum');
-$('settings').before(visit);
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=memory25';document.head.append(style)
- Promise.all([import('./museum.js?v=memory25'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=studio26';document.head.append(style)
+ Promise.all([import('./museum.js?v=studio26'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
+  let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
    gait+=((motion.run&&moving&&!pull&&!air?1:0)-gait)*(1-Math.exp(-dt*12))
    onStairs=onSteps&&!pull&&!air
    inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull,rise:motion.climbing}:null
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving);galleryHands(motion)
-  },{sketch,tone,foley,paperStar:token.clone(),star:saveData?.phase>=7&&!saveData.leftBlank});
-  function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);requestAnimationFrame(draw)}
+  },{tone,foley,paperStar:token.clone(),capture:fn=>shutter=fn});
+  function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);if(shutter){const take=shutter;shutter=null;take(canvas)}requestAnimationFrame(draw)}
   draw()
- }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点击参观重试　'+e.message});
+ }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点下方重试　'+e.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
 }else Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  scene.add(a.scene);a.scene.updateMatrixWorld(true);
  for(const name of ['book','paperball2']){
@@ -1919,6 +1700,6 @@ if(galleryMode){
  lightPanel.material.emissive.set(0xffbc61);lightPanel.material.color.set(0x170e0b);lightPanel.material.emissiveIntensity=0;
 
  $('start').disabled=false;$('start').textContent=saveData?'重新开始':'进入阁楼';$('status').textContent='';
- $('replayIntro').hidden=$('continue').hidden=!saveData;placeLight();brushMaterials();ready=true;loop();
+ $('replayIntro').hidden=$('continue').hidden=!saveData;placeLight();brushMaterials();ready=true;loop();if(location.search.includes('attic'))start(true);
 }).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
 

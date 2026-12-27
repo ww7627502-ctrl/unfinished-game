@@ -1,4 +1,25 @@
-@import url("./memory.css?v=memory25");
+#gallery .booklet{z-index:10}
+#gallery.taking .thread,#gallery.taking .clockbar{display:none}
+#gallery.taking .cue{bottom:6%}
+#gallery.taking .photoFrame{box-shadow:0 0 0 1px #fffbeb,0 0 0 150vmax #100e1877}
+#gallery .thread img{aspect-ratio:1.2;object-fit:cover}
+#gallery .thread{max-width:45vw}
+#gallery .thread em{line-height:1.38}
+#gallery footer small{max-width:68vw;display:inline-block}
+#gallery footer small[hidden]{display:none}
+@media(max-width:1120px){#gallery footer small{display:none}}
+#gallery .thread{max-width:40vw}
+#gallery .cue p{pointer-events:none}
+#gallery .thread b{margin-bottom:1px}
+#gallery .cue button:hover{cursor:pointer}
+#gallery .cue button.selected{background:#246461;color:white}
+#gallery .photoFrame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(74vw,85vh);aspect-ratio:1.48;box-shadow:0 0 0 1px #fff3cf,0 0 0 150vmax #17172677}
+#gallery .photoFrame:after{content:"+";position:absolute;inset:0;display:grid;place-items:center;font:22px serif;color:#fff4cf}
+#gallery .thread img{width:60px}
+#gallery .cue div{display:flex;flex-wrap:wrap;justify-content:center}
+#gallery .cue:not(:has(p:empty)){z-index:1}
+@media(max-width:700px){#gallery.reading .cue button{padding:4px 7px;font-size:14px}}
+
 #gallery .thread,#gallery .cue,#gallery .journal,#gallery .bearing{font-family:KaiTi,STKaiti,serif}
 #gallery .rescue{font-size:14px;color:#ffdeb1}
 #gallery.reading:before{content:"";position:absolute;inset:0;pointer-events:none;animation:focusCut .86s both}

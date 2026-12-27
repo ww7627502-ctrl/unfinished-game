@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {fitPage,lens} from './exhibits.js?v=25'
-import {drawing,symbols,puzzle} from './scraps.js?v=memory25'
+import {fitPage,lens} from './exhibits.js?v=26'
+import {drawing,symbols,puzzle} from './scraps.js?v=studio26'
 
 const keyName='unfinished.museum.craft.1',V=T.Vector3
 const notes=[0,1,2,1],names=['月亮','星星','太阳'],tune=notes.map(i=>names[i]).join(' · ')
@@ -82,7 +82,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
   try{localStorage.setItem(keyName,JSON.stringify({stage,end,order}));stored=true}catch{stored=false}
  }
  function tag(el,away){
-  el.querySelector('b').textContent='再玩五分钟　·　'+(stage===4?'已收藏':(stage+1)+' / 4')
+  el.querySelector('b').textContent='手工馆　·　再玩五分钟'
   el.querySelector('em').textContent=stage===4?'翻看时间存钱罐':(away?'去手工馆，':'')+stations[stage][5]
   el.querySelector('i').textContent=stage===4?(end?'纸星星　·　留在随身本':'纸星星　·　已存入'):(['手工馆','带着图案暗号','带着六块碎片','带着纸星星'][stage]+(away?'　·　点击转向线索':'　·　点击带路'))
   const icon=el.querySelector('img')
@@ -105,7 +105,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
   return board
  }
  function journal(panel,leave,back,local){
-  panel.innerHTML='<button class="close" aria-label="合上随身本">×</button><button class="mainStory">第三种蓝</button><h2>再玩五分钟　·　'+stage+' / 4</h2>'+
+  panel.innerHTML='<button class="close" aria-label="合上随身本">×</button><button class="mainStory">选展馆</button><h2>再玩五分钟　·　'+stage+' / 4</h2>'+
    (stage?'<img alt="手工馆收藏">':'')+
    '<p>放学回家，书包还没放下，我就趴在地板上糊那只纸恐龙。</p>'+
    memories.slice(0,stage).map(text=>'<p>'+text+'</p>').join('')+
