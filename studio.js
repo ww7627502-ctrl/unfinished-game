@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {workshop} from './craft.js?v=studio26'
 import {visits,key as slot,read,pick} from './visits.js?v=studio26'
-import {pieces} from './pieces.js?v=studio26'
+import {pieces} from './pieces.js?v=27'
 
 // One independent activity per room. The two positions describe the standing spot and the prop.
 const stops=[
  [0,149,277,20,[151,254,.135],'从画架上取一张街景','查看画架'],
  [0,78,289,19,[76,267,.27],'去左边的小剧场，挂上布景','试演小剧场'],
- [1,343,162,27,[347,124,.53],'上左边的石阶，找木翼','试试木翼'],
+ [1,343,162,27,[351,124,.49],'上左边的石阶，找木翼','试试木翼'],
  [2,608,280,19,[607,243,.252],'读长桌左边的生日卡','读生日卡'],
  [2,733,200,23,[748,179,.157],'找墙角的白色礼盒','给盒盖上色'],
  [3,694,544,24,[730,541,.185],'去展台上拿相机','拿起相机']

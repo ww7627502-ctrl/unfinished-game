@@ -16,7 +16,7 @@ export function pieces({world,pos,camera,data}){
   cam.position.copy(target).addScaledVector(dir,d);cam.lookAt(target);cam.updateMatrixWorld()
   return {cam,target,dir,d}
  }
- const lenses=[view(151,254,.135,.1,.4,1,.25),view(76,267,.268,.36,.12,1,.24),view(357,124,.5,.68,.25,1,.56),view(607,243,.246,.15,.56,1,.2),view(748,179,.115,-.2,1,.55,.22),view(732,540,.168,-1,1,-.4,.29)]
+ const lenses=[view(151,254,.135,.1,.4,1,.25),view(76,267,.268,.36,.12,1,.24),view(359,124,.458,.68,.25,1,.48),view(607,243,.246,.15,.56,1,.2),view(748,179,.115,-.2,1,.55,.22),view(732,540,.168,-1,1,-.4,.29)]
  const ray=new T.Raycaster()
  function sample(index,obj,x,y){
   ray.setFromCamera({x:x/330-1,y:1-y/195},lenses[index].cam)
@@ -36,7 +36,7 @@ export function pieces({world,pos,camera,data}){
  frame.add(little);world.add(frame);frame.position.copy(pos(75,257,.266))
  frame.rotation.set(.24,.78,0,"YXZ");frame.rotation.z=.14;frame.scale.setScalar(.92);frame.position.z+=.012
  const left=model('mechanical_wing_3d_model'),right=model('mechanical_wing_3d_model001')
- const axle=pos(347,124,.536)
+ const axle=pos(351,124,.488)
  const wings=[pivot(left,axle),pivot(right,axle)]
  const panels=[]
  const swatch=document.createElement('canvas')
@@ -58,7 +58,7 @@ export function pieces({world,pos,camera,data}){
    const p=sample(2,right,x+i,y+j)
    if(p)return p.sub(axle)
   }
-  return new V(x/330-1,1-y/195,.3).unproject(lenses[2].cam).sub(lenses[2].cam.position).normalize().multiplyScalar(.56).add(lenses[2].cam.position).sub(axle)
+  return new V(x/330-1,1-y/195,.3).unproject(lenses[2].cam).sub(lenses[2].cam.position).normalize().multiplyScalar(.48).add(lenses[2].cam.position).sub(axle)
  }
  const knots=ribs.map(([x,y,u,v])=>[pickRib(x,y),pickRib(u,v)])
  for(let i=0;i<knots.length-1;i++){

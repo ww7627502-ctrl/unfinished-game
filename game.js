@@ -19,14 +19,11 @@ lit(scene);
 const glow=new T.PointLight(0xffbe68,.23,1.15);
 glow.position.set(-.45,.57,.36);scene.add(glow);
 const portal=new T.PointLight(0xffc471,0,.42);
-portal.position.set(-.21,.22,.54);scene.add(portal);
+portal.position.set(-.256,.22,.54);scene.add(portal);
 function solid(x,y,z,w,h,d,c){
  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));
  m.position.set(x,y,z);scene.add(m);return m;
 }
-solid(0,.52,-.51,1.8,1.2,.02,0x465666);
-for(let i=-3;i<=3;i++)solid(i*.25,.52,-.485,.025,1.2,.025,0x67402a);
-solid(0,.34,-.49,1.8,.03,.03,0x67402a);
 solid(0,.45,.88,1.8,1.2,.02,0x394655);
 // Sample the static triangle surfaces once, including the house and all furniture.
 const field=new Uint8Array(240*165*240);
@@ -350,7 +347,7 @@ const pts=[
  [-.580,.475,.580,'按下灯座开关',.044],
  [-.35,.455,.372,'拿起铅笔',.18],
  [railX,.462,.25,'沿木梯下去',.153],
- [-.225,.233,.64,'看看小门',.26],
+ [-.256,.233,.64,'看看小门',.26],
  [.51,.16,.244,'展开纸团',.17],
  [-.222,.24,-.14,'看看木箱',.20],
  [.48,.26,.36,'翻翻纸箱',.21],
@@ -634,13 +631,13 @@ function sequence(dt){
  $('cut').style.opacity=idx===3?1-ease(u,0,.18):1-ease(Math.min(u,1-u),0,.13)
  $('line').style.width=Math.min(100,t/12.5*100)+'%'
  for(const m of crumbs)m.visible=false
- token.visible=dino.visible=snap.visible=print.visible=paperNote.visible=true;hinge.rotation.y=1.04;glow.intensity=.116
+ token.visible=dino.visible=snap.visible=print.visible=paperNote.visible=true;hinge.rotation.y=0;glow.intensity=.116
  avatar.visible=shadow.visible=false
  if(idx<3){
   camera.fov=camera.aspect<1?70:55;camera.near=idx===1?.095:.006;camera.zoom=idx===1?Math.max(1.22,camera.aspect*.78):1;camera.updateProjectionMatrix()
   if(idx===0){camera.position.set(-.055-.095*u,.633-.048*u,.041);camera.lookAt(-.217,.518,.391)}
   if(idx===1){camera.position.set(.466+.045*u,.599-.016*u,.302);camera.lookAt(.505,.28,.481)}
-  if(idx===2){camera.position.set(-.245+.045*u,.212+.018*u,.286+.102*u);camera.lookAt(-.234,.23,.68)}
+  if(idx===2){camera.position.set(-.245+.045*u,.212+.018*u,.286+.102*u);camera.lookAt(-.256,.23,.68)}
  }else{
   const shotTime=t+3,w=clamp((shotTime-13.6)/1.45,0,1)
   p.set(-.298+.098*w,.129,-.012);
@@ -1288,7 +1285,7 @@ function touchPaper(){
  rustle(document.querySelector('article'),[{opacity:.42,transform:'perspective(750px) translateY(8px) rotateX(-8deg) rotateZ(-1.5deg)'},{opacity:1,transform:'none'}],325)
 }
 
-const origins={search:new V(.508,.29,.473),collect:new V(.508,.29,.473),leaf:new V(-.19,.502,.38),lamp:new V(-.580,.475,.580),send:new V(-.217,.226,.632)};
+const origins={search:new V(.508,.29,.473),collect:new V(.508,.29,.473),leaf:new V(-.19,.502,.38),lamp:new V(-.580,.475,.580),send:new V(-.256,.226,.632)};
 function perform(kind,duration,done,prop){
  if(action)return;stopTalk();say('');
  const target=origins[kind]||new V(...[pts[prop].x,pts[prop].y,pts[prop].z]);
@@ -1346,8 +1343,8 @@ function handAct(dt){
 const switchPoint=origins.lamp;
 function addSlot(){
  if(!door)return;
- const angle=hinge.rotation.y;hinge.rotation.y=1.04;hinge.updateMatrixWorld(true);
- const at=new V(-.219,.259,.49),hits=new T.Raycaster(at,new V(0,0,1),.02,.31).intersectObject(door,true);
+ const angle=hinge.rotation.y;hinge.rotation.y=0;hinge.updateMatrixWorld(true);
+ const at=new V(-.256,.259,.49),hits=new T.Raycaster(at,new V(0,0,1),.02,.31).intersectObject(door,true);
  const z=hits.length?hits[0].point.z-.003:.685;
  const part=(dx,dy,dz,w,h,d,color)=>{
   const bit=solid(at.x+dx,at.y+dy,z+dz,w,h,d,color);bit.material.map=timber;
@@ -1408,15 +1405,15 @@ function update(dt){
  token.visible=phase<2;dino.visible=snap.visible=print.visible=paperNote.visible=!topFloor;
  glow.intensity+=((active&&phase<5?.061:.237)-glow.intensity)*(1-Math.exp(-dt*7));
  if(phase===9&&opening<1&&active&&!modal){
-  if(!opening){note(128,.049,1.23,0,'triangle',.68);scatter(new V(-.216,.215,.598),1.62)}opening=Math.min(1,opening+dt*.48);if(opening===1)finish()
+  if(!opening){note(128,.049,1.23,0,'triangle',.68);scatter(new V(-.256,.215,.598),1.62)}opening=Math.min(1,opening+dt*.48);if(opening===1)finish()
  }
- hinge.rotation.y=1.04-ease(opening)*1.50;portal.intensity=.002+ease(opening)*.111;
+ hinge.rotation.y=-ease(opening)*1.50;portal.intensity=.002+ease(opening)*.111;
  const moved=Math.hypot(p.x-before.x,p.z-before.z)>.00001;
  travel=moved?Math.atan2(p.x-before.x,p.z-before.z)-yaw:0;
  follow(dt,!perched&&walking&&moved);
  if(active&&phase===9&&opening>0&&!quietMotion){
   camera.fov-=11*ease(opening);camera.updateProjectionMatrix();
-  const goal=camera.quaternion.clone();camera.lookAt(-.21,.221,.66);camera.quaternion.slerp(goal,1-ease(opening));camera.updateMatrixWorld()
+  const goal=camera.quaternion.clone();camera.lookAt(-.256,.221,.66);camera.quaternion.slerp(goal,1-ease(opening));camera.updateMatrixWorld()
  }
  near=null;if(climb)$('help').textContent=topFloor?'正在下梯…':'正在上梯…';if(!walking){$('pin').hidden=true;$('prompt').style.display='none'}
  if(walking){
@@ -1434,7 +1431,7 @@ function update(dt){
   $('goal').textContent=goal();
   $('help').textContent=perched?'空格跳下箱子':auto?'带路中 · 点击停止':arrived?'按 E 或点下方提示':'点这里带路  /  F';
   $('prompt').style.display=near==null?'none':'block';
-  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　选展馆':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(phase===9?'选展馆':chosen==='门票'?'把票塞进门缝':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name);
+  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　选展馆':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(phase===9?'选展馆':chosen==='门票'?'把票投入检票口':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name);
   if(near!=null&&matchMedia('(pointer:coarse),(max-width:700px)').matches){
    $('prompt').textContent=$('prompt').textContent.replace(/^(空格|E)　/,'');
    $('help').textContent='点击右下角提示'
@@ -1570,7 +1567,7 @@ r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
 const deskLight=new T.SpotLight(0xffbd66,.013,.61,.82,.74,1.65);
 deskLight.position.set(-.472,.686,.462);deskLight.target.position.set(-.303,.448,.375);
 scene.add(deskLight,deskLight.target);
-const doorAura=aura(scene,0xffc486,.38,-.219,.226,.631);
+const doorAura=aura(scene,0xffc486,.38,-.256,.226,.631);
 const lampAura=aura(scene,0xffbd69,.164,-.482,.619,.47);
 const sparks=[];
 function placeLight(){
@@ -1650,8 +1647,8 @@ function loop(){update(Math.min(.05,clock.getDelta()));render();requestAnimation
 const loader=new GLTFLoader(),progress={};
 function load(name){
  if(window.models)return loader.parseAsync(window.models[name],'');
- return loader.loadAsync('./assets/'+name+'.glb',e=>{
-  progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/24104512*100))+'%';
+ return loader.loadAsync('./assets/'+name+'.glb'+(name==='attic'?'?v=attic27':''),e=>{
+  progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/28227328*100))+'%';
  });
 }
 let onStairs=false,gait=0,inspectBend=0;
@@ -1673,7 +1670,7 @@ const galleryMode=new URLSearchParams(location.search).has('museum');
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
  const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=studio26';document.head.append(style)
- Promise.all([import('./museum.js?v=studio26'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=27'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1694,9 +1691,9 @@ if(galleryMode){
  }
  a.scene.updateMatrixWorld(true);obstacles(a.scene);character(h.scene);bindPen(a.scene);scene.children.filter(m=>m.isMesh&&m.geometry.type==='BoxGeometry').forEach(m=>{cutaway(m.material);if(Math.abs(m.position.x-railX)<.06&&m.position.z>.135&&m.position.z<.27){m.updateMatrixWorld();const g=m.geometry.clone().applyMatrix4(m.matrixWorld);bake(g);g.dispose()}});
  a.scene.traverse(o=>{if(/small.?door/i.test(o.name))door=o});
- hinge=new T.Group();scene.add(hinge);hinge.position.set(-.17,.132,.712);
- if(door)hinge.attach(door);hinge.rotation.y=1.04;addSlot();
- lightPanel=solid(-.21,.24,.812,.27,.29,.01,0xffdda0);
+ hinge=new T.Group();scene.add(hinge);hinge.position.set(-.173,.127,.716);
+ if(door)hinge.attach(door);hinge.rotation.y=0;addSlot();
+ lightPanel=solid(-.256,.24,.812,.27,.29,.01,0xffdda0);
  lightPanel.material.emissive.set(0xffbc61);lightPanel.material.color.set(0x170e0b);lightPanel.material.emissiveIntensity=0;
 
  $('start').disabled=false;$('start').textContent=saveData?'重新开始':'进入阁楼';$('status').textContent='';

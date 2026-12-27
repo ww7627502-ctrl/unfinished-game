@@ -1,6 +1,6 @@
-import {surfaces} from './surface.js?v=24'
+import {surfaces} from './surface.js?v=27'
 import * as T from 'three'
-import {story} from './studio.js?v=studio26'
+import {story} from './studio.js?v=27'
 import {daylight} from './daylight.js?v=sun19'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
@@ -8,10 +8,10 @@ import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
 // Coordinates share the collision map's 200 px / unit scale.
 const rooms=[
  ['画室',[32,413,226,353],.03,.62,0xc99965,[132,330],-1.78],
- ['机械馆',[221,355,497,299],.062,1.14,0xe0bc92,[359,291],0],
+ ['机械馆',[221,355,497,299],.062,1.14,0xe0bc92,[385,261],0],
  ['信件馆',[491,296,782,369],.058,.83,0x577565,[685,313],-1.25],
- ['旅行馆',[696,350,553,695],.044,1.21,0x34506a,[666,508],1.18],
- ['手工馆',[696,350,553,695],-.481,-.018,0x446477,[663,509],1.18]
+ ['旅行馆',[696,350,553,695],.044,1.21,0x34506a,[685,516],1.18],
+ ['手工馆',[696,350,553,695],-.481,-.018,0x446477,[681,495],1.18]
 ]
 const V=T.Vector3, pos=(x,z,y)=>new V((x-360)/200,y,(z-220)/200)
 const mat=color=>new T.MeshStandardMaterial({color,roughness:.88})
@@ -25,132 +25,67 @@ function frame(scene,[x,z,u,w],floor){
  }
  return {group,box,len,depth:(a,b)=>((a-x)*Math.sin(theta)-(b-z)*Math.cos(theta))/200}
 }
-function wall(scene,[name,line,floor,top,color],index){
- const {group,box,len,depth}=frame(scene,line,floor)
- const h=top-floor
- const plaster=mat(color)
- const surface=document.createElement('canvas');surface.width=surface.height=512
- const c=surface.getContext('2d');c.fillStyle='#fffaee';c.fillRect(0,0,512,512)
- for(let i=0;i<43000;i++){c.fillStyle='rgba(83,49,26,'+Math.random()*.16+')';c.fillRect(Math.random()*512,Math.random()*512,Math.random()*6,Math.random()*3)}
- c.strokeStyle='#50392633';c.lineWidth=2
- for(let i=0;i<16;i++){let y=i*32;c.strokeRect(-2,y,516,32);for(let j=0;j<8;j++)c.strokeRect(j*64+i%2*32,y,64,32)}
- const map=new T.CanvasTexture(surface);map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1.6,1.6);map.colorSpace=T.SRGBColorSpace;plaster.map=map
-
- const mesh=new T.Mesh(new T.BoxGeometry(len+.095,h+.075,.056),plaster)
- mesh.position.set(len/2,h/2-.0375,.018);group.add(mesh)
- if(index===2){
-  // Align opening and wood trim on the same axis.
-  const mid=len*.77
-  mesh.material.onBeforeCompile=shader=>{
-   shader.vertexShader='varying vec2 localXY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localXY=position.xy;')
-   shader.fragmentShader='varying vec2 localXY;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n if(length(vec2(localXY.x-'+(mid-len/2)+',max(0.0,localXY.y+'+(h/2-.0375-.15)+')))<.088)discard;')
+// Each threshold faces into its room. Coordinates are in the floor grid.
+// room, destination, centre, wall tangent, sill, radius, spring height
+const portals=[
+ [0,1,194,311,-.34,-1,.03,.087,.205],
+ [1,0,207,306,.34,1,.059,.087,.176],
+ [1,2,492,241,.19,-1,.06,.081,.154],
+ [2,1,530,240,-.47,1,.057,.081,.154],
+ [2,3,683,335,1,.31,.057,.08,.155],
+ [3,2,723,438,-.74,1,.045,.07,.125],
+ [3,4,609,714,1,.44,.307,.075,.152],
+ [4,3,749,453,-.41,-1,-.378,.076,.156]
+]
+const passages=rooms.map((_,i)=>portals.filter(d=>d[0]===i).map(([,n,x,z])=>[x,z,n]))
+function fitArchitecture(scene){
+ const doors=portals.map(([from,to,x,z,dx,dz,y,r,s])=>{
+  const {group,box}=frame(scene,[x,z,x+dx,z+dz],y)
+  const outline=new T.Shape()
+  outline.moveTo(-r,0);outline.lineTo(-r,s);outline.absarc(0,s,r,Math.PI,0,true);outline.lineTo(r,0);outline.closePath()
+  const shade=new T.CanvasTexture(Object.assign(document.createElement('canvas'),{width:64,height:128}))
+  const ctx=shade.image.getContext('2d'),halo=ctx.createRadialGradient(32,86,0,32,84,70)
+  halo.addColorStop(0,'#fff5d6');halo.addColorStop(.45,'#efbd83');halo.addColorStop(1,'#885441')
+  ctx.fillStyle=halo;ctx.fillRect(0,0,64,128);shade.colorSpace=T.SRGBColorSpace
+  shade.repeat.set(.5/r,1/(s+r));shade.offset.x=.5
+  const glow=new T.MeshBasicMaterial({map:shade,side:T.DoubleSide})
+  const back=new T.Mesh(new T.ShapeGeometry(outline),glow)
+  group.add(back)
+  const trim=mat(0x59301d)
+  for(const sign of [-1,1])box(sign*(r+.005),s/2,0,.016,s,.035,trim)
+  const arc=new T.Mesh(new T.TorusGeometry(r+.005,.009,8,36,Math.PI),trim)
+  arc.position.y=s;group.add(arc)
+  box(0,.001,0,r*2,.006,.046,wood)
+  const hinge=new T.Group(),panel=new T.Group()
+  group.add(hinge);hinge.position.set(-r,0,-.011);hinge.add(panel);panel.position.x=r
+  panel.add(new T.Mesh(new T.ExtrudeGeometry(outline,{depth:.008,bevelEnabled:false}),wood))
+  function detail(...args){const m=box(...args);panel.add(m);return m}
+  for(let j=-3;j<=3;j++){
+   const a=j*r/4,h=s+Math.sqrt(r*r-a*a)
+   detail(a,h/2,-.001,.0017,h,.002,trim)
   }
-  mesh.material.customProgramCacheKey=()=> 'greenArch'
-  entry(group,mid,0,.048,.088,.15)
-  box(len-.217,.21,.071,.494,.57,.022,mat(0x34506a))
-  box(mid,.001,0,.18,.008,.1,wood);box(len-.217,.025,.087,.494,.15,.016,wood)
+  for(const h of [.026,s-.017]){
+   detail(0,h,-.003,1.96*r,.011,.005,trim)
+   for(const side of [-1,1])detail(side*r*.8,h,-.006,.004,.004,.002,gold)
+  }
+  const ring=new T.Mesh(new T.TorusGeometry(.01,.0025,8,20),gold)
+  ring.position.set(.58*r,s*.51,-.009);panel.add(ring)
+  detail(.58*r,s*.51+.01,-.006,.009,.01,.008,gold)
+  return {from,to,group,hinge,glow,t:0}
+ })
+ return (room,next,near,dt)=>{
+  for(const d of doors){
+   d.group.visible=d.from===room
+   const open=d.group.visible&&near&&next===d.to
+   d.t=d.group.visible?T.MathUtils.clamp(d.t+(open?1:-1)*dt*1.65,0,1):0
+   const t=d.t*d.t*(3-2*d.t)
+   d.hinge.rotation.y=t*1.39
+   d.glow.color.setHex(0xffdc99).multiplyScalar(.18+.96*t)
+  }
  }
- const segments=index===2?[[0,len*.77-.107],[len*.77+.107,len]]:[[0,len]]
- for(const [a,b] of segments){
-  box((a+b)/2,.045,-.013,b-a,.124,.012,wood)
-  for(let y of [.009,.105])box((a+b)/2,y,-.021,b-a,.008,.008,gold)
-  for(let j=a+.035;j<b-.02;j+=.075)box(j,.056,-.021,.006,.082,.005,wood)
- }
- box(len/2,-.046,-.012,len+.028,.082,.072,wood)
- if(index===0||index===1){
-  const end=index===0?.014:len-.017
-  box(end,h*.47,-.013,.076,h+.07,.135,plaster)
-  box(end,.046,-.019,.084,.15,.15,wood)
-  box(end,.121,-.019,.087,.01,.155,gold)
- }
- return depth
-}
-function entry(group,mid,y,z,r,s){
- const face=new T.Group();group.add(face);face.position.set(mid,y,z)
- const plank=mat(0x56311e)
- const arch=new T.Shape()
- arch.moveTo(-r,0);arch.lineTo(-r,s);arch.absarc(0,s,r,Math.PI,0,true);arch.lineTo(r,0);arch.closePath()
- const leaf=new T.Mesh(new T.ExtrudeGeometry(arch,{depth:.008,bevelEnabled:false}),wood)
- face.add(leaf)
- function piece(x,y,z,a,b,c,m){
-  const p=new T.Mesh(new T.BoxGeometry(a,b,c),m);p.position.set(x,y,z);face.add(p);return p
- }
- for(let i=-3;i<=3;i++){
-  let x=i*r/4,h=s+Math.sqrt(r*r-x*x)
-  piece(x,h/2,-.001,.0018,h,.002,plank)
- }
- for(let side of [-1,1])piece(side*(r+.008),s/2,-.029,.019,s,.112,stone)
- for(let i=0;i<19;i++){
-  let a=(i+.5)*Math.PI/19
-  piece((r+.008)*Math.cos(a),s+(r+.008)*Math.sin(a),-.029,.02,(r+.011)*.167,.112,i===9?gold:stone).rotation.z=a
- }
- for(let h of [.023,s-.012])piece(0,h,-.003,r*1.97,.012,.005,plank)
- const knob=new T.Mesh(new T.TorusGeometry(.01,.0025,8,20),gold);knob.position.set(r*.59,s*.51,-.007);face.add(knob)
- const lamp=new T.PointLight(0xffcc82,.037,.42);lamp.position.set(0,s,-.14);face.add(lamp)
 }
 
-function fittedDoor(scene,line,floor,height){
- const {box,len,group}=frame(scene,line,floor)
- const dark=mat(0x381f15)
- box(len/2,height/2,0,len,height,.012,dark)
- for(let i=0;i<9;i++){
-  box((i+.5)*len/9,height/2,0,len/9-.0014,height,.015,mat([0x744326,0x854e30,0x784629][i%3]))
- }
- for(const side of [-1,1]){
-  for(const y of [.14,.69]){
-   box(len/2,height*y,side*.01,len,.014,.005,dark)
-   for(const x of [.23,.77])box(len*x,height*y,side*.014,.005,.005,.003,gold)
-  }
-  const ring=new T.Mesh(new T.TorusGeometry(.011,.0024,8,20),gold)
-  ring.position.set(len*.66,.068,side*.015);group.add(ring)
-  box(len*.66,.079,side*.012,.009,.01,.009,gold)
- }
-}
-function fitArchitecture(scene,model){
- fittedDoor(scene,[194,289,209,330],.026,.382)
- fittedDoor(scene,[761,439,747,474],-.376,.25)
- const corner=frame(scene,[482,301,495,279],.055)
- corner.box(.047,.51,0,.144,1.13,.128,mat(0xd7b18a))
- corner.box(.047,.042,0,.15,.135,.14,wood)
- corner.box(.047,.109,0,.154,.01,.146,gold)
- const picture=model.scene.getObjectByName('gy')
- if(picture){picture.rotation.set(0,Math.PI+.3,0);picture.position.copy(pos(117,380,.296))}
- // Right gable meets the vault of the green room. Keep the opening
- // in the same coordinates on both faces of the shared partition.
- const line=[531,140,495,300],mid=.522
- const side=frame(scene,line,.06)
- const brick=mat(0xdab38c)
- side.box(side.len/2,.73,0,side.len+.089,.84,.078,brick)
- for(let y of [.352,.794,1.028])side.box(side.len/2,y,0,side.len+.04,.018,.073,wood)
- const backing=frame(scene,[245,172,365,17],.05)
- backing.box(backing.len/2,.53,.053,backing.len+.02,1.13,.023,brick)
- const rear=frame(scene,[365,17,535,139],.05)
- rear.box(rear.len/2,.53,-.014,rear.len+.035,1.14,.026,brick)
- const green=model.scene.getObjectByName('tripo_node_9a70ff72')
- side.group.updateMatrixWorld()
- const origin=new V(mid,0,0).applyMatrix4(side.group.matrixWorld)
- const cut=green.material=green.material.clone()
- cut.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 gatePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n gatePos=(modelMatrix*vec4(position,1.)).xyz;')
-  shader.fragmentShader='varying vec3 gatePos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n vec3 g=gatePos-vec3('+origin.toArray().join(',')+'); if(g.y>-.004 && abs(dot(g.xz,vec2(.9756,.2195)))<.18 && length(vec2(dot(g.xz,vec2(-.2195,.9756)),max(0.,g.y-.156)))<.085)discard;')
- }
- cut.customProgramCacheKey=()=> 'sharedArch'
- for(let sign of [-1,1]){
-  const group=new T.Group();side.group.add(group)
-  group.position.set(mid,0,sign*.007);group.rotation.y=sign===1?Math.PI:0
-  entry(group,0,0,0,.085,.156)
- }
- side.box(mid,-.013,0,.204,.031,.237,wood)
- // Short ramp under the original studio arch.
- const step=frame(scene,[189,293,200,326],.03)
- step.box(step.len/2,.002,-.037,step.len,.025,.153,wood).rotation.x=.203
- // Fill the existing blue arch with a recessed door, preserving its moulding.
- const blue=frame(scene,rooms[3][1],.044)
- blue.box(.251,.088,-.043,.119,.189,.011,wood)
- for(let i=-3;i<=3;i++)blue.box(.251+.015*i,.086,-.05,.0015,.172,.003,mat(0x392016))
- const ring=new T.Mesh(new T.TorusGeometry(.009,.002,8,18),gold)
- ring.position.set(.275,.046,-.055);blue.group.add(ring)
-}
+
 // Each slab follows a single storey. Keep the lower studio separate
 // from the travel gallery above, with a continuous bed under its stairs.
 function sealFloors(world,grid,stairs){
@@ -188,13 +123,6 @@ function sealFloors(world,grid,stairs){
   }
  })
 }
-const passages=[
- [[198,309,1]],
- [[212,305,0],[508,242,2]],
- [[508,242,1],[715,352,3]],
- [[695,403,2],[613,686,4]],
- [[751,452,3]]
-]
 export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const world=new T.Scene()
  const ui=document.createElement('section')
@@ -234,10 +162,10 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  select.after(rescue)
  const collision=await surfaces()
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
- const [model,grid]=await Promise.all([loader.loadAsync('./assets/museum.glb',e=>hint.textContent='正在打开博物馆　'+Math.floor(e.loaded/92642136*100)+'%'),fetch('./assets/floor.bin').then(r=>r.arrayBuffer()).then(b=>new Uint8Array(b))])
+ const [model,grid]=await Promise.all([loader.loadAsync('./assets/museum.glb?v=27',e=>hint.textContent='正在打开博物馆　'+Math.floor(e.loaded/96667196*100)+'%'),fetch('./assets/floor.bin').then(r=>r.arrayBuffer()).then(b=>new Uint8Array(b))])
  const stairs=new Uint8Array(await (await fetch('./assets/stairs.bin')).arrayBuffer())
  sealFloors(world,grid,stairs)
- fitArchitecture(world,model);let destination;const walls=rooms.map((r,i)=>wall(world,r,i))
+ const animateDoors=fitArchitecture(world);let destination,crossing=null;const walls=rooms.map(r=>frame(world,r[1],r[2]).depth)
  world.add(model.scene,avatar,shadow);lights.setup(avatar,model.scene);avatar.scale.setScalar(.54);shadow.scale.multiplyScalar(.54)
  const keys=new Set()
  canvas.onpointerup=canvas.onpointercancel=null
@@ -253,7 +181,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    pose(dt,false,point,face,0,0,false,{reachTo,amount,bend})
    avatar.visible=view!==1
   },
-  clear(){keys.clear();queued=false;drag=null;path=[];zoom=false;document.activeElement.blur()},
+  clear(){keys.clear();queued=false;drag=null;crossing=null;path=[];zoom=false;document.activeElement.blur()},
   turn(a,b,h){
    const d=Math.hypot(a-x,b-z)
    angle=Math.atan2(a-x,z-b);tilt=T.MathUtils.clamp(Math.atan2((chapter.shooting?.34:height(x,z)+.057)-h,d/200),-.25,.58)
@@ -271,7 +199,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i){
-  path=[];zoom=false
+  crossing=null;path=[];zoom=false
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   go.hidden=true;keys.clear();select.blur();drag=null
   history.replaceState(null,'','#'+i)
@@ -288,7 +216,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  }
  rescue.onclick=home
  select.onchange=()=>enter(Number(select.value))
- go.onclick=()=>enter(destination)
+ go.onclick=()=>{if(!go.hidden&&!crossing)crossing={to:destination,time:0}}
  hint.textContent='';$('small').hidden=false
  window.onkeydown=e=>{
   if(document.getElementById('visits'))return
@@ -343,6 +271,11 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   return true
  }
  function inside(a,b){
+  for(const [i,,cx,cz,dx,dz] of portals){
+   if(room!==i)continue
+   const u=a-cx,v=b-cz,len=Math.hypot(dx,dz)
+   if(Math.abs(u*dx+v*dz)<20*len&&Math.abs(u*dz-v*dx)<6*len)return false
+  }
   if(room===0&&a>194+(b-309)*.34||room===1&&a<213+(b-309)*.34)return false
   if(room===4&&a>749-(b-453)*.4&&b>425&&b<469)return false
   if(room===1&&(a>551-b*.225||a>465&&b>271)||room===2&&a<562-b*.225)return false
@@ -353,7 +286,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const y=height(a,b),base=rooms[room][2]
  if(y<base-.024||y>feet+(steps(a,b)?.039:.021))return false
  if(room===1&&a>265&&a<291&&b>=235&&b<=255&&y<.13)return !collision.solid(a,b,y+.045,y+.078)
- if(y>base+.025&&steps(a,b))return y<=base+(room===4?.13:.345)&&!collision.solid(a,b,Math.max(y,feet)+.034,Math.max(y,feet)+.074)
+ if((y>base+.025||room===3&&b<630)&&steps(a,b))return y<=base+(room===4?.13:.345)&&!collision.solid(a,b,Math.max(y,feet)+.034,Math.max(y,feet)+.074)
  if(!freeBody(a,b,Math.max(y,feet)))return false
  for(let i=0;i<8;i++){
  let A=a+4*Math.cos(i*.7854),B=b+4*Math.sin(i*.7854)
@@ -423,6 +356,13 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  }
  return dt=>{
  if(chapter.paused)return world
+ if(crossing){
+  keys.clear();path=[]
+  animateDoors(room,crossing.to,true,dt)
+  crossing.time+=dt
+  if(crossing.time>=.65)enter(crossing.to)
+  return world
+ }
  if(chapter.busy){
   lights.update(room,pos(x,z,height(x,z)),angle,tilt,camera,false,true,false,false,dt)
   chapter.cinema(dt);return world
@@ -505,6 +445,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(hint.textContent!==message)hint.textContent=message
  const [gx,gz,next]=passages[room].reduce((a,b)=>Math.hypot(a[0]-x,a[1]-z)<Math.hypot(b[0]-x,b[1]-z)?a:b);destination=next;go.hidden=Math.hypot(gx-x,gz-z)>32;
  if(air||mantle||room===4&&(floor<-.395||z<441)||room===3&&next===4&&floor<.28)go.hidden=true
+ animateDoors(room,next,!go.hidden,dt)
  go.textContent='E　前往'+rooms[next][0];$('small').hidden=!go.hidden||!!message
  const target=pos(x,z,floor+.052+air),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
  if(chapter.shooting){
