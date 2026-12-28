@@ -1,4 +1,5 @@
 import {mountHud} from './hud.js?v=29'
+import {conversation} from './dialogue.js?v=33'
 import {resident} from './residents.js?v=32'
 import {pick} from './visits.js?v=studio26'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
@@ -562,7 +563,6 @@ function direct(dt,walking,dist){
  }
 }
 function reset(){stamped=0;leftBlank=false;stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
- pts[13].met=false;
  p.set(-.2,.129,-.012);yaw=1.55;pitch=.285;phase=1;buffer=grace=0;step=opening=jump=velocity=0;
  seen=[];boxOpen=guide=topFloor=climb=false;
 }
@@ -1129,10 +1129,18 @@ function sealTick(d,dt){
 function interact(handled=false){if(action||art)return;
  if(!active||modal||haul||climb||film||phase===9&&opening<1)return;if(near==null){route();return}
  if(near===13){
-  scrap.greet();stopTalk();foley('leaf')
-  if(phase>1){say('小废稿　·　我在这儿等你。你去做自己的那张票吧。');return}
-  if(pts[13].met){say('小废稿　·　看，椅子旁边。爬上去就能翻了！');route();return}
-  pts[13].met=true;say('小废稿　·　你揉掉的那张纸，后来长出了脚。走，我带你找纸箱！');return
+  clearKeys();auto=false;drag=null;tapOrigin=null;stopTalk();say('');foley('leaf')
+  const wave=()=>scrap.greet()
+  if(phase>1)return conversation.show([
+   ['scrap','等你进了博物馆，帮我看看里面有没有别的废稿。',wave],
+   ['hero','要是有呢？'],
+   ['scrap','替我告诉它们，揉皱了也能再摊开。',wave]
+  ])
+  return conversation.show([
+   ['scrap','轻点儿！我好不容易才把自己从纸团里展开。',wave],
+   ['hero','等等……你是我扔掉的那张草稿？'],
+   ['scrap','嗯。椅子旁的纸箱里，还有好多你画到一半的东西。',wave]
+  ],[['带我去纸箱',route],['我自己找找']])
  }
  if(handled!==true&&near>=8&&near<=12){
   const prop=near;return perform('inspect',.6,()=>{near=prop;interact(true)},prop)
@@ -1418,7 +1426,7 @@ function update(dt){
   return
  }
  if(film){elapsed+=dt;sequence(dt);return}
- const walking=active&&!modal&&!climb&&!(phase===9&&opening<1);
+ const walking=active&&!modal&&!conversation.open&&!climb&&!(phase===9&&opening<1);
  const dx=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft));
  const dz=Number(!!(keys.w||keys.arrowup))-Number(!!(keys.s||keys.arrowdown));
  const before=p.clone();
@@ -1449,7 +1457,8 @@ function update(dt){
  }
  hinge.rotation.y=-ease(opening)*1.50;portal.intensity=.002+ease(opening)*.111;
  const moved=Math.hypot(p.x-before.x,p.z-before.z)>.00001;
- travel=moved?Math.atan2(p.x-before.x,p.z-before.z)-yaw:0;
+  travel=conversation.open?Math.atan2(pts[13].x-p.x,pts[13].z-p.z)-yaw:
+   moved?Math.atan2(p.x-before.x,p.z-before.z)-yaw:0;
  follow(dt,!perched&&walking&&moved);
  if(active&&phase===9&&opening>0&&!quietMotion){
   camera.fov-=11*ease(opening);camera.updateProjectionMatrix();
@@ -1463,7 +1472,7 @@ function update(dt){
   else if(arrived&&!auto)near=id;
   else if(!auto&&scrap?.root.visible&&p.distanceTo(scrap.root.position)<pts[13].range&&
    (pts[13].x-p.x)*Math.sin(yaw)+(pts[13].z-p.z)*Math.cos(yaw)>.015){
-   near=13;pts[13].name=phase===1&&pts[13].met?'让小废稿带路':'和小废稿说话'
+   near=13;
   }
   else if(!auto&&extras){
    for(const i of [8,9,11,12,1]){
@@ -1719,7 +1728,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=32'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=33'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

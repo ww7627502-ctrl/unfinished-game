@@ -2,6 +2,7 @@ import * as T from 'three'
 import {workshop} from './craft.js?v=31'
 import {fragments} from './fragments.js?v=31'
 import {evening} from './evening.js?v=32'
+import {conversation} from './dialogue.js?v=33'
 import {visits,key as slot,read,pick} from './visits.js?v=studio26'
 import {pieces} from './pieces.js?v=27'
 
@@ -224,7 +225,6 @@ export function story(args){
   if(menu)return true
   if(craft.busy)return craft.key(e)
   if(!book.hidden){if(['Escape','KeyJ','KeyE'].includes(k))book.hidden=true;return true}
-  if(chatting&&['Escape','KeyE','Enter'].includes(k)){refresh();cue.textContent='';return true}
   if(m){
    if(k==='Escape')close()
    else if(m.end)return true
@@ -247,20 +247,23 @@ export function story(args){
   if(ui.querySelector('.view')?.textContent.includes('正面'))ui.querySelector('.view').click()
   const complete=room===4?craft.done:data.done[room]
   const line=complete?'你看，你回来过的地方，光都不一样了。要把今天的故事收起来吗？':words[room]
-  cue.textContent='馆长　·　'+line
-  buttons.replaceChildren()
-  if(!complete)button('去看看',()=>follow(null),true)
-  button('翻随身本',journal,complete)
-  button('今夜收馆',()=>{refresh();book.hidden=false;night.wrap(room)})
-  button('再逛逛',()=>{refresh();cue.textContent=''})
+  const replies=[
+   ['可我连最后一排屋顶都没画完。','去画架那儿吧。天黑了，老街才好亮灯。'],
+   ['我总觉得，露着骨架的那边很丑。','走上石阶，从那边看。光能穿过每一根木条。'],
+   ['现在才送，会不会太晚了？','翻开那张卡吧。写下今天的日期就好。'],
+   ['可我一张照片也没带回来。','那就从这张地图出发，看看你最想在哪儿停下。'],
+   ['我攒的那五分钟，还能用吗？','去问问那只纸恐龙。它一直替你存着呢。']
+  ]
+  const [reply,hint]=complete?['要是明天还有没做完的呢？','那就留到明天。馆里的灯，我替你关。']:replies[room]
+  cue.textContent='';buttons.replaceChildren()
+  const choices=[['翻随身本',journal],['今夜收馆',()=>{book.hidden=false;night.wrap(room)}],['再逛逛']]
+  if(!complete)choices.unshift(['去看看',()=>follow(null)])
+  conversation.show([['keeper',line],['hero',reply],['keeper',hint,()=>keeper.greet()]],choices,refresh)
  }
  function guide(dt,i,x,z,y,ground,door){
   ttl-=dt;props.update(dt)
   inReach=ground&&!door&&!shot&&keeper.root.visible&&pos(x,z,y).distanceTo(keeper.root.position)<.155
-  if(chatting){
-   if(inReach)return true
-   refresh();cue.textContent=''
-  }
+  if(chatting)return true
   near=false;pin.hidden=true
   if(goal&&!shot){
    const [,a,b,r,spot]=goal

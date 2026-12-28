@@ -1,7 +1,7 @@
 import {mountHud} from './hud.js?v=29'
 import {surfaces} from './surface.js?v=27'
 import * as T from 'three'
-import {story} from './studio.js?v=32'
+import {story} from './studio.js?v=33'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
 import {GLTFLoader} from './assets/GLTFLoader.js'

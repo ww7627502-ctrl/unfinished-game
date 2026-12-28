@@ -1,0 +1,69 @@
+body:has(.conversation[open]) :is(#hud,#gallery,#spoken){display:none!important}
+.conversation{
+ --foot:max(12px,env(safe-area-inset-bottom),2.6dvh);
+ --bust:min(42dvh,29vw);
+ position:fixed;inset:0;margin:0;padding:0;border:0;
+ max-width:none;max-height:none;width:100%;height:100%;
+ overflow:hidden;color:#fff5de;background:transparent;
+ font:clamp(17px,min(1.65vw,3.2dvh),30px)/1.7 "STKaiti","KaiTi","Songti SC","SimSun",serif;
+ letter-spacing:.055em;text-shadow:0 2px 4px #000;
+}
+.conversation::backdrop{
+ background:linear-gradient(#06070bbd,transparent 16%,transparent 49%,#09090c55 64%,#08080bee 84%,#050506 97%);
+}
+.conversation .portrait{
+ position:absolute;bottom:0;right:3vw;height:var(--bust);width:var(--bust);
+ display:flex;justify-content:center;align-items:end;
+ filter:drop-shadow(-5px 3px 9px #0006);
+ mask-image:linear-gradient(black 76%,#0009);
+}
+.conversation .portrait img{
+ height:100%;width:auto;animation:portrait-in .26s ease-out both;
+}
+.conversation[data-speaker=scrap] .portrait img{height:82%}
+.conversation section{position:absolute;bottom:var(--foot);left:min(15%,calc(var(--bust) * .65));right:calc(var(--bust) + 3vw);text-align:center}
+.conversation p{margin:0 auto;max-width:33em;text-wrap:balance;overflow-wrap:anywhere}
+.conversation b{color:#81d2be;margin-right:1em;white-space:nowrap;font-weight:600}
+.conversation button{font:inherit;cursor:pointer;border:0;background:none;outline:none;text-shadow:inherit}
+.conversation button:hover{transform:none}
+.conversation .advance{display:block;padding:0;height:clamp(22px,4dvh,44px);width:100%}
+.conversation .advance[hidden]{display:none}
+.conversation .advance::before{content:"";position:fixed;inset:0}
+.conversation .advance::after{
+ content:"";display:block;margin:auto;width:.57em;height:.32em;
+ background:#f9edcf;clip-path:polygon(0 0,100% 0,50% 100%);
+ animation:beckon 1.45s ease-in-out infinite;
+}
+.conversation .answers{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.6em;font-size:.86em}
+.conversation .answers:not(:empty){margin-top:.55em}
+.conversation .answers button{
+ padding:.35em .12em;color:#eed7aa;white-space:nowrap;
+ border-bottom:1px solid #dfc38d44;min-height:38px
+}
+.conversation .answers button::before{content:"◇";margin-right:.45em;font-size:.78em}
+.conversation .answers button:is(:hover,:focus-visible){border-color:#ffde96;color:#ffe3a7}
+.conversation .answers button:is(:hover,:focus-visible)::before{content:"◆"}
+@keyframes portrait-in{from{opacity:0;transform:translate(4%,2%)}to{opacity:1;transform:none}}
+@keyframes beckon{50%{transform:translateY(4px);opacity:.5}}
+@media(max-aspect-ratio:1/1){
+ .conversation{--bust:min(44vw,26dvh);font-size:clamp(16px,4.4vw,21px)}
+ .conversation::backdrop{background:linear-gradient(#06070baa,transparent 18%,transparent 43%,#08080bf5 78%,#050506)}
+ .conversation section{left:5%;right:5%;min-height:calc(23dvh - var(--foot));display:flex;align-items:center;justify-content:center;flex-direction:column}
+ .conversation p{line-height:1.55}
+ .conversation p span span{white-space:nowrap}
+ .conversation .portrait{right:1vw;bottom:max(22dvh,calc(131px + var(--foot)));mask-image:linear-gradient(black 65%,transparent)}
+ .conversation .answers{width:100%;display:grid;grid-template-columns:auto auto;gap:.15em 1.7em}
+}
+@media(max-width:360px) and (orientation:portrait){
+ .conversation{font-size:15px}
+ .conversation .answers button{min-height:34px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .conversation{font-size:15px;--foot:max(6px,env(safe-area-inset-bottom))}
+ .conversation .answers{gap:0 1em}
+ .conversation .answers:not(:empty){margin-top:.15em}
+ .conversation::backdrop{background:linear-gradient(#08080b99,transparent 20%,transparent 46%,#08080bf2 80%,#050506)}
+}
+@media(prefers-reduced-motion:reduce){
+ .conversation .portrait img,.conversation .advance::after{animation:none}
+}
