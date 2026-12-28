@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {windowlight} from './windowlight.js?v=sun19'
+import {windowlight} from './windowlight.js?v=30'
 
 // Inward normals of the paired studio windows, skylight and green arches.
 const openings=[

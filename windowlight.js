@@ -58,10 +58,10 @@ export function windowlight(world,avatar,sun,openings,pos){
  })
  avatar.traverse(o=>{if(o.isMesh)o.castShadow=true})
  sun.castShadow=true;world.add(sun.target)
- sun.shadow.mapSize.set(1536,1536)
+ sun.shadow.mapSize.set(1024,1024)
  Object.assign(sun.shadow.camera,{top:.9,bottom:-.9,left:-.9,right:.9,near:.08,far:4})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.bias=-.00013;sun.shadow.normalBias=.0007
+ sun.shadow.bias=-.00006;sun.shadow.normalBias=.00035
  const img=document.createElement('canvas');img.width=img.height=128
  const ctx=img.getContext('2d'),rad=ctx.createRadialGradient(64,64,0,64,64,64)
  for(const [r,a] of [[0,1],[.22,.54],[.54,.12],[1,0]])rad.addColorStop(r,'rgba(255,255,255,'+a+')')

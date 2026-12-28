@@ -83,6 +83,7 @@ const sc=shade.getContext('2d'),grad=sc.createRadialGradient(48,48,0,48,48,48);
 grad.addColorStop(0,'#1e0d05cc');grad.addColorStop(1,'#18080000');sc.fillStyle=grad;sc.fillRect(0,0,96,96);
 const shadow=new T.Mesh(new T.PlaneGeometry(.104,.074),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+const soles=new Map(),probe=new V();
 function character(h){
  h.scale.setScalar(.121);avatar.add(h);h.updateMatrixWorld(true);
  h.traverse(o=>{
@@ -98,6 +99,13 @@ function character(h){
     }
    }
    skinIndex.needsUpdate=true
+   // Retain only the lowest rest-pose samples across the boots.
+   if(galleryMode)for(let i=0;i<position.count;i++){
+    o.getVertexPosition(i,probe).applyMatrix4(o.matrixWorld);
+    if(probe.y>.012)continue;
+    const key=Math.round(probe.x*300)*100+Math.round(probe.z*300);
+    if(!soles.has(key)||soles.get(key).y>probe.y)soles.set(key,{o,i,y:probe.y})
+   }
   }
   if(!o.isBone||!/(UpperLeg|LowerLeg|UpperArm|LowerArm|Foot|Head|Spine|Chest)$/.test(o.name))return;
   const axis=new V(1,0,0).applyQuaternion(o.parent.getWorldQuaternion(new T.Quaternion()).invert());
@@ -184,9 +192,19 @@ function follow(dt,moving){
  avatar.position.y+=jump+.0027*passing*passing+.00075*breathe+.0026*stretch-.046*(1-Math.cos(squat))-.0017*softLand;
  const sway=.0028*swing+.0019*shift;
  avatar.position.x+=Math.cos(yaw)*sway;avatar.position.z-=Math.sin(yaw)*sway;
- shadow.position.copy(p);shadow.position.y+=.002;shadow.material.opacity=clamp(1-jump*9,0,1);
+ shadow.position.copy(p);shadow.position.y+=galleryMode?.00055:.002;shadow.material.opacity=clamp(1-jump*9,0,1);
  if(galleryMode){
   avatar.position.y+=sprint*.002*passing*passing
+  if(!jump&&!haul&&soles.size){
+   avatar.updateMatrixWorld(true);
+   let lowest=Infinity;
+   for(const {o,i} of soles.values()){
+    o.getVertexPosition(i,probe).applyMatrix4(o.matrixWorld);
+    lowest=Math.min(lowest,probe.y)
+   }
+   avatar.position.y+=clamp(p.y-lowest,-.008,.006);
+   shadow.position.x=avatar.position.x;shadow.position.z=avatar.position.z
+  }
   return
  }
  if(!art)orbit(dt);
@@ -204,7 +222,7 @@ function resize(){
  camera.aspect=a;
  camera.fov=a<1?70:55;
  camera.updateProjectionMatrix();
- r.setPixelRatio(Math.min(Math.max(devicePixelRatio,matchMedia("(pointer:coarse)").matches?1:1.5),1.6,Math.max(.85,Math.sqrt(1800000/(innerWidth*innerHeight)))));r.setSize(innerWidth,innerHeight);
+ r.setPixelRatio(Math.min(Math.max(devicePixelRatio,1),1.4,Math.max(.66,Math.sqrt(1320000/(innerWidth*innerHeight)))));r.setSize(innerWidth,innerHeight);
 }
 onresize=resize;resize();
 const grain=document.createElement('canvas');grain.width=512;grain.height=128;
@@ -1653,8 +1671,8 @@ function loop(){update(Math.min(.05,clock.getDelta()));render();requestAnimation
 const loader=new GLTFLoader(),progress={};
 function load(name){
  if(window.models)return loader.parseAsync(window.models[name],'');
- return loader.loadAsync('./assets/'+name+'.glb'+(name==='attic'?'?v=attic27':''),e=>{
-  progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/28227328*100))+'%';
+ return loader.loadAsync('./assets/'+name+'.glb'+(name==='attic'?'?v=ground30':''),e=>{
+  progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/16678652*100))+'%';
  });
 }
 let onStairs=false,gait=0,inspectBend=0;
@@ -1683,7 +1701,7 @@ if(!galleryMode)$('quest').onclick=e=>{if(!e.target.closest('button'))route()}
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
  const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=studio26';document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
- Promise.all([import('./museum.js?v=29'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=30'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
