@@ -1,7 +1,8 @@
+import {mountHud} from './hud.js?v=29'
 import {surfaces} from './surface.js?v=27'
 import * as T from 'three'
-import {story} from './studio.js?v=27'
-import {daylight} from './daylight.js?v=sun19'
+import {story} from './studio.js?v=29'
+import {daylight} from './daylight.js?v=29'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
 
@@ -130,10 +131,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  ui.innerHTML=`<style>
  #gallery{position:fixed;inset:0;pointer-events:none;z-index:50;text-shadow:0 2px 6px #221409;background:linear-gradient(#150f096b,transparent 21%,transparent 79%,#130e0999)}
  #gallery button{pointer-events:auto;color:#fff1cc;font:inherit;cursor:pointer}
- #gallery header{display:flex;align-items:center;gap:1em;padding:3vh 4vw}
- #gallery strong{margin-right:auto;font:24px KaiTi,serif;letter-spacing:.12em}
  #gallery footer{position:absolute;bottom:5%;width:100%;text-align:center}
- #gallery select{background:#412d21dd;color:#ffebc3;font:inherit;padding:.3em;pointer-events:auto;border:1px solid #bf9864}
  #gallery output{display:block}
  #gallery footer button{background:#422816dc;border:1px solid #ebc48e;padding:.28em 1em}
  #gallery aside{display:none}
@@ -141,25 +139,17 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  .clockbar label{position:absolute;top:calc(100% + 6px);background:#27190cad;color:#ffeac3;padding:5px 10px;font-size:14px;white-space:nowrap;pointer-events:auto}
  .clockbar input{accent-color:#ecc57f;vertical-align:middle;width:116px}
  #gallery button{touch-action:none}
- #gallery footer small{background:#211407aa;padding:5px 12px;border-radius:3px;font-size:clamp(10px,1.35vw,14px)}
  #gallery footer output:not(:empty){margin:0 auto 9px;color:#fff1cc;background:#27190cbd;padding:6px 12px;width:fit-content;border-block:1px solid #ebc48e99}
  @media(max-width:640px){.clockbar svg{display:none}}
- @media(max-width:510px){#gallery .clockbar button{padding:4px 6px!important;font-size:12px!important}#gallery footer small{display:none}}
  #gallery .clockbar button{font-size:14px;padding:5px 10px;background:#27190cad;border:1px solid #edcb8c80;border-radius:3px;display:flex;gap:5px;align-items:center;justify-content:center}
  .clockbar svg{width:16px;height:16px}
  #gallery .clockbar button:hover{border-color:#ffe1ab}
  #gallery .clockbar [aria-pressed=true]{background:#ffe3a7;color:#3e2613;text-shadow:none}
- @media(max-width:560px){#gallery strong{font-size:16px}#gallery header{font-size:14px;gap:8px}}
  @media(pointer:coarse){#gallery aside{display:grid;position:absolute;bottom:5%;left:4%;grid-template-columns:repeat(3,42px)}#gallery aside button{background:#27190caa;padding:8px}#gallery small{display:none}#gallery footer{text-align:right;padding-right:5%}}
- </style><header><strong>未完成博物馆</strong><select aria-label="选择展厅">${rooms.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select><button>回到阁楼</button></header><footer><output>正在打开博物馆…</output><button hidden></button><small hidden>WASD 移动　·　拖动环顾　·　靠近门或楼梯换馆</small></footer><aside><i></i><button data-k="w">↑</button><i></i><button data-k="a">←</button><button data-k="s">↓</button><button data-k="d">→</button></aside>`
+ </style><footer><output>正在打开博物馆…</output><button hidden></button></footer><aside><i></i><button data-k="w">↑</button><i></i><button data-k="a">←</button><button data-k="s">↓</button><button data-k="d">→</button></aside>`
  ui.id='gallery'
  const lights=daylight(world,ui,pos)
- ui.querySelector('small').textContent='WASD 移动　·　拖动环顾　·　Shift 跑步　·　空格跳跃 / 攀爬　·　V 视角　·　Q 近看　·　F 手电　·　E 互动'
- const $=s=>ui.querySelector(s),hint=$('output'),go=$('footer button'),select=$('select')
- $('header button').onclick=()=>location.assign('?attic')
- const rescue=document.createElement('button')
- rescue.className='rescue';rescue.textContent='回到入口 · R';rescue.title='保留当前进度，回到本馆入口'
- select.after(rescue)
+ const $=s=>ui.querySelector(s),hint=$('output'),go=$('footer button')
  const collision=await surfaces()
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  const [model,grid]=await Promise.all([loader.loadAsync('./assets/museum.glb?v=27',e=>hint.textContent='正在打开博物馆　'+Math.floor(e.loaded/96667196*100)+'%'),fetch('./assets/floor.bin').then(r=>r.arrayBuffer()).then(b=>new Uint8Array(b))])
@@ -193,7 +183,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   view=(view+1)%3;$('.view').lastChild.textContent=views[view];$('.view').blur();lift=0
   if(view!==1)tilt=Math.max(tilt,-.32)
  }
- $('.view').title='V 或 F5 切换视角'
+ $('.view').title='切换视角'
  $('.run').onclick=()=>{running=!running;$('.run').setAttribute('aria-pressed',String(running));$('.run').blur()}
  lights.hop.onpointerdown=e=>{lights.hop.setPointerCapture(e.pointerId);queued=true;keys.add(' ')}
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
@@ -201,9 +191,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  function enter(i){
   crossing=null;path=[];zoom=false
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
-  go.hidden=true;keys.clear();select.blur();drag=null
+  go.hidden=true;keys.clear();drag=null
   history.replaceState(null,'','#'+i)
-  room=i;select.value=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0;select.blur()
+  room=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0
   chapter.enter(i)
   safeFoot=[x,z]
  }
@@ -214,14 +204,15 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   drag=null;running=false;$('.run').setAttribute('aria-pressed','false')
   document.activeElement.blur();enter(room)
  }
- rescue.onclick=home
- select.onchange=()=>enter(Number(select.value))
+ const menuPanel=mountHud(ui,{
+  onOpen(){keys.clear();drag=pressed=null;path=[];queued=false},
+  choose:chapter.choose,exit:home,attic:()=>location.assign('?attic')
+ })
  go.onclick=()=>{if(!go.hidden&&!crossing)crossing={to:destination,time:0}}
- hint.textContent='';$('small').hidden=false
+ hint.textContent=''
  window.onkeydown=e=>{
-  if(document.getElementById('visits'))return
+  if(menuPanel.open||document.getElementById('visits'))return
   if(e.code==='KeyR'&&!e.repeat){home();return}
-  if(e.target===select)return
   if(e.code==='Space'||e.code==='F5')e.preventDefault()
   if(e.repeat)return
   if(chapter.key(e))return
@@ -355,6 +346,10 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   ;[x,z]=safeFoot
  }
  return dt=>{
+ if(menuPanel.open){
+  lights.update(room,pos(x,z,height(x,z)),angle,tilt,camera,view===1,false,false,false,dt)
+  return world
+ }
  if(chapter.paused)return world
  if(crossing){
   keys.clear();path=[]
@@ -441,12 +436,12 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const beam=lights.lit?new V(Math.sin(angle),-Math.tan(tilt),-Math.cos(angle)).normalize():null
  pose(dt,moving,point,face,air,progress,steps(x,z)&&moving&&floor>rooms[room][2]+.02,{run,grip,beam,climbing:mantle&&progress<.36?(climbY-mantle.start):0})
  avatar.visible=view!==1&&!zoom&&!chapter.shooting;shadow.visible=avatar.visible
- const message=mantle&&!mantle.pull&&!mantle.auto?'W 翻上　·　A / D 横移　·　松开空格或按 S 落下':near&&!air?'轻按空格翻上　·　按住空格悬挂':''
+ const message=mantle&&!mantle.pull&&!mantle.auto?'悬挂中':''
  if(hint.textContent!==message)hint.textContent=message
  const [gx,gz,next]=passages[room].reduce((a,b)=>Math.hypot(a[0]-x,a[1]-z)<Math.hypot(b[0]-x,b[1]-z)?a:b);destination=next;go.hidden=Math.hypot(gx-x,gz-z)>32;
  if(air||mantle||room===4&&(floor<-.395||z<441)||room===3&&next===4&&floor<.28)go.hidden=true
  animateDoors(room,next,!go.hidden,dt)
- go.textContent='E　前往'+rooms[next][0];$('small').hidden=!go.hidden||!!message
+ go.textContent='前往'+rooms[next][0]
  const target=pos(x,z,floor+.052+air),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
  if(chapter.shooting){
   const raise=Math.min(.25,Math.max(0,.34-target.y))
@@ -484,7 +479,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  camera.updateProjectionMatrix()
  lights.update(room,point.clone().addScaledVector(new V(0,1,0),air),angle,tilt,camera,view===1,mantle,moving,run,dt)
  if(chapter.guide(dt,room,x,z,floor,!air&&!mantle,!go.hidden)){
-  hint.textContent='';$('small').hidden=true
+  hint.textContent=''
  }
  return world
  }

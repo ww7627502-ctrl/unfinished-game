@@ -1,3 +1,4 @@
+import {mountHud} from './hud.js?v=29'
 import {pick} from './visits.js?v=studio26'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
@@ -906,7 +907,7 @@ function finishPage(){
  art=null;pencil.position.copy(tipRest);pencil.quaternion.identity();clearKeys();pencilSound(0);
  $('pad').hidden=true;$('hud').style.display='block';shadow.rotation.x=-Math.PI/2;
  if(issued){advance(7);say('收好门票，沿木梯下去。')}else if(done||phase===6){advance(6);say('拓印收好了。回画本可以继续盖章。')}
- else{stopTalk();say('再按 E 可以拿起笔。')}
+ else{stopTalk();say('随时可以再拿起笔。')}
  routeKey='';near=null;guide=true;paperState();save()
 }
 function work(dt){
@@ -921,7 +922,7 @@ function work(dt){
  const down=ease(clock,.67,1.21)*(1-take),bound=Math.sin(leap*Math.PI);
  const writing=t>2.54&&!d.complete&&!out;
  if(writing){
-  $('gesture').textContent=matchMedia('(pointer:coarse)').matches?'按住圆圈或来回涂':'按住圆圈来回涂　·　长按空格也可以';
+  $('gesture').textContent=matchMedia('(pointer:coarse)').matches?'按住圆圈或来回涂':'按住圆圈来回涂';
   const keysDown=keys.space||keys.e;
   if(keysDown){
    const n=d.points.findIndex(v=>v<85);d.aim.set(126+n*224+Math.sin(t*11)*58,134+Math.cos(t*8)*42)
@@ -1013,7 +1014,7 @@ function toolChoices(d){
   const g=cv.getContext('2d');g.translate(72,72);g.scale(.94,.94);
   if(text==='留一格空白'){g.strokeStyle='#6a4b39';g.lineWidth=4;g.setLineDash([10,7]);g.beginPath();g.arc(0,0,51,0,7);g.stroke()}
   else motif(g,d.index===2?2:1-i);
-  b.append(cv,document.createTextNode(text));b.title=(i+1)+'　'+text;b.onclick=()=>pressSeal(i);tools.append(b)
+  b.append(cv,document.createTextNode(text));b.title=text;b.onclick=()=>pressSeal(i);tools.append(b)
  });
  $('gesture').textContent=d.index===2?'最后一格，贴上去吗？':'照着铅笔印，从左往右盖';
 }
@@ -1125,7 +1126,7 @@ function interact(handled=false){if(action||art)return;
  case 6:return ladder();
  case 7:if(phase<8)return message('门上的小缝','缝刚好能塞进一张纸。旁边写着“凭票入场”。','继续找',()=>guide=true);
  if(phase===9)return finish();
- if(chosen!=='门票')return say('点物品栏的门票，再按 E');
+ if(chosen!=='门票')return say('先选中物品栏里的门票。');
  return perform('send',1.03,()=>advance(9));
  case 8:return message('揉皱的纸团','“今天做恐龙。胶水挤多了，报纸一直粘手。尾巴明天再做。”');
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
@@ -1150,14 +1151,14 @@ for(let i=0;i<370;i++){pc.fillStyle='#602b1419';pc.fillRect(Math.random()*380,Ma
 document.documentElement.style.setProperty('--fiber','url('+paper.toDataURL()+')');
 const objects=[
  ['恐龙草图','纸箱里还留着那些没做完的东西。','M10 22L83 11 91 65 18 78Z M19 30L78 21 83 55 24 64Z M27 60L41 40 53 50 64 36 80 55'],
- ['旧纸箱','绕过高背椅，在箱沿按空格爬上去，再按 E 找纸星星。','M18 34L56 22 85 32 47 49Z M18 34L7 46 34 62 47 49 58 60 95 45 85 32 M18 53L19 69 48 84 83 69 85 50 M48 53V84 M20 34L14 23 30 20 M72 26L85 19 85 31 M34 39L26 14 34 11 44 36 M46 37L51 13 72 17 68 36 M58 27L63 23 68 30'],
+ ['旧纸箱','绕过高背椅，爬上箱沿，再找纸星星。','M18 34L56 22 85 32 47 49Z M18 34L7 46 34 62 47 49 58 60 95 45 85 32 M18 53L19 69 48 84 83 69 85 50 M48 53V84 M20 34L14 23 30 20 M72 26L85 19 85 31 M34 39L26 14 34 11 44 36 M46 37L51 13 72 17 68 36 M58 27L63 23 68 30'],
  ['木梯','回到书桌前，爬上靠在桌边的小木梯。','M14 72L44 7 49 9 19 75Z M54 80L76 14 81 16 59 83Z M43 17L74 23 73 27 41 21Z M36 32L69 38 68 42 34 36Z M30 45L64 51 63 55 28 49Z M23 60L59 66 58 70 21 64Z'],
  ['画本','翻开桌上摊着的画本，看看那页凹印。','M8 25Q31 13 50 28Q66 16 89 20L94 66Q69 63 51 75Q29 64 6 72Z M50 28L51 75 M10 66Q25 60 46 68 M55 68Q70 57 89 61 M16 34Q28 27 43 34 M17 42L34 41 M59 52L70 34 82 50Z'],
  ['台灯','绕过水彩盒，走上灯座，按下小开关。','M48 20L76 13 81 19 61 66 M56 65L74 21 54 27 M39 21Q31 13 21 29L13 38 48 54 49 31Z M14 39Q21 47 47 54 M21 44Q19 57 35 49 M42 66Q59 60 78 67L82 74Q59 81 38 73Z M24 56L19 65 M10 47L4 50 M36 61L36 69'],
- ['铅笔','拿笔跳上书页，按住拖动涂出三个图案。也可以按住空格。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
+ ['铅笔','拿笔跳上书页，按住拖动涂出三个图案。','M11 76L21 54 76 9 89 23 32 68Z M21 54L32 68 M26 60L81 15 M16 66L21 72 M70 14L83 28 M38 73Q57 61 77 60 M49 78L80 68'],
  ['门票','先盖纸箱和铅笔。最后一格，可以贴星星，也可以留白。','M8 28L87 18 93 66 14 75Z M8 28L52 52 87 18 M14 75L41 45 M93 66L63 43 M52 40L55 46 63 46 57 51 59 59 52 55 46 59 47 51 41 46 49 46Z'],
  ['纸星星','收好票，从刚才的木梯下去。','M49 6L61 33 92 35 68 55 74 82 49 67 22 81 29 53 7 32 38 31Z M49 6L49 47 92 35 M22 81L49 47 74 82 M7 32L49 47'],
- ['小门','在小门前选中门票，按 E 投入检票口。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
+ ['小门','在小门前选中门票，投入检票口。','M21 80L21 34Q24 5 51 7Q78 8 80 36L80 80Z M28 79V37Q29 15 50 14Q73 16 73 37V79 M41 17V79 M55 15V79 M27 41H45L42 46H27 M27 63H45L42 68H27 M65 45C53 45 58 63 65 59C72 56 72 45 65 45Z']
 ];
 function drawing(i){
  if(i===0)return '<img alt="纸恐龙的设计稿" src="'+sketchURL+'">';
@@ -1179,7 +1180,7 @@ function bag(){
   b.onclick=()=>{
    if(action||art||!active||modal||haul||film||climb)return;
    chosen=chosen===name?'':name;bag();tone(432);
-   say(!chosen?'已放回':phase===6?'回到画本，按 E 使用'+name:phase===8?'靠近小门，按 E 使用门票':phase===7?'带着门票下木梯':'画本里原来夹着这颗星星。')
+   say(!chosen?'已放回':phase===6?'回到画本，使用'+name:phase===8?'靠近小门，投入门票':phase===7?'带着门票下木梯':'画本里原来夹着这颗星星。')
   };
   $('bag').append(b);if(name&&!chosen)rustle(b,[{opacity:.35,transform:'translateY(-10px) scale(.73)'},{opacity:1,transform:'none'}],320)
  }
@@ -1206,7 +1207,7 @@ function journal(){if(action||art)return;
   b.innerHTML=drawing(i)+'<span>'+(b.disabled?'？':name)+'</span>';b.onclick=()=>{tone(392);select(i)};left.append(b)
  });
  $('more').textContent=(extras?'关闭额外探索':'开启额外探索')+'　'+[8,9,10,11,12,13,14].filter(i=>seen.includes(i)).length+' / 7';
- $('more').onclick=()=>{extras=!extras;$('next').click();say(extras?'转向纸团、木箱、颜料或草稿，按 E 查看。':'只显示当前任务。')};
+ $('more').onclick=()=>{extras=!extras;$('next').click();say(extras?'转向纸团、木箱、颜料或草稿，就能查看。':'只显示当前任务。')};
  select(current)
 }
 $('fold').onclick=()=>$('next').click();
@@ -1216,6 +1217,7 @@ $('settings').onclick=()=>message('声音与操作','M 选择展馆，G 在馆�
 function leap(){if(action||art)return;if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
+ if(menuPanel?.open)return
  if(document.getElementById('visits'))return
  if(e.code==='KeyM'&&active&&!modal&&!e.repeat){outings(perched);return}
  if(looking)return boxKey(e);if(e.repeat||action)return;if(art?.sealing){if(e.code==='Escape')leavePage();else if(/^Digit[12]$/.test(e.code))pressSeal(+e.key-1);return}if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
@@ -1370,6 +1372,7 @@ function addSlot(){
 
 
 function update(dt){
+ if(menuPanel?.open)return;
  if(looking){lookTick(dt);return}
  if(action){handAct(dt);return}
  if(art){work(dt);return}
@@ -1436,13 +1439,9 @@ function update(dt){
   }
   $('chapter').textContent=phase===1?'阁楼　·　旧纸箱':phase===9?'阁楼　·　展馆入口':'阁楼　·　自制入场券';
   $('goal').textContent=goal();
-  $('help').textContent=perched?'空格跳下箱子':auto?'带路中 · 点击停止':arrived?'按 E 或点下方提示':'点这里带路  /  F';
+  if(auto)$('goal').textContent='带路中 · 点击停止'
   $('prompt').style.display=near==null?'none':'block';
-  if(near!=null)$('prompt').textContent=near===15?'空格　跳下纸箱':near===1?(perched?'E　选展馆':'空格　攀上纸箱'):(near===id?'E　':'额外发现 · E　')+(near===7?(phase===9?'选展馆':chosen==='门票'?'把票投入检票口':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name);
-  if(near!=null&&matchMedia('(pointer:coarse),(max-width:700px)').matches){
-   $('prompt').textContent=$('prompt').textContent.replace(/^(空格|E)　/,'');
-   $('help').textContent='点击右下角提示'
-  }
+  if(near!=null)$('prompt').textContent=near===15?'跳下纸箱':near===1?(perched?'选展馆':'攀上纸箱'):near===7?(phase===9?'选展馆':chosen==='门票'?'把票投入检票口':'选择门票'):near===3&&phase===6?'继续盖章':pts[near].name;
   const loc=new V(target.x,target.y,target.z).project(camera);
   $('pin').hidden=perched||phase===9||id===4&&arrived||loc.z>1||loc.z<0||Math.abs(loc.x)>.97||Math.abs(loc.y)>.94;
   $('pin').style.left=(50+loc.x*50)+'%';$('pin').style.top=(50-loc.y*50)+'%';
@@ -1674,10 +1673,17 @@ function galleryHands({grip,beam,reachTo,amount}){
  }
 }
 const galleryMode=new URLSearchParams(location.search).has('museum');
+const menuPanel=galleryMode?null:mountHud($('hud'),{
+ onOpen(){clearKeys();auto=false;drag=null;tapOrigin=null},
+ choose:()=>outings(perched),exit:pause,
+ voice(toggle){if(toggle)switchVoice();return voiceOn},
+ sound(toggle){if(toggle){muted=!muted;tone(440)}return !muted}
+})
+if(!galleryMode)$('quest').onclick=e=>{if(!e.target.closest('button'))route()}
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=studio26';document.head.append(style)
- Promise.all([import('./museum.js?v=27'),load('hero')]).then(async ([module,h])=>{
+ const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=studio26';document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
+ Promise.all([import('./museum.js?v=29'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

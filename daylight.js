@@ -62,7 +62,7 @@ export function daylight(world,ui,pos){
  })
  const bar=document.createElement('div')
  bar.className='clockbar'
- bar.innerHTML='<button class="time" title="切换清晨、正午、黄昏、夜晚或当地时间"></button><button class="torch" aria-pressed="false">手电 F</button><button class="hop">跳跃</button>'
+ bar.innerHTML='<button class="time" title="切换清晨、正午、黄昏、夜晚或当地时间"></button><button class="torch" aria-pressed="false">手电</button><button class="hop">跳跃</button>'
  ui.append(bar)
  const [clock,button,hop]=bar.children
  bar.insertAdjacentHTML('beforeend','<button class="run" aria-pressed="false">跑步</button><button class="view">背后</button><label hidden>光束 <input aria-label="手电光束宽度" type="range" min="10" max="42" value="21"> <span></span></label>')
@@ -76,7 +76,7 @@ export function daylight(world,ui,pos){
  for(const [name,d] of Object.entries(icons)){
   bar.querySelector('.'+name).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="'+d+'"/></svg>')
  }
- label.title='滚轮或 [ ] 键调节光束，聚光照得更远'
+ label.title='调节光束，聚光照得更远'
  function adjust(step=0){
   range.value=Number(range.value)+step
   torch.angle=T.MathUtils.degToRad(Number(range.value))

@@ -1,0 +1,118 @@
+/* A single sheet of controls for both scales of the museum. */
+:root{
+ --ink-type:STKaiti,KaiTi,"Kaiti SC","Songti SC",serif;
+ --gutter:max(3vw,16px,env(safe-area-inset-left));
+ --rim:max(3.5vh,16px,env(safe-area-inset-top));
+ --cream:#fff1d1;
+ --amber:#f5ce8b;
+ --shadow:0 1px 4px #170d0c,0 0 16px #23120ca8;
+}
+body :is(#hud,#gallery){
+ background:radial-gradient(ellipse 540px 165px at left top,#1c1322bf,transparent),linear-gradient(#130d1866,transparent 18%,transparent 82%,#180e1b52)
+}
+#hud #tools,#hud #outings,#hud #controls,#hud #bag button:disabled,#gallery footer small,
+#gallery .thread.objective img,#gallery .thread.objective i,#hud #help,#hud #quest:before,#hud #goal:after{display:none}
+#hud #quest,#gallery button.thread.objective{
+ position:absolute;inset:var(--rim) auto auto var(--gutter);padding:0 0 0 49px;display:flex;flex-direction:column;justify-content:center;align-items:start;
+ min-height:48px;width:max-content;max-width:calc(100vw - 2 * var(--gutter) - 108px);
+ font:normal 16px/1.4 var(--ink-type);color:var(--cream);text-align:left;letter-spacing:.05em;
+ background:none;box-shadow:none;outline:none;transform:none;border:0;text-shadow:var(--shadow);
+ pointer-events:auto;cursor:pointer
+}
+#gallery.taking button.thread.objective{display:none}
+:is(#hud,#gallery) .objective:after{
+ content:"";position:absolute;left:0;top:50%;width:37px;height:43px;transform:translateY(-50%);
+ background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 48'%3E%3Cg fill='none' stroke='%23f6ce86' stroke-width='1.2'%3E%3Ccircle cx='20' cy='24' r='15.5' stroke-dasharray='20 4.35' transform='rotate(8 20 24)'/%3E%3Cpath d='M20 2L24 20L38 24L24 28L20 46L16 28L2 24L16 20Z' fill='%23342219'/%3E%3Cpath d='M20 3V24L24 20ZM20 45V24L16 28ZM3 24H20L16 20ZM37 24H20L24 28Z' fill='%23ffe6ab'/%3E%3C/g%3E%3C/svg%3E");
+ filter:drop-shadow(0 2px 3px #210c06aa);transition:rotate .3s;transform-origin:50% 0
+}
+#hud #chapter,#gallery button.thread.objective b{
+ display:block;padding:0;margin:0 0 2px;color:var(--amber);font:normal 14px/1.4 var(--ink-type);letter-spacing:.12em;text-shadow:var(--shadow)
+}
+#hud #goal,#gallery button.thread.objective em{
+ display:block;padding:0;max-width:100%;color:var(--cream);font:normal clamp(17px,1.44vw,22px)/1.42 var(--ink-type);letter-spacing:.045em;transform:none;text-shadow:var(--shadow)
+}
+#hud #quest:hover #goal,#gallery button.thread.objective:hover em{color:var(--amber)}
+#hud #quest:has(:focus-visible),#gallery button.thread.objective:focus-visible{outline:1px solid var(--amber);outline-offset:5px}
+:is(#hud,#gallery) .inkTools{display:flex;position:absolute;top:var(--rim);right:var(--gutter);gap:10px}
+body :is(#hud,#gallery) .inkTools button{
+ position:static;display:grid;place-items:center;width:42px;height:42px;padding:0;
+ color:var(--cream);border:1px solid #f3d19d99;background:#271d1bbb;backdrop-filter:blur(5px);border-radius:50%;
+ box-shadow:inset 0 0 0 3px #2c21198c,0 2px 6px #180e1124;pointer-events:auto
+}
+body :is(#hud,#gallery) .inkTools button:hover{color:#3f2b20;background:#f7e6c3}
+#gallery.reading .inkTools,#gallery.reading .hop,#gallery.taking .hop{display:none}
+#hud #bag{bottom:max(4%,24px);left:var(--gutter)}
+#hud #bag button:not(:disabled){text-shadow:none}
+#hud #prompt,#gallery footer button,#gallery .cue button{
+ padding:7px 20px;border:1px solid #cda87399;background:#281d19da;color:var(--cream);font:16px/1.5 var(--ink-type);
+ border-radius:28px;letter-spacing:.07em;box-shadow:0 3px 10px #160e0b38;text-shadow:none
+}
+#hud #prompt,#gallery footer button,#gallery .cue button.primary,#gallery .cue button:hover{
+ background:var(--fiber),linear-gradient(100deg,#efd4a1,#fff2d0,#f3daaa);color:#472d1b;border-color:#ac7e47;text-shadow:none
+}
+#gallery .cue button.selected{background:#345957;color:var(--cream)}
+#hud #prompt,#gallery footer,#gallery:not(.reading) .cue{bottom:max(5vh,26px,env(safe-area-inset-bottom))}
+#gallery footer{text-align:center;padding:0}
+#gallery .cue p,#hud #intro,body #spoken:not([hidden]){
+ color:var(--cream);font:clamp(16px,1.45vw,21px)/1.5 var(--ink-type);letter-spacing:.03em;text-shadow:var(--shadow);
+ background:linear-gradient(90deg,transparent,#1b1311a6 12%,#1b1311a6 88%,transparent);padding:5px 34px;white-space:normal
+}
+#hud #intro:empty{display:none}
+#hud #intro{width:max-content;max-width:88vw;bottom:18%}
+#gallery .cue p{margin-bottom:6px}
+#gallery .cue button{margin:3px;padding:6px 14px}
+#gallery .hop{display:none}
+body :is(#hud,#gallery) dialog.inkMenu{
+ pointer-events:auto;text-align:left;position:fixed;inset:0;margin:auto;width:min(354px,90vw);max-height:88dvh;
+ padding:21px 25px;color:#482f22;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+ font:17px/1.55 var(--ink-type);letter-spacing:.05em;text-shadow:none;border:1px solid #ac7946;
+ outline:1px solid #ae793f80;outline-offset:-7px;border-radius:6px;
+ background:var(--fiber),linear-gradient(110deg,#eed4aa,#fff0d1 57%,#f3d8a9);box-shadow:0 14px 64px #12090866
+}
+.inkMenu::backdrop{background:#160f18a8;backdrop-filter:blur(4px)}
+.inkHead,.inkMenu dl div{display:flex;align-items:center;justify-content:space-between}
+.inkHead{font-size:22px;letter-spacing:.14em;border-bottom:1px solid #93603c60;padding-bottom:10px;margin-bottom:12px}
+body :is(#hud,#gallery) dialog.inkMenu button{
+ color:#513623;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:7px 5px;gap:6px;
+ font:16px/1.45 var(--ink-type);text-shadow:none;letter-spacing:.035em;background:#fff5d966;border:1px solid #aa764866;border-radius:5px
+}
+body :is(#hud,#gallery) dialog.inkMenu .inkHead button{background:none;border:0;padding:5px}
+.inkActions,.inkSettings,#gallery dialog.inkMenu .clockbar{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;position:static;margin:7px 0}
+#gallery dialog.inkMenu .clockbar{grid-column:1/-1;margin:0}
+#gallery dialog.inkMenu .clockbar label{grid-column:1/-1;position:static;background:none;color:#56391c;padding:2px 0;display:flex;align-items:center;justify-content:space-between}
+#gallery .inkMenu input{accent-color:#456965;touch-action:none}
+#gallery .inkActions button:last-child{grid-column:1/-1}
+.inkMenu details{margin:14px 0;border-block:1px solid #93603c50;font-size:15px}
+.inkMenu summary{cursor:pointer;padding:9px 0;color:#355957}
+.inkMenu dl{margin:0 0 10px}
+.inkMenu dd{margin:0;color:#845633}
+body :is(#hud,#gallery) dialog.inkMenu :is(button[aria-pressed=true],button:hover,button.resumeGame){color:#fff3d8;background:#395c58}
+body :is(#hud,#gallery) dialog.inkMenu button.resumeGame{width:100%}
+@media(max-width:760px),(pointer:coarse){
+ #hud #quest,#gallery button.thread.objective{padding-left:34px;min-height:40px;max-width:calc(100vw - 2 * var(--gutter) - 90px)}
+ :is(#hud,#gallery) .objective:after{width:26px}
+ #hud #goal,#gallery button.thread.objective em{font-size:15px}
+ #hud #chapter,#gallery button.thread.objective b{font-size:12px;letter-spacing:.04em}
+ :is(#hud,#gallery) .inkTools{gap:6px}
+ body :is(#hud,#gallery) .inkTools button{width:37px;height:37px}
+ #hud #bag{top:calc(var(--rim) + 75px);bottom:auto}
+}
+@media(pointer:coarse){
+ #gallery:not(.reading):not(.taking) .hop,#hud #touch #jump{
+  display:grid;place-items:center;position:absolute;bottom:18px;right:18px;width:48px;height:48px;color:var(--cream);background:#25191199;border-radius:50%;font-size:15px
+ }
+ #hud #touch #jump{position:fixed}
+ #gallery .hop svg{display:none}
+ #gallery aside,#hud #touch{left:14px;bottom:16px;gap:3px;grid-template-columns:repeat(3,40px)}
+ #gallery aside button,#hud #touch button{height:40px;background:#25191199;border-radius:50%;color:var(--cream);padding:0}
+ #gallery:not(.reading) .cue,#gallery footer,#hud #prompt,body:has(#spoken:not([hidden])) #hud #prompt{bottom:108px}
+
+ #hud #intro{bottom:45%}
+ body:has(#hud[style*="block"]) #spoken:not([hidden]){bottom:164px;font-size:15px;padding:5px 18px}
+}
+@media(max-height:500px){
+ #gallery .cue button{font-size:14px;padding:4px 12px}
+ #gallery .cue p{font-size:14px;margin-bottom:3px}
+ #hud #bag{top:calc(var(--rim) + 58px);bottom:auto}
+}
+

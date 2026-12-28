@@ -150,11 +150,11 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
   ui.classList.add('reading');buttons.replaceChildren();foley('leaf')
   if(stage===0){
    strip.visible=true;cue.textContent='左右拖动纸恐龙，看看没涂颜色的那一面。'
-   button('A　向左转',()=>turn(-1));button('E　记住图案',remember,true);button('向右转　D',()=>turn(1))
+   button('向左转',()=>turn(-1));button('记住图案',remember,true);button('向右转',()=>turn(1))
   }else if(stage===1){
    cue.textContent='按暗号点盒身上的图案，敲四下。'
    for(const pad of pads)pad.visible=true
-   names.forEach((name,i)=>button((i+1)+'　'+name,()=>knock(i)))
+   names.forEach((name,i)=>button(name,()=>knock(i)))
    button('看暗号',hint)
   }else if(stage===2){
    getBoard();paint()
@@ -162,7 +162,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
    if(order.every((p,i)=>p===i))solved()
   }else{
    cue.textContent='把星星拖到背上的投币口，或者留到下次。'
-   button('1　存进去',()=>choose(0),true);button('2　留到下次',()=>choose(1))
+   button('存进去',()=>choose(0),true);button('留到下次',()=>choose(1))
   }
   if(!mode.after)button('先放下',()=>leave())
  }
@@ -173,7 +173,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
  }
  function hint(){
   const m=mode
-  if(m.k===1){cue.textContent=tune+'　（按 1、2、3 敲击）';m.hint=true}
+  if(m.k===1){cue.textContent=tune;m.hint=true}
   if(m.k===2){m.hint=!m.hint;paint()}
  }
  function knock(n){
@@ -193,7 +193,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
  function paint(){
   const m=mode
   tiles.paint(order,m.cursor,m.selected,m.hint,false);board.material.map.needsUpdate=true
-  cue.textContent=(m.hint?'绿色边框表示位置正确。':'')+(m.selected<0?'拖动交换画纸，或用方向键和 E 选两块。':'再选一块互换。按 E 或点同一块放回。')
+  cue.textContent=(m.hint?'绿色边框表示位置正确。':'')+(m.selected<0?'拖动画纸，或点两块交换位置。':'再选一块互换。点同一块放回。')
  }
  function shuffle(){
   do{
@@ -330,7 +330,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
   }
   if(m.after&&(m.after-=dt)<=0){
    spin.rotation.z=0
-   leave([null,'怪兽盒在工作台旁边，红色的那只。','找到桌上的空位，把画纸铺开。','把星星带回纸恐龙身边。','手工馆回忆已收录。按 J 翻看那张旧画。'][stage])
+   leave([null,'怪兽盒在工作台旁边，红色的那只。','找到桌上的空位，把画纸铺开。','把星星带回纸恐龙身边。','手工馆回忆已收录。打开随身本翻看那张旧画。'][stage])
   }
  }
  return {get objects(){

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {workshop} from './craft.js?v=studio26'
+import {workshop} from './craft.js?v=29'
 import {visits,key as slot,read,pick} from './visits.js?v=studio26'
 import {pieces} from './pieces.js?v=27'
 
@@ -19,8 +19,8 @@ export function story(args){
  let room=0,near=false,m=null,notice='',ttl=0,last='',goal=null,aim=null,menu=false,shot=false
  const $=q=>ui.querySelector(q)
  ui.insertAdjacentHTML('beforeend',`
- <button class="thread"><img alt=""><span><b></b><em></em><i>点击带路　G</i></span></button>
- <button class="journal">随身本　J</button>
+ <button class="thread"><img alt=""><span><b></b><em></em><i>点击带路</i></span></button>
+ <button class="journal">随身本</button>
  <button class="bearing" aria-label="带路"><svg viewBox="0 0 32 38" fill="#ffe69c" stroke="#683914"><path d="M16 1Q18 14 29 16Q18 18 16 31Q14 18 3 16Q14 14 16 1Z"/></svg></button>
  <div class="chapter" hidden></div><div class="photoFrame" hidden></div>
  <div class="cue"><p aria-live="polite"></p><div></div></div>
@@ -45,8 +45,8 @@ export function story(args){
   const img=$('.thread img')
   img.hidden=false;img.src=room===3&&s[3]===2?data.photo:'./assets/visit'+room+'.jpg'
   $('.thread b').textContent=visits[room][0]+'　·　'+visits[room][1]
-  $('.thread em').textContent=data.done[room]?'已留在馆里　·　G 再玩':shot?'拖动取景，按 E 拍照':room===3&&s[3]===2?'回到相册，放入照片':goal[5]
-  $('.thread i').textContent=data.done[room]?'点击选展馆　M':shot?'点击拍照':'点击带路　G'
+  $('.thread em').textContent=data.done[room]?'已留在馆里 · 选展馆':shot?'拖动取景，拍下照片':room===3&&s[3]===2?'回到相册，放入照片':goal[5]
+  $('.thread i').textContent=data.done[room]?'点击选展馆':shot?'点击拍照':'点击带路'
  }
  function enter(i){
   room=i;ttl=0;cue.textContent='';refresh()
@@ -77,7 +77,7 @@ export function story(args){
   if(shot)return snap()
   turn(...goal[4])
   if(near)return inspect()
-  if(!lead(goal,room===1?.32:-2))say(room===1?'从左边石阶上去，靠近木翼。':'对准星标靠近展品，遇到高台轻按空格。')
+  if(!lead(goal,room===1?.32:-2))say(room===1?'从左边石阶上去，靠近木翼。':'对准星标靠近展品，遇到高台可以攀爬。')
  }
  tag.onclick=()=>data.done[room]?choose():guideMe()
  pin.onclick=guideMe
@@ -102,21 +102,21 @@ export function story(args){
  }
  function controls(){
   const k=m.k;buttons.replaceChildren()
-  const ok=label=>button('E　'+label,act,true)
+  const ok=label=>button(label,act,true)
   if(k===0){cue.textContent='这张老街的画，大小刚好能做一张布景。';ok('取下布景')}
   if(k===1){
-   cue.textContent=s[0]===1?'把老街挂到两片幕布后面。':data.open>.91?'巷口亮起来了。原来这就是第一幕。':'向两边拖开幕布，或按 D。'
+   cue.textContent=s[0]===1?'把老街挂到两片幕布后面。':data.open>.91?'巷口亮起来了。原来这就是第一幕。':'向两边拖开幕布。'
    if(s[0]===1)ok('挂上布景')
-   else{button('A　合幕',()=>move(-1));ok(data.open>.91?'谢幕':'拉开');button('D　拉开',()=>move(1))}
+   else{button('合幕',()=>move(-1));ok(data.open>.91?'谢幕':'拉开')}
   }
   if(k===2){
-   cue.textContent=s[1]<3?'从靠近轴心的地方开始。点右边木翼，给空着的骨架铺布。':'上下拖动翅膀，或按 E 扇动。'
+   cue.textContent=s[1]<3?'从靠近轴心的地方开始。点右边木翼，给空着的骨架铺布。':'上下拖动翅膀，试试它能不能飞。'
    if(s[1])button('拆下一块',()=>{s[1]--;data.done[1]=false;save();controls()})
    ok(s[1]<3?'铺下一块布':'扇动木翼')
   }
   if(k===3){cue.textContent='「盒子是我自己做的。盖子有点紧，打开轻一点。」';ok('带上生日卡')}
   if(k===4){
-   cue.textContent=s[2]===3?'留给你的那一面，我终于涂上了颜色。':'选颜色，在盖子的星星里涂。也可以按空格填色。'
+   cue.textContent=s[2]===3?'留给你的那一面，我终于涂上了颜色。':'选颜色，在盖子的星星里涂。'
    if(s[2]!==3){
     ;['姜黄','朱红','湖绿'].forEach((name,i)=>button(name,()=>{m.color=i;controls()},i===m.color))
     button('填色',fill);button('擦掉',()=>{data.dots=[];props.paint();save()})
@@ -136,7 +136,7 @@ export function story(args){
   data.done[0]=data.open>=.92
   save();controls()
  }
- function reshoot(){s[3]=1;data.done[3]=false;save();close('边走边取景，按 E 拍下喜欢的角度。');turn(801,567,.43)}
+ function reshoot(){s[3]=1;data.done[3]=false;save();close('边走边取景，拍下喜欢的角度。');turn(801,567,.43)}
  function done(){
   data.done[room]=true;save();buttons.replaceChildren();m.end=1.9;cue.textContent=visits[room][3];tone(524)
  }
@@ -144,13 +144,13 @@ export function story(args){
   if(!m||m.end)return
   foley('leaf')
   switch(m.k){
-   case 0:s[0]=1;save();close('布景收好了。再按 G 去找那两片幕布。');break
+   case 0:s[0]=1;save();close('布景收好了。去找那两片幕布。');break
    case 1:if(s[0]===1){s[0]=2;save();controls()}else if(data.open<.92)move(1);else close();break
    case 2:if(s[1]<3){s[1]++;save();controls()}else{m.test=0;done()};break
-   case 3:s[2]=1;save();close('带上卡片，再按 G 去找墙角的白色礼盒。');break
+   case 3:s[2]=1;save();close('带上卡片，去找墙角的白色礼盒。');break
    case 4:
     if(s[2]===3){s[2]=1;data.done[2]=false;data.dots=[];props.paint();save();controls();return}
-    if(!data.dots.length){cue.textContent='先给星星涂一点颜色，或者按空格填色。';return}
+    if(!data.dots.length){cue.textContent='先给星星涂一点颜色。';return}
     s[2]=3;done();break
    case 5:if(s[3]!==2)reshoot();else{s[3]=3;done()};break
   }
@@ -196,7 +196,7 @@ export function story(args){
     pin.style.top=T.MathUtils.clamp(p.z>1?.5:.44-p.y*.5,.28,.74)*100+'%'
    }
   }
-  const label=shot?'E　拍照':near?'E　'+(room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal[6]):''
+  const label=shot?'拍照':near?(room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal[6]):''
   if(last!==label){
    buttons.replaceChildren();if(label)button(label,shot?snap:inspect,true)
    if(shot)button('放回相机',()=>{s[3]=data.photo?3:0;data.done[3]=!!data.photo;save();refresh()})
@@ -228,7 +228,7 @@ export function story(args){
   if(first&&props.hit(e,props.objects[k]))act()
   return true
  }
- return {enter,key,cinema,guide,pointer,get shooting(){return shot},get busy(){return !!m||craft.busy},get paused(){return menu||!book.hidden},
+ return {enter,choose,key,cinema,guide,pointer,get shooting(){return shot},get busy(){return !!m||craft.busy},get paused(){return menu||!book.hidden},
   touchExhibit(e){
    if(near&&!m&&!craft.busy&&props.hit(e,room===4?craft.objects:props.objects[index()]))inspect()
   }}
