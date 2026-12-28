@@ -1700,8 +1700,10 @@ const menuPanel=galleryMode?null:mountHud($('hud'),{
 if(!galleryMode)$('quest').onclick=e=>{if(!e.target.closest('button'))route()}
 if(galleryMode){
  $('cover').style.display='none';$('hud').style.display='none';
- const style=document.createElement('link');style.rel='stylesheet';style.href='./story.css?v=studio26';document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
- Promise.all([import('./museum.js?v=30'),load('hero')]).then(async ([module,h])=>{
+ for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
+  const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
+ }
+ Promise.all([import('./museum.js?v=31'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

@@ -337,5 +337,5 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,foley,gesture,p
   if(stage===1)return [lid,world.getObjectByName('cardboard_box_3d_model001')]
   if(stage===2)return [world.getObjectByName('art_supplies_3d_model001'),world.getObjectByName('wooden_workbench_3d_model')]
   return [toy]
- },get busy(){return !!mode},get stage(){return stage},get done(){return stage===4},get station(){return stations[stage]},tag,journal,start,key,pointer,cinema}
+ },get busy(){return !!mode},get stage(){return stage},get done(){return stage===4},get deposited(){return !end},get station(){return stations[stage]},tag,journal,start,key,pointer,cinema}
 }

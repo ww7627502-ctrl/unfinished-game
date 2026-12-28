@@ -1,7 +1,7 @@
 import {mountHud} from './hud.js?v=29'
 import {surfaces} from './surface.js?v=27'
 import * as T from 'three'
-import {story} from './studio.js?v=29'
+import {story} from './studio.js?v=31'
 import {daylight} from './daylight.js?v=30'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
@@ -192,6 +192,29 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let air=0,vy=0,mantle=null,queued=false
  let view=0,running=false,grabLock=false
  let path=[],stride=0,safeFoot,zoom=false
+ const back=document.createElement('button'),trail=[]
+ back.className='back31';back.hidden=true;back.textContent='退回上一个落脚点';ui.append(back)
+ let blocked=0
+ function freeControls(){
+  drag=pressed=null;keys.clear();path=[];queued=false;stride=0;blocked=0;back.hidden=true
+ }
+ function rememberFoot(){
+  safeFoot=[x,z]
+  const prev=trail.at(-1)
+  if(!prev||Math.hypot(prev[0]-x,prev[1]-z)>6){
+   trail.push(safeFoot)
+   if(trail.length>28)trail.shift()
+  }
+ }
+ back.onclick=()=>{
+  freeControls();air=vy=0;mantle=null;grabLock=false;lift=0
+  while(trail.length){
+   const [a,b]=trail.pop(),h=height(a,b)
+   if(Math.hypot(a-x,b-z)<13||!clear(a,b,h,h))continue
+   x=a;z=b;rememberFoot();back.blur();return
+  }
+  home()
+ }
  const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,lead,home:enter,
   gesture(dt,reachTo,amount,bend){
    const point=pos(x,z,contactY(x,z,height(x,z)))
@@ -200,7 +223,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    pose(dt,false,point,face,0,0,false,{reachTo,amount,bend})
    avatar.visible=view!==1
   },
-  clear(){keys.clear();queued=false;drag=null;crossing=null;path=[];zoom=false;document.activeElement.blur()},
+  clear(){freeControls();crossing=null;zoom=false;document.activeElement.blur()},
   turn(a,b,h){
    const d=Math.hypot(a-x,b-z)
    angle=Math.atan2(a-x,z-b);tilt=T.MathUtils.clamp(Math.atan2((chapter.shooting?.34:height(x,z)+.057)-h,d/200),-.25,.58)
@@ -225,7 +248,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   room=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0
   for(const obj of exhibits)obj.visible=obj.userData.hall===i
   chapter.enter(i)
-  safeFoot=[x,z]
+  trail.length=0;rememberFoot();blocked=0;back.hidden=true
  }
  let doorTime=0,lastDoor=-1,arrival=0
  enter(/^#[0-4]$/.test(location.hash)?Number(location.hash.slice(1)):0)
@@ -257,7 +280,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   if(!go.hidden&&e.code==='KeyE')go.click()
  }
  window.onkeyup=e=>keys.delete(e.key.toLowerCase())
- window.addEventListener('blur',()=>keys.clear())
+ window.addEventListener('blur',()=>{keys.clear();queued=false;drag=pressed=null})
  for(const b of ui.querySelectorAll('[data-k]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)}
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
@@ -338,21 +361,35 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  function lead([,a,b,r],minimum=-2){
   if(air||mantle)return false
   path=[];stride=0
-  const start=[x,z,null],queue=[start],seen=new Set()
+  // Prefer cells leading toward the exhibit, but keep detours around cabinets.
+  const start=[x,z,null,0],queue=[],seen=new Set()
+  const up=room===1&&minimum>.30,down=room===1&&b>190&&height(x,z)>.30
+  let first=Infinity,pending=0
+  function enqueue(node){
+   const [u,v]=node,h=height(u,v)
+   const distance=up&&h<.32?Math.hypot(u-279,v-153)+Math.hypot(279-a,153-b):
+    down&&h>.10?Math.hypot(u-279,v-254)+Math.hypot(279-a,254-b):Math.hypot(u-a,v-b)
+   const k=node[3]+Math.round(1.35*distance)
+   ;(queue[k]??=[]).push(node);first=Math.min(first,k);pending++
+  }
+  enqueue(start)
   const directions=[[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,-1],[1,1],[-1,1]]
-  for(const node of queue){
+  while(pending){
+   while(!queue[first]?.length)first++
+   const node=queue[first].pop();pending--
    const [u,v]=node,from=height(u,v)
-   if(Math.hypot(u-a,v-b)<=r*.79&&from>=minimum&&(room!==4||from<-.395)){
+   if(Math.hypot(u-a,v-b)<=r*.79&&from>=minimum&&(room!==4||from<-.395)&&!passages[room].some(([p,q])=>Math.hypot(u-p,v-q)<=32)){
     for(let n=node;n!==start;n=n[2])path.push(n)
     return true
    }
    for(const [du,dv] of directions){
     const h=u+du,k=v+dv,id=Math.round(k)*900+Math.round(h)
-    if(seen.has(id)||!clear(h,k,from)||du&&dv&&(!clear(h,v,from)||!clear(u,k,from)))continue
+    if(seen.has(id)||!clear(h,k,from)||from-height(h,k)>.034||du&&dv&&(!clear(h,v,from)||!clear(u,k,from)))continue
     if(!clear(u+du*.5,v+dv*.5,from))continue
-    seen.add(id);queue.push([h,k,node])
+    seen.add(id);enqueue([h,k,node,node[3]+1])
    }
   }
+  back.hidden=false;blocked=1
   return false
  }
  // Find a supported top in the approach direction. Check the sweep up
@@ -417,14 +454,14 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   chapter.cinema(dt);return world
  }
  const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
- const run=running||keys.has('shift'),held=keys.has(' ')
+ const run=running||keys.has('shift')||path.length>24,held=keys.has(' ')
  let dx=f*Math.sin(angle)+r*Math.cos(angle),dz=-f*Math.cos(angle)+r*Math.sin(angle),speed=dt*(run?78:46)/Math.max(1,Math.hypot(f,r))
  const ox=x,oz=z,old=height(x,z)
- if(!air&&!mantle&&clear(x,z,old,old))safeFoot=[x,z]
+ if(!air&&!mantle&&clear(x,z,old,old))rememberFoot()
  if(!held)grabLock=false
  if(dx||dz||queued||held||air||mantle)path=[]
  const direction=path.length?Math.atan2(path.at(-1)[0]-x,path.at(-1)[1]-z):dx||dz?Math.atan2(dx,dz):Math.PI-angle
- const near=!mantle&&!grabLock&&ledge(x,z,direction,old)
+ const near=!mantle&&!grabLock&&(queued||held&&air>0)&&ledge(x,z,direction,old)
  if(near&&(queued||held&&air>0)&&air<near.h-old){
   mantle={...near,start:old+air,t:0,auto:!held,pull:false}
   face=direction;air=vy=0
@@ -455,24 +492,29 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    x=T.MathUtils.lerp(T.MathUtils.lerp(m.x,m.hx,reach),m.a,across)
    z=T.MathUtils.lerp(T.MathUtils.lerp(m.z,m.hz,reach),m.b,across)
    grip=pos(m.lipX,m.lipZ,Math.min(m.h+.002,climbY+.065))
-   if(t===1){mantle=null;progress=0;grip=null}
+   if(t===1){mantle=null;progress=0;grip=null;settle(height(x,z))}
   }
  }else{
   // Advance between the same sampled cells the planner checked. Carry the
   // fractional stride forward so variable frame times cannot change a corner.
   if(path.length)stride+=speed
+  const guided=path.length>0
   while(path.length){
    const [a,b]=path.at(-1),dist=Math.hypot(a-x,b-z)
    if(dist>stride)break
-   if(!clear(a,b)){path=[];break}
+   if(!clear(a,b)){path=[];blocked=1;back.hidden=false;break}
    x=a;z=b;stride-=dist;path.pop()
   }
   const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
   for(let j=0;j<n;j++){
-   if(dx&&clear(x+dx*speed/n,z,old,old+air))x+=dx*speed/n
-   if(dz&&clear(x,z+dz*speed/n,old,old+air))z+=dz*speed/n
+   const A=x+dx*speed/n,B=z+dz*speed/n
+   if(dx&&dz&&clear(A,B,old,old+air)){x=A;z=B}
+   else{
+    if(dx&&clear(A,z,old,old+air))x=A
+    if(dz&&clear(x,B,old,old+air))z=B
+   }
   }
-  if(air||vy||old-height(x,z)>.036){
+  if(air||vy||!guided&&old-height(x,z)>.036){
    vy-=2.12*dt
    if(vy>0&&!freeBody(x,z,old+air,old+air+.078+vy*dt))vy=0
    air=Math.max(0,air+vy*dt+old-height(x,z))
@@ -480,6 +522,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   }
  }
  queued=false
+ if(!mantle&&!air&&(dx||dz)&&Math.hypot(ox-x,oz-z)<speed*.08)blocked+=dt
+ else if(mantle||air||ox!==x||oz!==z)blocked=0
+ back.hidden=blocked<.82
  const moving=ox!==x||oz!==z||path.length>0
  if(!progress&&(moving||lights.lit||view===1)){
   let d=(lights.lit||view===1?Math.PI-angle:direction)-face
