@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {workshop} from './craft.js?v=31'
 import {fragments} from './fragments.js?v=31'
-import {evening} from './evening.js?v=31'
+import {evening} from './evening.js?v=32'
 import {visits,key as slot,read,pick} from './visits.js?v=studio26'
 import {pieces} from './pieces.js?v=27'
 
@@ -20,6 +20,15 @@ export function story(args){
  const notes=data.notes??={marks:{},found:{},spark:0,stress:0,calls:{},ends:[]}
  const s=data.progress
  let selected=null,nearby=null
+ const {keeper}=args
+ let inReach=false,chatting=false
+ const words=[
+  '你画老街那晚，灯熄得早。幕布一直替你留着第一场。',
+  '这只木翼只糊了半边。另一半空着，我才看清你是怎么做的。',
+  '每年我都替你把这张卡翻一面，免得那句生日快乐晒褪了色。',
+  '实习那年，你退掉了车票。可你在地图上走过的路，我都留着。',
+  '小时候你说要把五分钟存起来。我找了很久，才在纸恐龙背上找到那个小口。'
+ ]
  let room=0,near=false,m=null,notice='',ttl=0,last='',goal=null,aim=null,menu=false,shot=false
  const $=q=>ui.querySelector(q)
  ui.insertAdjacentHTML('beforeend',`
@@ -62,7 +71,7 @@ export function story(args){
  }
  const index=()=>[s[0]?1:0,2,s[2]?4:3,5][room]
  function refresh(){
-  near=false;nearby=null;last='';buttons.replaceChildren();pin.hidden=true;aim=null
+  inReach=chatting=near=false;nearby=null;last='';buttons.replaceChildren();pin.hidden=true;aim=null
   goal=selected?.goal??(room===4?craft.station:stops[index()])
   shot=room===3&&s[3]===1;ui.classList.toggle('taking',shot)
   $('.photoFrame').hidden=!shot
@@ -90,6 +99,7 @@ export function story(args){
   clear();book.hidden=true;menu=true;pick(home,()=>menu=false)
  }
  function journal(){
+  if(chatting)refresh()
   clear();book.hidden=false
   const p=$('.booklet section');p.scrollTop=0
   const leave=()=>book.hidden=true
@@ -107,6 +117,7 @@ export function story(args){
  }
  $('.journal').onclick=journal;book.onclick=e=>{if(e.target===book)book.hidden=true}
  function guideMe(){
+  if(chatting)refresh()
   if(!goal)return journal()
   if(shot)return snap()
   turn(...goal[4])
@@ -213,6 +224,7 @@ export function story(args){
   if(menu)return true
   if(craft.busy)return craft.key(e)
   if(!book.hidden){if(['Escape','KeyJ','KeyE'].includes(k))book.hidden=true;return true}
+  if(chatting&&['Escape','KeyE','Enter'].includes(k)){refresh();cue.textContent='';return true}
   if(m){
    if(k==='Escape')close()
    else if(m.end)return true
@@ -226,10 +238,29 @@ export function story(args){
   if(k==='KeyG'){guideMe();return true}
   if(k==='KeyE'&&(shot||near)){shot?snap():inspect();return true}
   if(k==='KeyE'&&nearby){inspectSide(nearby);return true}
+  if(k==='KeyE'&&inReach){greet();return true}
   return false
+ }
+ function greet(){
+  if(!inReach||chatting)return
+  clear();ttl=0;chatting=true;keeper.greet();foley('leaf')
+  if(ui.querySelector('.view')?.textContent.includes('正面'))ui.querySelector('.view').click()
+  const complete=room===4?craft.done:data.done[room]
+  const line=complete?'你看，你回来过的地方，光都不一样了。要把今天的故事收起来吗？':words[room]
+  cue.textContent='馆长　·　'+line
+  buttons.replaceChildren()
+  if(!complete)button('去看看',()=>follow(null),true)
+  button('翻随身本',journal,complete)
+  button('今夜收馆',()=>{refresh();book.hidden=false;night.wrap(room)})
+  button('再逛逛',()=>{refresh();cue.textContent=''})
  }
  function guide(dt,i,x,z,y,ground,door){
   ttl-=dt;props.update(dt)
+  inReach=ground&&!door&&!shot&&keeper.root.visible&&pos(x,z,y).distanceTo(keeper.root.position)<.155
+  if(chatting){
+   if(inReach)return true
+   refresh();cue.textContent=''
+  }
   near=false;pin.hidden=true
   if(goal&&!shot){
    const [,a,b,r,spot]=goal
@@ -243,14 +274,16 @@ export function story(args){
   }
   nearby=null
   let best=16
-  if(ground&&!door&&!shot&&!near)for(const item of after.exhibits){
+  const entry=args.rooms[room][5]
+  const welcome=inReach&&!selected&&Math.hypot(x-entry[0],z-entry[1])<7
+  if(ground&&!door&&!shot&&!near&&!welcome)for(const item of after.exhibits){
    if(item.room!==room||room===1&&item.z<190&&y<.32)continue
    const d=Math.hypot(x-item.x,z-item.z)
    if(d<best){nearby=item;best=d}
   }
-  const label=shot?'拍照':near?(selected?selected.name:room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal[6]):nearby?.name||''
+  const label=shot?'拍照':near?(selected?selected.name:room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal[6]):nearby?.name||(inReach?'和馆长说话':'')
   if(last!==label){
-   buttons.replaceChildren();if(label)button(label,shot?snap:near?inspect:()=>inspectSide(nearby),true)
+   buttons.replaceChildren();if(label)button(label,shot?snap:near?inspect:nearby?()=>inspectSide(nearby):greet,true)
    if(shot)button('放回相机',()=>{s[3]=data.photo?3:0;data.done[3]=!!data.photo;save();refresh()})
    last=label
   }
@@ -283,7 +316,10 @@ export function story(args){
   return true
  }
  return {enter,choose,key,cinema,guide,pointer,get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden||!!ui.querySelector('.call31')},
+  get conversation(){return chatting},
   touchExhibit(e){
+   if(inReach&&keeper.hit(e,camera))return greet()
+   if(chatting)return
    if(near&&!m&&!craft.busy&&props.hit(e,selected?.objects??(room===4?craft.objects:props.objects[index()])))return inspect()
    if(shot)return
    const items=after.exhibits.filter(o=>o.room===room)

@@ -121,5 +121,5 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
    panel.scrollTop=0
   }
  }
- return {interruption,addJournal}
+ return {interruption,addJournal,wrap}
 }

@@ -1,7 +1,8 @@
 import {mountHud} from './hud.js?v=29'
 import {surfaces} from './surface.js?v=27'
 import * as T from 'three'
-import {story} from './studio.js?v=31'
+import {story} from './studio.js?v=32'
+import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
@@ -186,6 +187,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const exhibits=model.scene.children.filter(o=>o.userData.hall!=null&&o.userData.sourceId>3&&o.userData.sourceId<197)
  const animateDoors=fitArchitecture(world);let destination,crossing=null;const walls=rooms.map(r=>frame(world,r[1],r[2]).depth)
  world.add(model.scene,avatar,shadow);lights.setup(avatar,model.scene);avatar.scale.setScalar(.54);shadow.scale.multiplyScalar(.54)
+ const keeper=resident(world,shadow,'keeper',.114)
+ const stands=[[117,350],[406,254],[617,306],[696,494],[692,473]]
  const keys=new Set()
  canvas.onpointerup=canvas.onpointercancel=null
  let room,x,z,angle,tilt,face,drag,lift=0
@@ -215,7 +218,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   }
   home()
  }
- const chapter=story({ui,world,camera,avatar,shadow,rooms,passages,pos,...artwork,lead,home:enter,
+ const chapter=story({ui,world,camera,avatar,shadow,keeper,rooms,passages,pos,...artwork,lead,home:enter,
   gesture(dt,reachTo,amount,bend){
    const point=pos(x,z,contactY(x,z,height(x,z)))
    const delta=Math.atan2(reachTo.x-point.x,reachTo.z-point.z)-face
@@ -247,6 +250,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   history.replaceState(null,'','#'+i)
   room=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0
   for(const obj of exhibits)obj.visible=obj.userData.hall===i
+  const [a,b]=stands[i]
+  keeper.move(pos(a,b,contactY(a,b,height(a,b))))
   chapter.enter(i)
   trail.length=0;rememberFoot();blocked=0;back.hidden=true
  }
@@ -331,6 +336,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   return true
  }
  function inside(a,b){
+  if((a-stands[room][0])**2+(b-stands[room][1])**2<81)return false
   for(const [i,,cx,cz,dx,dz,,width] of portals){
    if(room!==i)continue
    const u=a-cx,v=b-cz,len=Math.hypot(dx,dz)
@@ -450,6 +456,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   enter(crossing.to);arrival=.2
  }
  if(chapter.busy){
+  keeper.root.visible=false
   lights.update(room,pos(x,z,height(x,z)),angle,tilt,camera,false,true,false,false,dt)
   chapter.cinema(dt);return world
  }
@@ -526,8 +533,17 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  else if(mantle||air||ox!==x||oz!==z)blocked=0
  back.hidden=blocked<.82
  const moving=ox!==x||oz!==z||path.length>0
- if(!progress&&(moving||lights.lit||view===1)){
-  let d=(lights.lit||view===1?Math.PI-angle:direction)-face
+ if(chapter.conversation&&!moving){
+  const [kx,kz]=stands[room],look=Math.atan2(kx-x,z-kz)
+  const pan=view===1?0:(room===1?.52:-.52)*Math.min(1,camera.aspect*1.2)
+  const delta=look+pan-angle
+  angle+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*7))
+  tilt=T.MathUtils.damp(tilt,view===1?-.23:.075,7,dt)
+ }
+ if(!progress&&(moving||lights.lit||view===1||chapter.conversation)){
+  const [kx,kz]=stands[room]
+  const target=chapter.conversation&&!moving?Math.atan2(kx-x,kz-z):lights.lit||view===1?Math.PI-angle:direction
+  let d=target-face
   face+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-dt*18))
  }
  const floor=mantle?climbY:height(x,z)
@@ -580,6 +596,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  }
  camera.updateProjectionMatrix()
  lights.update(room,point.clone().addScaledVector(new V(0,1,0),air),angle,tilt,camera,view===1,mantle,moving,run,dt)
+ keeper.update(dt,point,!chapter.shooting&&camera.position.distanceTo(keeper.root.position)>.07)
  if(chapter.guide(dt,room,x,z,floor,!air&&!mantle,!go.hidden)){
   hint.textContent=''
  }

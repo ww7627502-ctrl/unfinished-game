@@ -1,4 +1,5 @@
 import {mountHud} from './hud.js?v=29'
+import {resident} from './residents.js?v=32'
 import {pick} from './visits.js?v=studio26'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
@@ -371,7 +372,8 @@ const pts=[
  [-.222,.24,-.14,'看看木箱',.20],
  [.48,.26,.36,'翻翻纸箱',.21],
  [-.441,.475,.33,'查看颜料',.14],
- [-.017,.47,.45,'查看草稿',.144]
+  [-.017,.47,.45,'查看草稿',.144],
+  [-.109,.166,.067,'和小废稿说话',.21]
 ].map(([x,y,z,name,range],i)=>({x,y,z,name,range,up:[3,4,5,6,11,12].includes(i)}));
 const tasks=['纸恐龙','爬上纸箱，选展馆','爬上木梯','翻开桌上的画本','走上灯座，按下开关','拿铅笔拓印','回画本给门票盖章','沿木梯下去','去小门使用门票','选一个展馆'];
 function targetId(){
@@ -433,6 +435,7 @@ function lampDist(x,z){return Math.hypot(x+.605,z-.592)}
 function height(x,z){return Math.max(topFloor?.445+.016*(1-ease(lampDist(x,z),.044,.063)):base(),(topFloor?high:low)[cell(x,z)]||0)}
 function boundary(x,z){
  if(topFloor)return x>=-.628&&x<=.074&&z>=.267&&z<=.595&&Math.hypot(x+.616,z-.605)>.046;
+ if(Math.hypot(x-pts[13].x,z-pts[13].z)<.044)return false
  return x>=-.66&&x<=.605&&z>=-.024&&z<=.483&&!(x>-.169&&x<-.003&&z>.118&&z<.275)
 }
 function free(x,z,from){
@@ -559,6 +562,7 @@ function direct(dt,walking,dist){
  }
 }
 function reset(){stamped=0;leftBlank=false;stride=restTime=turn=travel=walkPhase=softLand=0;wasAir=false;perched=false;haul=null;chosen='';radius=.29;raised=0;extras=false;auto=guide=false;routeKey="";
+ pts[13].met=false;
  p.set(-.2,.129,-.012);yaw=1.55;pitch=.285;phase=1;buffer=grace=0;step=opening=jump=velocity=0;
  seen=[];boxOpen=guide=topFloor=climb=false;
 }
@@ -1124,6 +1128,12 @@ function sealTick(d,dt){
 
 function interact(handled=false){if(action||art)return;
  if(!active||modal||haul||climb||film||phase===9&&opening<1)return;if(near==null){route();return}
+ if(near===13){
+  scrap.greet();stopTalk();foley('leaf')
+  if(phase>1){say('小废稿　·　我在这儿等你。你去做自己的那张票吧。');return}
+  if(pts[13].met){say('小废稿　·　看，椅子旁边。爬上去就能翻了！');route();return}
+  pts[13].met=true;say('小废稿　·　你揉掉的那张纸，后来长出了脚。走，我带你找纸箱！');return
+ }
  if(handled!==true&&near>=8&&near<=12){
   const prop=near;return perform('inspect',.6,()=>{near=prop;interact(true)},prop)
  }
@@ -1389,8 +1399,10 @@ function addSlot(){
 }
 
 
+let scrap=null
 function update(dt){
  if(menuPanel?.open)return;
+ scrap?.update(dt,p,active&&!film&&!looking&&!art&&!action&&!topFloor&&!haul&&!perched)
  if(looking){lookTick(dt);return}
  if(action){handAct(dt);return}
  if(art){work(dt);return}
@@ -1449,6 +1461,10 @@ function update(dt){
   if(arrived&&[14,7,15].includes(lastCue)&&!voiceNode)stopTalk();
   if(perched)near=1;
   else if(arrived&&!auto)near=id;
+  else if(!auto&&scrap?.root.visible&&p.distanceTo(scrap.root.position)<pts[13].range&&
+   (pts[13].x-p.x)*Math.sin(yaw)+(pts[13].z-p.z)*Math.cos(yaw)>.015){
+   near=13;pts[13].name=phase===1&&pts[13].met?'让小废稿带路':'和小废稿说话'
+  }
   else if(!auto&&extras){
    for(const i of [8,9,11,12,1]){
     const a=pts[i],x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
@@ -1703,7 +1719,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=31'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=32'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1728,6 +1744,8 @@ if(galleryMode){
  if(door)hinge.attach(door);hinge.rotation.y=0;addSlot();
  lightPanel=solid(-.256,.24,.812,.27,.29,.01,0xffdda0);
  lightPanel.material.emissive.set(0xffbc61);lightPanel.material.color.set(0x170e0b);lightPanel.material.emissiveIntensity=0;
+ scrap=resident(scene,shadow,'scrap',.087)
+ scrap.move(new V(pts[13].x,height(pts[13].x,pts[13].z),pts[13].z))
 
  $('start').disabled=false;$('start').textContent=saveData?'重新开始':'进入阁楼';$('status').textContent='';
  $('replayIntro').hidden=$('continue').hidden=!saveData;placeLight();brushMaterials();ready=true;loop();if(location.search.includes('attic'))start(true);
