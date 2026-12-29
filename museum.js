@@ -1,8 +1,9 @@
 import {mountHud} from './hud.js?v=34'
-import {surfaces} from './surface.js?v=27'
+import {surfaces} from './surface.js?v=36'
+import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=34'
-import {touchStick} from './touch.js?v=34'
+import {story} from './studio.js?v=36'
+import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
 import {GLTFLoader} from './assets/GLTFLoader.js'
@@ -35,7 +36,7 @@ const portals=[
  [1,0,205,307,.34,1,.055,.104,.230],
  [1,2,492,241,.19,-1,.056,.081,.154],
  [2,1,530,240,-.47,1,.054,.081,.154],
- [2,3,683,335,1,.31,.054,.08,.155],
+ [2,3,743,353,1,.31,.054,.111,.252,.043],
  [3,2,723,438,-.74,1,.039,.07,.125],
  [3,4,609,714,1,.44,.307,.075,.152],
  [4,3,757,456,.40,-1,-.373,.065,.171,.018]
@@ -50,7 +51,8 @@ function fitArchitecture(scene){
   [[572,595,614,610],-102,0,0x968473,15],
   [[759,378,784,380],-101,156,0x384956,5],
   [[176,218,201,284],104,122,0xac8b68,6],
-  [[38,401,74,425],3,91,0xa3835d,5]
+  [[38,401,74,425],3,91,0xa3835d,5],
+  [[715,357,769,374],7,196,0x594538,3]
  ]){
   const {box,len}=frame(scene,line,low/200)
   box(len/2,(high-low)/400,0,len,(high-low)/200,depth/200,mat(color))
@@ -204,6 +206,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  sealFloors(world,grid,stairs)
  // Keep architectural shells for shared doorways but skip drawing distant exhibits.
  const exhibits=model.scene.children.filter(o=>o.userData.hall!=null&&o.userData.sourceId>3&&o.userData.sourceId<197)
+ const crossWall=model.scene.children.find(o=>o.userData.sourceId===201)
+ for(const o of exhibits)o.position.y+=(offsets[o.userData.sourceId]||0)/200
+ model.scene.updateMatrixWorld(true)
  const architecture=fitArchitecture(world),animateDoors=architecture.update
  let destination,crossing=null;const walls=rooms.map(r=>frame(world,r[1],r[2]).depth)
  world.add(model.scene,avatar,shadow);lights.setup(avatar,model.scene);avatar.scale.setScalar(.54);shadow.scale.multiplyScalar(.54)
@@ -273,6 +278,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   history.replaceState(null,'','#'+i)
   room=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0
   for(const obj of exhibits)obj.visible=obj.userData.hall===i
+  if(crossWall)crossWall.visible=i!==2
   const [a,b]=stands[i]
   keeper.move(pos(a,b,contactY(a,b,height(a,b))))
   chapter.enter(i)
@@ -324,6 +330,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  canvas.onlostpointercapture=()=>drag=null
  canvas.onpointermove=e=>{if(chapter.pointer(e)||!drag)return;angle+=(e.clientX-drag[0])*.006;tilt=T.MathUtils.clamp(tilt+(e.clientY-drag[1])*.005,view===1?-.97:-.42,1.12);drag=[e.clientX,e.clientY]}
  function height(a,b){
+  // The pedestal is closed all the way down. Don't walk beneath the thin top.
+  const top=room===2&&desk(a,b)
+  if(top)return Math.max(top/200,collision.surface(a,b,room))
   // Smooth the first riser at the seam between the two baked height fields.
   if(room===1&&a>263&&a<293&&b>=241&&b<=255)return .06+Math.min(.034,(255-b)*.0025)
   const key=Math.round(b)*900+Math.round(a)

@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {workshop} from './craft.js?v=31'
-import {fragments} from './fragments.js?v=34'
-import {evening} from './evening.js?v=34'
+import {fragments} from './fragments.js?v=36'
+import {evening} from './evening.js?v=36'
 import {conversation} from './dialogue.js?v=34'
 import {visits,key as slot,read,pick} from './visits.js?v=studio26'
-import {pieces} from './pieces.js?v=27'
+import {pieces} from './pieces.js?v=36'
 
 // Main stories. The two positions describe the standing spot and the prop.
 const stops=[
@@ -114,6 +114,7 @@ export function story(args){
   night.addJournal(room)
  }
  function close(msg=''){
+  m?.removeTools?.();if(m?.k===0)props.street.end()
   clear();m=null;ui.classList.remove('reading');chapter.hidden=true;cue.textContent=''
   selected=null;props.update(.05);refresh();if(msg)say(msg)
  }
@@ -153,16 +154,17 @@ export function story(args){
   if(room===4){craft.start();return}
   m={k:index(),t:0,eye:camera.position.clone(),rot:camera.quaternion.clone(),fov:camera.fov,flap:0,color:0}
   chapter.hidden=false;chapter.textContent=visits[room][0]+'　·　'+visits[room][1]
+  if(m.k===0)m.removeTools=props.street.tools(ui,()=>{})
   ui.classList.add('reading');foley('leaf');controls()
  }
  function controls(){
   const k=m.k;buttons.replaceChildren()
   const ok=label=>button(label,act,true)
-  if(k===0){cue.textContent='这张老街的画，大小刚好能做一张布景。';ok('取下布景')}
+  if(k===0){cue.textContent='在老街上画一笔。你添的颜色，会跟着布景上台。';ok('取下布景')}
   if(k===1){
    cue.textContent=s[0]===1?'把老街挂到两片幕布后面。':data.open>.91?'巷口亮起来了。原来这就是第一幕。':'向两边拖开幕布。'
    if(s[0]===1)ok('挂上布景')
-   else{button('合幕',()=>move(-1));ok(data.open>.91?'谢幕':'拉开')}
+   else if(data.open>.91){button('再演一次',()=>{data.curtains=[0,0];move(0)});ok('谢幕')}
   }
   if(k===2){
    cue.textContent=s[1]<3?'从靠近轴心的地方开始。点右边木翼，给空着的骨架铺布。':'上下拖动翅膀，试试它能不能飞。'
@@ -174,7 +176,7 @@ export function story(args){
    cue.textContent=s[2]===3?'留给你的那一面，我终于涂上了颜色。':'选颜色，在盖子的星星里涂。'
    if(s[2]!==3){
     ;['姜黄','朱红','湖绿'].forEach((name,i)=>button(name,()=>{m.color=i;controls()},i===m.color))
-    button('填色',fill);button('擦掉',()=>{data.dots=[];props.paint();save()})
+    button('擦掉',()=>{data.dots=[];props.paint();save()})
     ok('放入生日卡')
    }else ok('再涂一次')
   }
@@ -185,10 +187,11 @@ export function story(args){
   }
   button('先放下',()=>close())
  }
- function fill(){props.fill(m.color);save();foley('leaf')}
  function move(dir){
-  data.open=T.MathUtils.clamp(data.open+.25*dir,0,1)
-  data.done[0]=data.open>=.92;if(data.done[0])reward()
+  const p=data.curtains??=[data.open,data.open]
+  if(dir)for(let i=0;i<2;i++)p[i]=T.MathUtils.clamp(p[i]+.25*dir,0,1)
+  data.open=Math.min(...p)
+  if(data.open>.91){data.done[0]=true;reward()}
   save();controls()
  }
  function reshoot(){s[3]=1;data.done[3]=false;save();close('边走边取景，拍下喜欢的角度。');turn(801,567,.43)}
@@ -200,7 +203,7 @@ export function story(args){
   foley('leaf')
   switch(m.k){
    case 0:s[0]=1;save();close('布景收好了。去找那两片幕布。');pauseStory();break
-   case 1:if(s[0]===1){s[0]=2;save();controls()}else if(data.open<.92)move(1);else close();break
+   case 1:if(s[0]===1){s[0]=2;save();controls()}else if(data.open>.91)close();break
    case 2:if(s[1]<3){s[1]++;save();controls();if(s[1]===1)pauseStory()}else{m.test=0;done()};break
    case 3:s[2]=1;save();close('带上卡片，去找墙角的白色礼盒。');pauseStory();break
    case 4:
@@ -230,7 +233,6 @@ export function story(args){
    if(k==='Escape')close()
    else if(m.end)return true
    else if(k==='KeyE'||k==='Enter')act()
-   else if(m.k===4&&s[2]!==3&&k==='Space')fill()
    else if(m.k===1&&s[0]===2&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(k))move(['KeyA','ArrowLeft'].includes(k)?-1:1)
    return true
   }
@@ -308,12 +310,23 @@ export function story(args){
   if(m.t<.55||m.end)return true
   if(e.type==='pointerdown'){m.drag=e.pointerId;e.target.setPointerCapture(m.drag)}
   if(m.drag!==e.pointerId)return true
-  if(e.type==='pointercancel'||e.type==='pointerup'){m.drag=null;m.flap=0;return true}
+  if(e.type==='pointercancel'||e.type==='pointerup'){
+   m.drag=null;m.flap=0;m.prev=null
+   if(m.k===0)props.street.end()
+   if(m.k===1&&s[0]===2)move(0)
+   if(m.k===4)save()
+   return true
+  }
   const first=e.type==='pointerdown',k=m.k
-  if(k===4&&s[2]!==3){if(props.brush(e,m.color))save();return true}
+  if(k===0){props.street.paint(e,camera);return true}
+  if(k===4&&s[2]!==3){m.prev=props.brush(e,m.color,m.prev);return true}
   if(k===1&&s[0]===2){
    const rect=e.target.getBoundingClientRect()
-   data.open=T.MathUtils.clamp(Math.abs((e.clientX-rect.left)/rect.width-.5)*5.7,0,1);move(0);return true
+   const x=(e.clientX-rect.left)/rect.width
+   const cloth=data.curtains??=[data.open,data.open]
+   if(first){m.side=+(x>.5);m.anchor=x;m.open=cloth[m.side]}
+   cloth[m.side]=T.MathUtils.clamp(m.open+(x-m.anchor)*(m.side?1:-1)*6,0,1)
+   return true
   }
   if(k===2&&s[1]===3){
    const rect=e.target.getBoundingClientRect()

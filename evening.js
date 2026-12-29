@@ -1,5 +1,5 @@
 import {visits} from './visits.js?v=studio26'
-import {collection} from './collection.js?v=31'
+import {collection} from './collection.js?v=36'
 import {looseThread} from './thread.js?v=34'
 
 const calls=[
@@ -63,7 +63,7 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   text.textContent=notes.kept?'我想留下「'+notes.kept+'」现在的样子。':'轻点展品名，小人会走到它身边。'
   for(const item of entries){
    const n=marks[item.id]||0,found=notes.found[item.id]
-   const b=link(list,(found?'✦ ':n?'◐ ':'')+item.name+(n&&n!==3?' '+n+'/3':''),()=>{close();follow(item.id)},'object31')
+   const b=link(list,(found?'✦ ':n?'◐ ':'')+item.name,()=>{close();follow(item.id)},'object31')
    if(found)b.onfocus=b.onmouseenter=()=>text.textContent=item.memory
    if(notes.kept===item.name)b.classList.add('kept31')
   }

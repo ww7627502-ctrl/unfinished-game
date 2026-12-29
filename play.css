@@ -48,3 +48,45 @@
  #gallery .cue p{line-height:1.35}
  #gallery .booklet section{max-height:86dvh;overflow:auto;touch-action:pan-y}
 }
+
+body:not(.touchPlay) #hud #touch,body:not(.touchPlay) #gallery aside,body:not(.touchPlay) #gallery .hop,
+body:not(.touchPlay) #gallery .stick34,body:not(.touchPlay) #hud #jump{display:none!important}
+#gallery .inkTray{
+ position:absolute;z-index:3;right:max(3vw,env(safe-area-inset-right));top:48%;transform:translateY(-50%);
+ display:grid;gap:4px;pointer-events:auto;padding:8px;border:1px solid #deb47785;
+ background:linear-gradient(120deg,#4d2c19ee,#251916ee);border-radius:30px;box-shadow:0 7px 22px #190e1066
+}
+#gallery .inkTray button{
+ position:relative;display:grid;place-items:center;background:none;border:none;
+ padding:0;color:#ffedcb;width:40px;height:clamp(30px,5.6vh,44px);font:15px var(--ink-type);border-radius:18px
+}
+#gallery .inkTray button:hover,#gallery .inkTray button:not(.pigment)[aria-pressed=true]{background:#edc37e3b}
+#gallery .inkTray .pigment:before{
+ content:"";width:25px;height:25px;border:1px solid #ffedbd61;border-radius:55% 45% 60% 42%;
+ background:radial-gradient(ellipse at 30% 18%,#ffffff59,transparent 55%),var(--pigment);
+ box-shadow:inset 1px -3px 4px #34150055
+}
+#gallery .inkTray .pigment:nth-child(odd):before{transform:rotate(63deg)}
+#gallery .inkTray .pigment[aria-pressed=true]:before{outline:2px solid #ffebba;outline-offset:2px}
+#gallery.handling .cue{bottom:max(2%,env(safe-area-inset-bottom));pointer-events:none}
+#gallery.handling .cue button{pointer-events:auto}
+body:has(#gallery .inkTray)>canvas{cursor:crosshair}
+@media(max-height:570px),(max-width:680px){
+ #gallery .inkTray{top:max(9%,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);
+  grid-template-columns:repeat(10,1fr);width:min(94vw,435px);gap:1px;padding:3px 6px}
+ #gallery .inkTray:has(:nth-child(11)){grid-template-columns:repeat(11,1fr)}
+ #gallery .inkTray button{width:100%;height:34px;min-height:30px;font-size:13px}
+ #gallery .inkTray .pigment:before{width:20px;height:20px}
+ #gallery.handling .cue p{padding:0 12px;margin-bottom:3px;font-size:14px}
+ #gallery.handling .chapter{top:1%;font-size:15px}
+ #gallery.handling .cue button{font-size:14px;min-height:31px;padding:3px 10px}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #gallery .inkTray,#gallery .inkTray:has(:nth-child(11)){top:47%;left:auto;right:max(8px,env(safe-area-inset-right));width:auto;transform:translateY(-50%);grid-template-columns:repeat(2,36px);gap:4px;padding:10px 5px}
+}
+#gallery .inkTray.peel{display:block;width:auto;min-width:0;border-radius:24px;padding:4px 9px}
+#gallery .inkTray.peel button{min-width:40px}
+#gallery .stopName{pointer-events:auto;touch-action:auto;user-select:text;
+ width:9em;border:1px solid #e7bb7c;border-radius:6px;font:17px var(--ink-type);
+ padding:6px 12px;background:#271811d9;color:#fff2cf;text-align:center;margin:2px}
+#gallery .stopName::placeholder{color:#eddaae}

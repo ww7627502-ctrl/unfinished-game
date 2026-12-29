@@ -1,200 +1,194 @@
 import * as T from 'three'
-import {collection} from './collection.js?v=31'
+import {collection} from './collection.js?v=36'
+import {paper} from './ink.js?v=36'
+import {mechanism} from './motion.js?v=36'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 // Tighter lenses where a stair soffit or another shelf sits in front of the piece.
 const angles={161:[-.36,0,-1,.55],23:[-.57,.44,1,.76],180:[-1,.24,.5,.69],25:[.1,1,.4,.74],
  187:[.35,.04,1,.72],100:[-1,.65,.24,.71],95:[-1,.01,.05,.56],97:[-1,.35,-.7,.75],
  181:[1,.06,.5,.7],157:[-1,.1,-.1,.70]}
-export function fragments({ui,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,interruption,finish}){
+export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,interruption,finish}){
  const nodes=new Map()
  world.traverse(o=>{if(o.userData.sourceId!=null)nodes.set(o.userData.sourceId,o)})
  const exhibits=collection.map(item=>{
   const objects=item.ids.map(id=>nodes.get(id)).filter(Boolean)
   if(!objects.length)throw Error('找不到展品 '+item.name)
   const box=new T.Box3()
-  for(const o of objects)box.expandByObject(o,true)
+  const train=[14,18].includes(item.id)
+  const focus={147:148,156:191,115:116}[item.id]
+  const displayed=train?[nodes.get(17),nodes.get(14),nodes.get(18)]:focus?[nodes.get(focus)]:objects
+  for(const o of displayed)box.expandByObject(o,true)
   const center=box.getCenter(new V()),size=box.getSize(new V())
   const spot=[center.x*200+360,center.z*200+220,center.y]
   const goal=[item.room,item.x,item.z,16,spot,'靠近'+item.name,item.name]
-  return {...item,objects,center,size,goal}
+  const view=train?[.24,.93,-1]:item.id===156?[0,1,-.35]:angles[item.id]||item.view
+  const [a,b,c,d=.94]=view,dir=new V(a,b,c).normalize()
+  const span=Math.max(.038,size.length()*d)
+  const eye=new T.PerspectiveCamera(90,1,.001,7)
+  eye.position.copy(center).addScaledVector(dir,span);eye.lookAt(center);eye.updateMatrixWorld()
+  // Fit the actual silhouette, including when the phone is rotated.
+  const p=new V(),area=new T.Box2()
+  for(const root of displayed)root.traverse(o=>{
+   if(!o.isMesh)return
+   const v=o.geometry.attributes.position
+   for(let j=0;j<v.count;j+=5){
+    p.fromBufferAttribute(v,j).applyMatrix4(o.matrixWorld).project(eye)
+    if(p.z<1&&p.z>0)area.expandByPoint(new T.Vector2(p.x,p.y))
+   }
+  })
+  const w=Math.max(.1,-area.min.x,area.max.x),h=Math.max(.1,-area.min.y,area.max.y)
+  const ink=['pen','water','marker','stamp','stickers'].includes(item.kind)
+  const setup=()=>paper({objects:displayed,eye,id:item.id,kind:item.kind,scale:Math.max(w,h)*1.07})
+  const result={...item,objects,center,size,goal,eye,span,w,h,dir,train,ink,setup}
+  try{if(ink&&localStorage.getItem('unfinished.ink36.'+item.id))result.sheet=setup()}catch{}
+  return result
  })
  const light=new T.PointLight(0xffdfab,0,1)
  world.add(light)
- const layer=document.createElement('div')
- layer.className='threads';ui.append(layer)
- let m=null
- function current(){return notes.marks[m.item.id]||0}
- function start(item){
-  const [a,b,c,d=.94]=angles[item.id]||item.view
-  const dir=new V(a,b,c).normalize(),target=item.center
-  const eye=camera.clone()
-  eye.position.copy(target).add(dir);eye.lookAt(target)
-  const size=item.size,extent=size.length()
-  const span=Math.max(.062,extent*d)
-  const dest=target.clone().addScaledVector(dir,span)
-  const poses=item.objects.map(o=>({o,p:o.position.clone(),q:o.quaternion.clone()}))
-  m={item,poses,dir,span,dest,q:eye.quaternion,from:camera.position.clone(),rot:camera.quaternion.clone(),fov:camera.fov,t:0,pulse:0,dial:0,drag:null}
-  ui.classList.add('reading');chapter.hidden=false;chapter.textContent=item.name
-  light.position.copy(target).addScaledVector(dir,span*.81);light.position.y+=span*.26
-  light.distance=span*2
-  foley('leaf');draw()
+ // Mount the player's station name on the front beam, facing the track entrance.
+ const board=document.createElement('canvas');board.width=512;board.height=126
+ const nameMap=new T.CanvasTexture(board);nameMap.colorSpace=T.SRGBColorSpace
+ const sign=new T.Mesh(new T.PlaneGeometry(.062,.0153),new T.MeshBasicMaterial({map:nameMap}))
+ sign.position.set((332-360)/200,.144,(289-220)/200);sign.rotation.y=Math.PI-.34
+ world.add(sign)
+ nodes.get(14).attach(sign)
+ function label(){
+  sign.visible=!!notes.station
+  const g=board.getContext('2d')
+  g.fillStyle='#5b3424';g.fillRect(0,0,512,126)
+  g.lineWidth=5;g.strokeStyle='#d2a66b';g.strokeRect(8,8,496,110)
+  g.font='bold 74px KaiTi,serif';g.fillStyle='#fff1c7';g.textAlign='center'
+  g.fillText(notes.station||'',256,89,462)
+  nameMap.needsUpdate=true
  }
- // Pick actual vertices on the exhibited object, not positions on the screen.
- function anchors(){
-  const pts=m.item.id===102?[[.12,.17],[.27,.02],[.18,-.14]]:
-   m.item.kind==='trace'?[[-.36,-.02],[0,.18],[.36,-.1]]:[[.19,.14],[-.28,.01],[.08,-.21]]
-  const found=pts.map(()=>({score:Infinity})),p=new V()
-  for(const parent of m.item.objects)parent.traverse(o=>{
-   if(!o.isMesh)return
-   const v=o.geometry.attributes.position,step=Math.max(1,Math.floor(v.count/2600))
-   for(let i=0;i<v.count;i+=step){
-    p.fromBufferAttribute(v,i).applyMatrix4(o.matrixWorld).project(camera)
-    if(p.z>1||Math.abs(p.x)>.88||Math.abs(p.y)>.57)continue
-    for(let k=0;k<3;k++){
-     const score=(p.x*camera.aspect-pts[k][0])**2+(p.y-pts[k][1])**2
-     if(score<found[k].score)found[k]={score,x:p.x,y:p.y}
-    }
-   }
-  })
-  return found.map(({x,y},k)=>[50+50*(x??pts[k][0]/camera.aspect),50-50*(y??pts[k][1])])
- }
- function place(){
-  const points=anchors()
-  if(m.item.kind==='trace'){
-   layer.querySelector('svg')?.remove()
-   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-   const line=document.createElementNS(svg.namespaceURI,'path')
-   const xy=points.map(([x,y])=>[x*innerWidth/100,y*innerHeight/100])
-   let path='M'+xy[0].join(' ')
-   for(let i=1;i<=Math.min(current(),2);i++){
-    const [x,y]=xy[i],prev=xy[i-1]
-    path+=' Q '+((prev[0]+x)*.5+8)+' '+((prev[1]+y)*.5-6)+' '+x+' '+y
-   }
-   line.setAttribute('d',path);svg.append(line);layer.prepend(svg)
+ label()
+ function nameStop(){
+  const input=document.createElement('input')
+  input.maxLength=7;input.value=notes.station||'';input.className='stopName'
+  input.placeholder=input.ariaLabel='给小站取名'
+  input.oninput=()=>{notes.station=input.value.trim();label();save()}
+  input.onkeydown=e=>{
+   e.stopPropagation()
+   if(!e.isComposing&&(e.key==='Enter'||e.key==='Escape'))input.blur()
   }
-  layer.querySelectorAll('.needle').forEach((b,i)=>{
-   b.style.left=points[i][0]+'%';b.style.top=points[i][1]+'%'
-  })
-  m.width=innerWidth;m.height=innerHeight
+  buttons.append(input)
+ }
+ function writingTool(item){
+  const o=nodes.get(({147:155,156:194})[item.id])
+  if(!o)return
+  const base=o.position.clone(),q=o.quaternion.clone()
+  const v=new V(),a=o.geometry.attributes.position,tip=new V(Infinity,0,0)
+  o.updateWorldMatrix(true,false)
+  for(let j=0;j<a.count;j++){
+   v.fromBufferAttribute(a,j).applyMatrix4(o.matrixWorld)
+   if(v.x<tip.x)tip.copy(v)
+  }
+  const axis=new T.Box3().setFromObject(o,true).getCenter(v).sub(tip).normalize()
+  const target=new V(.82,.55,.54).normalize().applyQuaternion(item.eye.quaternion)
+  const rotation=new T.Quaternion().setFromUnitVectors(axis,target)
+  const delta=base.clone().sub(tip).applyQuaternion(rotation)
+  const park=item.center.clone().addScaledVector(new V(.58,.19,.24).applyQuaternion(item.eye.quaternion),item.span)
+  function place(point=park){
+   o.quaternion.copy(rotation).multiply(q)
+   o.position.copy(point).add(delta).addScaledVector(item.dir,.0006)
+  }
+  place()
+  return {place,restore(){o.position.copy(base);o.quaternion.copy(q)}}
+ }
+ let m=null
+ function start(item){
+  const {eye,dir,span}=item
+  m={item,from:camera.position.clone(),rot:camera.quaternion.clone(),fov:camera.fov,t:0,pulse:0,drag:null}
+  ui.classList.add('reading','handling');chapter.hidden=false;chapter.textContent=item.name
+  light.position.copy(item.center).addScaledVector(dir,span*.81);light.position.y+=span*.26
+  light.distance=span*2
+  foley('leaf')
+  if(item.ink){
+   item.sheet??=item.setup()
+   m.removeTools=item.sheet.tools(ui,draw)
+   m.tool=writingTool(item)
+  }else m.motion=mechanism({item,camera,nodes,eye,span,foley,tone,progress,cue})
+  draw()
  }
  function leave(message){
   if(!m)return
-  for(const {o,p,q} of m.poses){o.position.copy(p);o.quaternion.copy(q)}
-  m=null;light.intensity=0;layer.replaceChildren();finish(message)
+  m.item.sheet?.end();m.removeTools?.();m.motion?.reset();m.tool?.restore()
+  m=null;light.intensity=0;ui.classList.remove('handling');finish(message)
+ }
+ function collect(){
+  if(!m||!m.complete&&!m.item.sheet?.made)return
+  const {item}=m
+  if(!notes.found[item.id]){notes.found[item.id]=true;notes.spark++;tone(625)}
+  notes.marks[item.id]=3
+  save();leave(item.memory)
  }
  function draw(){
-  const {item}=m,n=current()
-  buttons.replaceChildren();layer.replaceChildren()
-  if(n===3){
-   if(item.kind==='trace'&&m.t>=.55)place()
-   cue.textContent=item.memory
-   button('收进随身本',()=>leave('这段记忆留在了随身本里。'),true)
-   button('再试一次',()=>{notes.marks[item.id]=0;save();m.dial=0;draw()})
-   return
-  }
-  cue.textContent=item.hint+'　'+n+' / 3'
-  if(item.kind==='trace'||item.kind==='find'){
-   layer.classList.add('onMesh')
-   for(let j=0;j<=n;j++){
-    const dot=document.createElement('button')
-    dot.className='needle'+(j===n?' active':'')
-    dot.ariaLabel='记忆碎片 '+(j+1);dot.disabled=j!==n
-   dot.onclick=()=>{if(m&&current()===j)advance()};layer.append(dot)
-   }
-   if(m.t>=.55)place()
-   cue.textContent=(item.kind==='trace'?'沿亮点描线。':'轻点亮处。')+item.hint+'　'+n+' / 3'
-  }else if(item.kind==='echo'){
-   cue.textContent=item.hint+'　'+[...item.code].join(' · ')+'　'+n+' / 3'
-   for(const c of new Set(item.code))button(c,()=>knock(c))
-  }else{
-   layer.classList.remove('onMesh')
-   layer.innerHTML='<div class="balance"><i></i><b></b></div>'
-   m.band=layer.querySelector('i');m.cursor=layer.querySelector('b')
-   m.target=[.65,.28,.77][n];m.band.style.left=m.target*100+'%'
-   if(item.kind==='balance'){
-    button('向左',()=>shift(-.08));button('定住',check,true);button('向右',()=>shift(.08))
-    cue.textContent=item.hint+'　把指针移进金色区，再定住。　'+n+' / 3'
-   }else button('轻按',check,true)
-  }
-  button('留在这里',()=>leave('我记住了停下来的地方。'))
+  const {item,complete}=m
+  buttons.replaceChildren()
+  cue.textContent=complete?item.memory:item.hint
+  if(complete&&item.id===14)nameStop()
+  if(complete||item.sheet?.made)button('收进随身本',collect,true)
+  if(!item.ink)button(complete?'再玩一次':'重置',()=>{
+   m.motion.reset();start(item)
+  })
+  if(!complete)button('先放下',()=>leave())
  }
- function advance(){
-  if(!m||current()>=3)return
-  const n=notes.marks[m.item.id]=current()+1
-  m.pulse=.38;m.drag=null;foley('leaf')
-  if(n===3&&!notes.found[m.item.id]){
-   notes.found[m.item.id]=true;notes.spark++;tone(625)
-  }
+ function progress(done){
+  if(!m)return
+  const {item}=m
+  if(!notes.found[item.id])notes.marks[item.id]=done?2:1
+  if(done){m.pulse=.4;m.complete=true;foley('leaf')}
   save();draw()
-  if(n===1)interruption(m.item.room,'side',m.item.name,()=>leave('下次再来，就从这一处接上。'),m.item.objects)
- }
- function knock(c){
-  const {code}=m.item
-  tone(320+[...new Set(code)].indexOf(c)*90)
-  if(c===code[current()])advance()
-  else cue.textContent='刚才那一声轻了。接着敲「'+code[current()]+'」。　'+[...code].join(' · ')
- }
- function shift(a){m.dial=clamp(m.dial+a,-.5,.5)}
- function check(){
-  const value=m.item.kind==='beat'?m.value:.5+m.dial
-  if(Math.abs(value-m.target)<=.136)advance()
-  else cue.textContent=m.item.kind==='beat'?'再等等，指针走到金色的地方再按。':'再往'+(value<m.target?'右':'左')+'一点。'
+  if(!m.interrupted){
+   m.interrupted=true
+   interruption(item.room,'side',item.name,()=>leave(),item.objects)
+  }
  }
  function key(e){
-  const k=e.code,n=current(),{item}=m
-  if(k==='Escape')leave()
-  else if(n===3){if(k==='KeyE'||k==='Enter')leave()}
-  else if(item.kind==='echo'){
-   const c=[...new Set(item.code)][Number(k.slice(-1))-1]
-   if(c)knock(c)
-  }else if(item.kind==='balance'&&['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(k))shift(k==='KeyA'||k==='ArrowLeft'?-.08:.08)
-  else if(k==='KeyE'||k==='Enter')item.kind==='beat'||item.kind==='balance'?check():advance()
+  if(e.code==='Escape')leave()
+  else if(e.code==='KeyE'||e.code==='Enter')collect()
   return true
  }
  function pointer(e){
   if(!m)return false
-  if(m.t<.35||current()===3)return true
-  const {kind}=m.item,down=e.type==='pointerdown'
-  if(down){m.drag=e.pointerId;m.last=e.clientX;e.target.setPointerCapture(e.pointerId)}
-  if(m.drag!==e.pointerId)return true
-  if(e.type==='pointercancel'||e.type==='pointerup'){m.drag=null;return true}
-  if(kind==='balance'){shift((e.clientX-m.last)/Math.min(innerWidth,innerHeight));m.last=e.clientX}
-  if(kind==='trace'||kind==='find'){
-   const r=layer.querySelector('.active')?.getBoundingClientRect()
-   if(r&&Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)<26){
-    advance();if(kind==='trace'&&m)m.drag=e.pointerId
-   }
+  if(m.t<.55||m.complete)return true
+  const sheet=m.item.sheet
+  if(e.type==='pointerdown'&&m.drag===null){
+   m.drag=e.pointerId;e.target.setPointerCapture(e.pointerId);m.changed=false
   }
-  if(kind==='beat'&&down)check()
+  if(e.pointerId!==m.drag)return true
+  const end=e.type==='pointercancel'||e.type==='pointerup'
+  if(end)m.drag=null
+  if(!sheet)m.motion.input(e)
+  else if(end){
+   m.tool?.place()
+   if(m.changed){
+    const saved=sheet.end()
+    if(sheet.made)progress(false)
+    else draw()
+    if(!saved)cue.textContent='本机存储空间不足，这一笔暂时只留在画面里。'
+   }
+  }else if(sheet.paint(e,camera,m.tool?.place))m.changed=true
   return true
  }
  function cinema(dt){
-  const {item,dest,span}=m
+  const {item}=m
+  const {eye,span,w,h}=item
   m.t+=dt;m.pulse=Math.max(0,m.pulse-dt)
   const u=T.MathUtils.smoothstep(m.t,0,.55)
   if(m.t<.28)gesture(dt,item.center,u,.25)
   else avatar.visible=shadow.visible=false
-  const fov=T.MathUtils.radToDeg(2*Math.atan(.79*Math.max(1,.88/camera.aspect)))
-  camera.fov=T.MathUtils.lerp(m.fov,fov,u)
-  camera.position.lerpVectors(m.from,dest,u)
-  camera.quaternion.slerpQuaternions(m.rot,m.q,u)
+  const field=Math.max(h/(item.ink?.58:.63),w/camera.aspect/(item.ink?.8:.88),item.train?.61:0,item.kind==='throw'?.93:0)
+  camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(2*Math.atan(field)),u)
+  camera.position.lerpVectors(m.from,eye.position,u)
+  camera.quaternion.slerpQuaternions(m.rot,eye.quaternion,u)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  const pulse=Math.sin(Math.PI*m.pulse/.38)
-  light.intensity=span*span*(1.85+.9*pulse)*u
-  if(item.kind==='trace'||item.kind==='find'){
-   if(u===1&&(m.width!==innerWidth||m.height!==innerHeight))place()
-   layer.style.opacity=u===1?1:0
-  }else layer.style.opacity=u
-  if(item.kind==='beat'||item.kind==='balance'){
-   m.value=item.kind==='beat'?.5+.46*Math.sin(m.t*2.45):.5+m.dial
-   if(m.cursor)m.cursor.style.left=100*m.value+'%'
-   const angle=item.kind==='balance'?m.dial*1.56:pulse*.056
-   const q=new T.Quaternion().setFromAxisAngle(new V(0,1,0),angle)
-   for(const {o,p,q:base} of m.poses){
-    o.position.copy(p).sub(item.center).applyQuaternion(q).add(item.center)
-    o.quaternion.copy(q).multiply(base)
-   }
+  light.intensity=span*span*(1.85+.9*Math.sin(Math.PI*m.pulse/.4))*u
+  if(u===1&&item.kind==='stickers'&&!item.sampled){
+   item.sampled=true
+   capture(c=>{if(m?.item===item)item.sheet.samplePage(c,camera);else item.sampled=false})
   }
+  if(u===1)m.motion?.update(dt)
  }
  return {exhibits,start,leave,cinema,key,pointer,get busy(){return !!m}}
 }

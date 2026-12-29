@@ -1,7 +1,7 @@
 // Baked from the triangles of museum.glb. A separate top layer per storey
 // lets the workshop and the travel room share the same plan.
 export async function surfaces(){
- const response=await fetch('./assets/surfaces.bin?v=27')
+ const response=await fetch('./assets/surfaces.bin?v=36')
  if(!response.ok)throw Error('展品碰撞数据读取失败')
  const raw=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  const count=900*800,top=new Int16Array(raw,0,count*2),vox=new Uint8Array(raw,count*4)

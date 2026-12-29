@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {fitPage} from './exhibits.js?v=26'
+import {paper} from './ink.js?v=36'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 export function pieces({world,pos,camera,data}){
  const model=name=>{
@@ -28,6 +29,7 @@ export function pieces({world,pos,camera,data}){
   return ray.intersectObjects(objects,true)[0]
  }
  const art=model('ancient_village_street_3d_model')
+ const street=paper({objects:[art],id:'street',kind:'water',eye:lenses[0].cam,scale:1.1})
  const red=pivot(model('red_curtain_3d_model'),pos(58,258,.32))
  const cream=pivot(model('beige_curtain_3d_model'),pos(91,255,.32))
  const little=art.clone(),frame=new T.Group()
@@ -75,7 +77,7 @@ export function pieces({world,pos,camera,data}){
   wings[1].add(m);panels.push(m)
  }
  const card=model('生日快乐_3d模型'),lid=model('给小宇_3d模型'),box=model('cardboard_box_3d_model001')
- const gift=pivot(lid,pos(748,179,.115)),greeting=pivot(card,pos(607,240,.248))
+ const gift=pivot(lid,pos(748,179,.115)),greeting=pivot(card,pos(607,240,.25235))
  const star=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,toneMapped:false,depthWrite:false}))
  const canvas=document.createElement('canvas');canvas.width=canvas.height=384
  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
@@ -88,7 +90,7 @@ export function pieces({world,pos,camera,data}){
  function paint(){
   ctx.clearRect(0,0,384,384);ctx.save();ctx.clip(outline)
   for(const [x,y,i] of data.dots){
-   ctx.fillStyle=ink[i];ctx.globalAlpha=.66;ctx.beginPath();ctx.arc(x,y,40,0,Math.PI*2);ctx.fill()
+   ctx.fillStyle=ink[i];ctx.globalAlpha=.66;ctx.beginPath();ctx.arc(x,y,18,0,Math.PI*2);ctx.fill()
   }
   for(let i=0;i<1500;i++){
    ctx.fillStyle=i%2?'#fef1bc':'#80482c';ctx.globalAlpha=.2
@@ -96,17 +98,18 @@ export function pieces({world,pos,camera,data}){
   }
   ctx.restore();texture.needsUpdate=true
  }
- function brush(e,color){
+ function brush(e,color,prev){
   const pt=hit(e,[star])
-  if(!pt)return false
+  if(!pt)return
   const x=Math.round(pt.uv.x*384),y=Math.round((1-pt.uv.y)*384)
-  if(!ctx.isPointInPath(outline,x,y))return false
-  if(data.dots.some(([a,b,i])=>Math.hypot(a-x,b-y)<12&&i===color))return false
-  data.dots.push([x,y,color]);paint();return true
- }
- function fill(color){
-  for(let y=60;y<341;y+=29)for(let x=48;x<346;x+=29)if(ctx.isPointInPath(outline,x,y))data.dots.push([x,y,color])
+  if(!ctx.isPointInPath(outline,x,y))return
+  const [a,b]=prev||[x,y],n=Math.max(1,Math.ceil(Math.hypot(x-a,y-b)/9))
+  for(let i=1;i<=n;i++){
+   const u=Math.round(a+(x-a)*i/n),v=Math.round(b+(y-b)*i/n)
+   if(!data.dots.some(([j,k,c])=>c===color&&Math.hypot(j-u,k-v)<6))data.dots.push([u,v,color])
+  }
   paint()
+  return [x,y]
  }
  paint()
  const album=model('vintage_photo_album_3d_model'),cam=model('explorer_gear_3d_model059')
@@ -129,14 +132,45 @@ export function pieces({world,pos,camera,data}){
  playLight.position.copy(pos(77,281,.294));world.add(playLight)
  const lamp=new T.PointLight(0xffe1ae,0,.88);world.add(lamp)
  let spread=0,slide=0,raise=0,roll=0
+ let redOpen=0,creamOpen=0
+ // A pleated lining runs behind the tied fabric. Keep each half on its own rail.
+ function lining(side,color){
+  const rows=12,cols=88
+  const g=new T.PlaneGeometry(1,1,cols,rows)
+  const v=g.attributes.position
+  const o=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.84,side:T.DoubleSide}))
+  const eye=lenses[1].cam
+  o.quaternion.copy(eye.quaternion)
+  o.position.copy(new V(.006,0,-.18).applyQuaternion(o.quaternion)).add(eye.position)
+  world.add(o)
+  let last=-1
+  return function(open){
+   if(Math.abs(last-open)<.001)return
+   last=open;o.visible=open<.995
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const u=i/cols,h=j/rows,w=Math.sin(u*Math.PI*14+.48*h)
+    const x=side*(.054-(1-u)*(.0548-.051*open)*(1-.12*open*Math.sin(Math.PI*h)))
+    const y=.039-h*(.081+w*.0012)
+    v.setXYZ(j*(cols+1)+i,x,y,w*.0016+.0005*side)
+   }
+   v.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
+  }
+ }
+ const liningL=lining(-1,0x812d20),liningR=lining(1,0xc39565)
  function update(dt,m){
   const stage=data.progress
   const factor=dt?1-Math.exp(-dt*8):1
   const k=m?.k,at=m?.t||0
   frame.visible=!!stage[0]
-  spread+=((stage[0]===2?data.open:0)-spread)*factor
-  playLight.intensity=spread*.024
-    red.scale.x=cream.scale.x=1.26-.41*spread
+  const part=data.curtains||[data.open,data.open]
+  redOpen+=((stage[0]===2?part[0]:0)-redOpen)*factor
+  creamOpen+=((stage[0]===2?part[1]:0)-creamOpen)*factor
+  spread=(redOpen+creamOpen)*.5
+  red.scale.x=1.06-.22*redOpen;cream.scale.x=1.06-.22*creamOpen
+  liningL(redOpen);liningR(creamOpen)
+  playLight.intensity=spread*.018
+  red.rotation.z=(redOpen-part[0])*.12
+  cream.rotation.z=(part[1]-creamOpen)*.12
   frame.position.y=.265-(1-spread)*.015
   roll+=(Math.floor(stage[1]*knots.length/3)-roll)*factor
   panels.forEach((v,i)=>{v.visible=roll>i+.08;v.geometry.setDrawRange(0,60*Math.floor(10*clamp(roll-i+.04,0,1)))})
@@ -145,7 +179,7 @@ export function pieces({world,pos,camera,data}){
   slide+=((stage[2]>=3?1:0)-slide)*factor
   gift.position.copy(pos(748,179,.115)).add(new V(-.098*slide,.032*slide,.006*slide))
   greeting.visible=stage[2]===0||stage[2]===3&&slide>.5
-  greeting.position.copy(stage[2]>=3?pos(748,168,.115+.17*(1-slide)):pos(607,240,.248))
+  greeting.position.copy(stage[2]>=3?pos(748,168,.115+.17*(1-slide)):pos(607,240,.25235))
   greeting.rotation.set(stage[2]>=3?-1.19:0,stage[2]>=3?-.26:0,0);greeting.scale.setScalar(stage[2]>=3?.62:1)
   raise+=((stage[3]?1:0)-raise)*factor
   cam.position.lerpVectors(original,away,raise)
@@ -169,5 +203,5 @@ export function pieces({world,pos,camera,data}){
   lamp.intensity=dist*dist*2.28*u;lamp.distance=dist*2.1
  }
  update(0)
- return {update,objects,lenses,hit,brush,fill,paint}
+ return {update,objects,lenses,hit,brush,street,paint}
 }
