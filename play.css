@@ -86,6 +86,12 @@ body:has(#gallery .inkTray)>canvas{cursor:crosshair}
 }
 #gallery .inkTray.peel{display:block;width:auto;min-width:0;border-radius:24px;padding:4px 9px}
 #gallery .inkTray.peel button{min-width:40px}
+@media(max-width:680px),(max-height:570px){
+ #gallery .inkTray.dipping{grid-template-columns:repeat(4,40px);width:auto}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #gallery .inkTray.dipping{grid-template-columns:repeat(2,38px)}
+}
 #gallery .stopName{pointer-events:auto;touch-action:auto;user-select:text;
  width:9em;border:1px solid #e7bb7c;border-radius:6px;font:17px var(--ink-type);
  padding:6px 12px;background:#271811d9;color:#fff2cf;text-align:center;margin:2px}

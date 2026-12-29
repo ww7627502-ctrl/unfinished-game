@@ -63,11 +63,10 @@ export function mechanism({item,camera,nodes,eye,span,foley,tone,progress,cue}){
     if(dist<best){best=dist;where=i/80}
    }
    if(best<.43){const diff=clamp(where-pos,-.092,.092);v=v*.55+diff*5;pos+=diff}
-  }else if(kind==='boat'||kind==='level'){
+  }else if(kind==='level'){
    pos=clamp(pos-d.x*.68,-.52,.52);turns+=Math.abs(d.x);v*=.52
   }else if(kind==='spin'){
-   const c=center(home),a=delta(p,c),b=a.clone().sub(d)
-   const da=id===180?Math.atan2(b.cross(a),b.dot(a)):d.x*4
+   const da=d.x*4
    if(Math.abs(da)<1.7){
     pos+=da;v=clamp(v*.55+da*15,-9,9);turns+=Math.abs(da)
    }
@@ -129,23 +128,22 @@ export function mechanism({item,camera,nodes,eye,span,foley,tone,progress,cue}){
     pose(a,a.center,move,spin.premultiply(yaw))
    }
    if(Math.floor(pos*19)!==side){side=Math.floor(pos*19);haptic()}
-  }else if(kind==='boat'||kind==='level'){
-   const boat=kind==='boat'
+  }else if(kind==='level'){
    if(t===dt)pos=.37
    if(!result){
-    v+=((boat?.85*Math.sin(t*3.4)+.42*Math.sin(t*6):0)-pos*.7)*dt
+    v-=pos*.7*dt
     v*=Math.exp(-dt*3)
     pos=clamp(pos+v*dt,-.55,.55)
     settle=Math.abs(pos)<.13&&turns>.14?settle+dt:0
-    if(settle>0)cue.textContent=boat?'稳住，现在让风从桅杆边过去。':'镜头平了，松开手试试。'
+    if(settle>0)cue.textContent='镜头平了，松开手试试。'
     else if(turns>.1)cue.textContent=pos>0?'往右扶一点。':'往左扶一点。'
-    if(settle>(boat?.9:.5)&&(boat||!held))win()
+    if(settle>.5&&!held)win()
    }else pos*=Math.exp(-dt*5)
    pose(parts[0],foot,new V(0,Math.abs(pos)*span*.2,0),rot(axis,pos))
   }else if(kind==='spin'){
    if(!held){pos+=v*dt;turns+=Math.abs(v)*dt;v*=Math.exp(-dt*1.4)}
    if(turns>Math.PI*2)win()
-   pose(parts[0],home,new V(),rot(id===180?axis:Y,pos))
+   pose(parts[0],home,new V(),rot(Y,pos))
   }else if(kind==='throw'){
    if(launched&&!result){
     const f=clamp(age/1.38,0,1)

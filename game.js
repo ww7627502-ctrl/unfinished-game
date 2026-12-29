@@ -2,7 +2,7 @@ import {mountHud} from './hud.js?v=34'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick} from './visits.js?v=studio26'
+import {pick} from './visits.js?v=37'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
 import {GLTFLoader} from './assets/GLTFLoader.js';
@@ -1759,7 +1759,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=36'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=37'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

@@ -1,5 +1,5 @@
-import {visits} from './visits.js?v=studio26'
-import {collection} from './collection.js?v=36'
+import {visits} from './visits.js?v=37'
+import {collection} from './collection.js?v=37'
 import {looseThread} from './thread.js?v=34'
 
 const calls=[

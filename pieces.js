@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {fitPage} from './exhibits.js?v=26'
-import {paper} from './ink.js?v=36'
+import {paper} from './ink.js?v=37'
+import {theatre} from './theatre.js?v=37'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 export function pieces({world,pos,camera,data}){
  const model=name=>{
@@ -17,7 +18,7 @@ export function pieces({world,pos,camera,data}){
   cam.position.copy(target).addScaledVector(dir,d);cam.lookAt(target);cam.updateMatrixWorld()
   return {cam,target,dir,d}
  }
- const lenses=[view(151,254,.135,.1,.4,1,.25),view(76,267,.268,.36,.12,1,.24),view(359,124,.458,.68,.25,1,.48),view(607,243,.246,.15,.56,1,.2),view(748,179,.115,-.2,1,.55,.22),view(732,540,.168,-1,1,-.4,.29)]
+ const lenses=[view(151,254,.135,.1,.4,1,.25),view(76,263,.261,.354,.085,1,.247),view(359,124,.458,.68,.25,1,.48),view(607,243,.246,.15,.56,1,.2),view(748,179,.115,-.2,1,.55,.22),view(732,540,.168,-1,1,-.4,.29)]
  const ray=new T.Raycaster()
  function sample(index,obj,x,y){
   ray.setFromCamera({x:x/330-1,y:1-y/195},lenses[index].cam)
@@ -30,13 +31,9 @@ export function pieces({world,pos,camera,data}){
  }
  const art=model('ancient_village_street_3d_model')
  const street=paper({objects:[art],id:'street',kind:'water',eye:lenses[0].cam,scale:1.1})
- const red=pivot(model('red_curtain_3d_model'),pos(58,258,.32))
- const cream=pivot(model('beige_curtain_3d_model'),pos(91,255,.32))
- const little=art.clone(),frame=new T.Group()
- art.matrixWorld.decompose(little.position,little.quaternion,little.scale)
- little.position.sub(new T.Box3().setFromObject(art).getCenter(new V()))
- frame.add(little);world.add(frame);frame.position.copy(pos(75,257,.266))
- frame.rotation.set(.24,.78,0,"YXZ");frame.rotation.z=.14;frame.scale.setScalar(.92);frame.position.z+=.012
+ const red=model('red_curtain_3d_model'),cream=model('beige_curtain_3d_model')
+ const frame=model('wooden_shelf_3d_model')
+ const show=theatre(world,frame,red,cream,street)
  const left=model('mechanical_wing_3d_model'),right=model('mechanical_wing_3d_model001')
  const axle=pos(351,124,.488)
  const wings=[pivot(left,axle),pivot(right,axle)]
@@ -133,45 +130,16 @@ export function pieces({world,pos,camera,data}){
  const lamp=new T.PointLight(0xffe1ae,0,.88);world.add(lamp)
  let spread=0,slide=0,raise=0,roll=0
  let redOpen=0,creamOpen=0
- // A pleated lining runs behind the tied fabric. Keep each half on its own rail.
- function lining(side,color){
-  const rows=12,cols=88
-  const g=new T.PlaneGeometry(1,1,cols,rows)
-  const v=g.attributes.position
-  const o=new T.Mesh(g,new T.MeshStandardMaterial({color,roughness:.84,side:T.DoubleSide}))
-  const eye=lenses[1].cam
-  o.quaternion.copy(eye.quaternion)
-  o.position.copy(new V(.006,0,-.18).applyQuaternion(o.quaternion)).add(eye.position)
-  world.add(o)
-  let last=-1
-  return function(open){
-   if(Math.abs(last-open)<.001)return
-   last=open;o.visible=open<.995
-   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const u=i/cols,h=j/rows,w=Math.sin(u*Math.PI*14+.48*h)
-    const x=side*(.054-(1-u)*(.0548-.051*open)*(1-.12*open*Math.sin(Math.PI*h)))
-    const y=.039-h*(.081+w*.0012)
-    v.setXYZ(j*(cols+1)+i,x,y,w*.0016+.0005*side)
-   }
-   v.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
-  }
- }
- const liningL=lining(-1,0x812d20),liningR=lining(1,0xc39565)
  function update(dt,m){
   const stage=data.progress
   const factor=dt?1-Math.exp(-dt*8):1
   const k=m?.k,at=m?.t||0
-  frame.visible=!!stage[0]
   const part=data.curtains||[data.open,data.open]
   redOpen+=((stage[0]===2?part[0]:0)-redOpen)*factor
   creamOpen+=((stage[0]===2?part[1]:0)-creamOpen)*factor
   spread=(redOpen+creamOpen)*.5
-  red.scale.x=1.06-.22*redOpen;cream.scale.x=1.06-.22*creamOpen
-  liningL(redOpen);liningR(creamOpen)
-  playLight.intensity=spread*.018
-  red.rotation.z=(redOpen-part[0])*.12
-  cream.rotation.z=(part[1]-creamOpen)*.12
-  frame.position.y=.265-(1-spread)*.015
+  show(dt,redOpen,creamOpen)
+  playLight.intensity=(stage[0]===2?.005:0)+spread*.013
   roll+=(Math.floor(stage[1]*knots.length/3)-roll)*factor
   panels.forEach((v,i)=>{v.visible=roll>i+.08;v.geometry.setDrawRange(0,60*Math.floor(10*clamp(roll-i+.04,0,1)))})
   const flap=k===2?m.flap||0:0

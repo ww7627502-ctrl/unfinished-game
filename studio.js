@@ -1,15 +1,15 @@
 import * as T from 'three'
 import {workshop} from './craft.js?v=31'
-import {fragments} from './fragments.js?v=36'
-import {evening} from './evening.js?v=36'
+import {fragments} from './fragments.js?v=37'
+import {evening} from './evening.js?v=37'
 import {conversation} from './dialogue.js?v=34'
-import {visits,key as slot,read,pick} from './visits.js?v=studio26'
-import {pieces} from './pieces.js?v=36'
+import {visits,key as slot,read,pick} from './visits.js?v=37'
+import {pieces} from './pieces.js?v=37'
 
 // Main stories. The two positions describe the standing spot and the prop.
 const stops=[
- [0,149,277,20,[151,254,.135],'从画架上取一张街景','查看画架'],
- [0,78,289,19,[76,267,.27],'去左边的小剧场，挂上布景','试演小剧场'],
+ [0,149,277,20,[151,254,.135],'去画架给纸灯选个颜色','查看画架'],
+ [0,78,289,19,[76,267,.27],'去左边的小剧场点灯','试演小剧场'],
  [1,343,162,27,[351,124,.49],'上左边的石阶，找木翼','试试木翼'],
  [2,608,280,19,[607,243,.252],'读长桌左边的生日卡','读生日卡'],
  [2,733,200,23,[748,179,.157],'找墙角的白色礼盒','给盒盖上色'],
@@ -93,7 +93,7 @@ export function story(args){
   selected=null;room=i;ttl=0;cue.textContent='';refresh()
   if(i===4&&!craft.stage)say('放学后只剩五分钟。那只纸恐龙，我只涂了半边。')
   if(i===4?craft.done:data.done[i])say('随身本里还有别的旧物。也可以翻到今夜的尾声。')
-  if(!data.done[i]&&i!==4&&!s[i])say(['纸箱里那张街景，原来是给小剧场画的。差一晚，就能开演了。','考试前的最后一晚，我只来得及给一边木翼糊上布。','礼物做好那天，我忘了把卡片放进去。','实习提前了。旅行没去成，相册也就停在了这一页。'][i])
+  if(!data.done[i]&&i!==4&&!s[i])say(['那年我画了个纸影戏。还没来得及点灯，就该回学校了。','考试前的最后一晚，我只来得及给一边木翼糊上布。','礼物做好那天，我忘了把卡片放进去。','实习提前了。旅行没去成，相册也就停在了这一页。'][i])
   if(!notes.opened){notes.opened=true;save();say('纸箱里搁下的东西，都在这里。翻开右上角的随身本，挑一件接着做吧。')}
  }
  function choose(){
@@ -160,10 +160,10 @@ export function story(args){
  function controls(){
   const k=m.k;buttons.replaceChildren()
   const ok=label=>button(label,act,true)
-  if(k===0){cue.textContent='在老街上画一笔。你添的颜色，会跟着布景上台。';ok('取下布景')}
+  if(k===0){cue.textContent='在老街上试一笔，最后一笔的颜色会点亮戏台上的纸灯。';ok('带上灯色')}
   if(k===1){
-   cue.textContent=s[0]===1?'把老街挂到两片幕布后面。':data.open>.91?'巷口亮起来了。原来这就是第一幕。':'向两边拖开幕布。'
-   if(s[0]===1)ok('挂上布景')
+   cue.textContent=s[0]===1?'灯芯还冷着。把画架上的颜色借给它吧。':data.open>.91?'是它！以前放学晚了，它总在屋顶等我。':'分别捏住两片幕布，向左右拉开。'
+   if(s[0]===1)ok('点亮纸灯')
    else if(data.open>.91){button('再演一次',()=>{data.curtains=[0,0];move(0)});ok('谢幕')}
   }
   if(k===2){
@@ -202,7 +202,7 @@ export function story(args){
   if(!m||m.end)return
   foley('leaf')
   switch(m.k){
-   case 0:s[0]=1;save();close('布景收好了。去找那两片幕布。');pauseStory();break
+   case 0:s[0]=1;save();close('去左边的小剧场，点亮那几盏灯。');pauseStory();break
    case 1:if(s[0]===1){s[0]=2;save();controls()}else if(data.open>.91)close();break
    case 2:if(s[1]<3){s[1]++;save();controls();if(s[1]===1)pauseStory()}else{m.test=0;done()};break
    case 3:s[2]=1;save();close('带上卡片，去找墙角的白色礼盒。');pauseStory();break
@@ -255,7 +255,7 @@ export function story(args){
    pause:['我看见你折的那个小角了。','原来上次放下的东西，还能接着做。','顺着书签找吧。手里的那一步还在。']
   }[notes.calls['main'+room]]
   const replies=[
-   ['那天催着交稿，我把整条街都卷起来了。','去画架那儿吧。把老街搬回小剧场。'],
+   ['那天催着交稿，我把整条街都卷起来了。','去画架那儿吧。替老街选一盏灯的颜色。'],
    ['我总觉得，露着骨架的那边很丑。','走上石阶，从那边看。光能穿过每一根木条。'],
    ['现在才送，会不会太晚了？','翻开那张卡吧。写下今天的日期就好。'],
    ['可我一张照片也没带回来。','那就从这张地图出发，看看你最想在哪儿停下。'],

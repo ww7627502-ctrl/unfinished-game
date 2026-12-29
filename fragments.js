@@ -1,10 +1,11 @@
 import * as T from 'three'
-import {collection} from './collection.js?v=36'
-import {paper} from './ink.js?v=36'
-import {mechanism} from './motion.js?v=36'
+import {collection} from './collection.js?v=37'
+import {paper} from './ink.js?v=37'
+import {mechanism} from './motion.js?v=37'
+import {machinery} from './mechanics.js?v=37'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 // Tighter lenses where a stair soffit or another shelf sits in front of the piece.
-const angles={161:[-.36,0,-1,.55],23:[-.57,.44,1,.76],180:[-1,.24,.5,.69],25:[.1,1,.4,.74],
+const angles={161:[-.36,0,-1,.55],23:[-.57,.25,1,.85],180:[-.75,.24,-.7,.85],25:[.1,1,.4,.74],
  187:[.35,.04,1,.72],100:[-1,.65,.24,.71],95:[-1,.01,.05,.56],97:[-1,.35,-.7,.75],
  181:[1,.06,.5,.7],157:[-1,.1,-.1,.70]}
 export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,interruption,finish}){
@@ -40,9 +41,31 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   const ink=['pen','water','marker','stamp','stickers'].includes(item.kind)
   const setup=()=>paper({objects:displayed,eye,id:item.id,kind:item.kind,scale:Math.max(w,h)*1.07})
   const result={...item,objects,center,size,goal,eye,span,w,h,dir,train,ink,setup}
-  try{if(ink&&localStorage.getItem('unfinished.ink36.'+item.id))result.sheet=setup()}catch{}
+  if([104,161,147].includes(item.id)){
+   const lens=result.lens=eye.clone()
+   if(item.id===147){
+    const at=new V((104.2-360)/200,24/200,(256.1-220)/200)
+    lens.position.copy(at).addScaledVector(new V(.08,1,.38).normalize(),.105)
+    lens.lookAt(at)
+   }else{
+    const offset=item.id===104?[.227,.161]:[.046,-.232]
+    lens.lookAt(new V(...offset,-1).applyMatrix4(eye.matrixWorld))
+   }
+   lens.updateMatrixWorld()
+  }
+  if(item.id===104||item.id===161)result.sheet=setup()
+  try{if(ink&&!result.sheet&&localStorage.getItem('unfinished.ink36.'+item.id))result.sheet=setup()}catch{}
   return result
  })
+ // The facing page of the open comic and the test card share one pen.
+ const testCard=exhibits.find(i=>i.id===156),bookEye=testCard.eye.clone()
+ bookEye.lookAt(new V(.189,.334,-1).applyMatrix4(testCard.eye.matrixWorld))
+ bookEye.rotateZ(Math.PI)
+ bookEye.updateMatrixWorld()
+ const comic={...testCard,book:true,lens:bookEye,name:'最后一格',hint:'屋顶的小猫等到天黑。用这支马克笔，画出它等来的人或月色。',
+  sheet:paper({objects:[nodes.get(173)],id:173,kind:'marker',eye:testCard.eye,scale:.57})}
+ const house=exhibits.find(i=>i.id===161)
+ const machines=machinery({world,nodes,camera,foley,progress,cue,notes})
  const light=new T.PointLight(0xffdfab,0,1)
  world.add(light)
  // Mount the player's station name on the front beam, facing the track entrance.
@@ -74,7 +97,7 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   buttons.append(input)
  }
  function writingTool(item){
-  const o=nodes.get(({147:155,156:194})[item.id])
+  const o=nodes.get(({147:155,156:189,161:189})[item.id])
   if(!o)return
   const base=o.position.clone(),q=o.quaternion.clone()
   const v=new V(),a=o.geometry.attributes.position,tip=new V(Infinity,0,0)
@@ -84,16 +107,21 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
    if(v.x<tip.x)tip.copy(v)
   }
   const axis=new T.Box3().setFromObject(o,true).getCenter(v).sub(tip).normalize()
-  const target=new V(.82,.55,.54).normalize().applyQuaternion(item.eye.quaternion)
+  const target=new V(.82,.55,.54).normalize().applyQuaternion((item.lens||item.eye).quaternion)
   const rotation=new T.Quaternion().setFromUnitVectors(axis,target)
   const delta=base.clone().sub(tip).applyQuaternion(rotation)
-  const park=item.center.clone().addScaledVector(new V(.58,.19,.24).applyQuaternion(item.eye.quaternion),item.span)
-  function place(point=park){
+
+  function place(point){
    o.quaternion.copy(rotation).multiply(q)
    o.position.copy(point).add(delta).addScaledVector(item.dir,.0006)
   }
-  place()
-  return {place,restore(){o.position.copy(base);o.quaternion.copy(q)}}
+  function restore(){o.position.copy(base);o.quaternion.copy(q)}
+  function rest(){
+   restore()
+   if(item.id===147){o.position.x+=.038;o.position.z+=.014}
+  }
+  rest()
+  return {place,rest,restore}
  }
  let m=null
  function start(item){
@@ -102,11 +130,16 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   ui.classList.add('reading','handling');chapter.hidden=false;chapter.textContent=item.name
   light.position.copy(item.center).addScaledVector(dir,span*.81);light.position.y+=span*.26
   light.distance=span*2
+  if(item.id===147){
+   light.position.copy(item.lens.position);light.distance=.26
+  }
   foley('leaf')
   if(item.ink){
    item.sheet??=item.setup()
    m.removeTools=item.sheet.tools(ui,draw)
    m.tool=writingTool(item)
+  }else if(machines[item.id]){
+   m.motion=machines[item.id];m.motion.reset(true)
   }else m.motion=mechanism({item,camera,nodes,eye,span,foley,tone,progress,cue})
   draw()
  }
@@ -114,6 +147,12 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   if(!m)return
   m.item.sheet?.end();m.removeTools?.();m.motion?.reset();m.tool?.restore()
   m=null;light.intensity=0;ui.classList.remove('handling');finish(message)
+ }
+ function changePage(next){
+  const ink=m.item.sheet.color
+  m.item.sheet.end();m.removeTools();m.tool.restore()
+  next.sheet??=next.setup()
+  next.sheet.pick(ink);start(next)
  }
  function collect(){
   if(!m||!m.complete&&!m.item.sheet?.made)return
@@ -127,6 +166,11 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   buttons.replaceChildren()
   cue.textContent=complete?item.memory:item.hint
   if(complete&&item.id===14)nameStop()
+  if(item.id===156){
+   if(!item.book)button('补画小册',()=>changePage(comic),true)
+   else button('回到色卡',()=>changePage(testCard))
+   button('画墙上的小屋',()=>changePage(house))
+  }
   if(complete||item.sheet?.made)button('收进随身本',collect,true)
   if(!item.ink)button(complete?'再玩一次':'重置',()=>{
    m.motion.reset();start(item)
@@ -154,14 +198,21 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   if(m.t<.55||m.complete)return true
   const sheet=m.item.sheet
   if(e.type==='pointerdown'&&m.drag===null){
+   if(m.item===testCard){
+    const rect=e.target.getBoundingClientRect(),ray=new T.Raycaster()
+    ray.setFromCamera({x:(e.clientX-rect.left)*2/rect.width-1,y:1-(e.clientY-rect.top)*2/rect.height},camera)
+    if(ray.intersectObject(nodes.get(173),false).length){changePage(comic);return true}
+   }
    m.drag=e.pointerId;e.target.setPointerCapture(e.pointerId);m.changed=false
+   m.sampling=m.item.id===147&&sheet.samplePalette(e,camera,nodes.get(147))
   }
   if(e.pointerId!==m.drag)return true
   const end=e.type==='pointercancel'||e.type==='pointerup'
   if(end)m.drag=null
+  if(m.sampling)return true
   if(!sheet)m.motion.input(e)
   else if(end){
-   m.tool?.place()
+   m.tool?.rest()
    if(m.changed){
     const saved=sheet.end()
     if(sheet.made)progress(false)
@@ -173,17 +224,18 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
  }
  function cinema(dt){
   const {item}=m
-  const {eye,span,w,h}=item
+  const {span,w,h}=item,eye=item.lens||item.eye
   m.t+=dt;m.pulse=Math.max(0,m.pulse-dt)
   const u=T.MathUtils.smoothstep(m.t,0,.55)
   if(m.t<.28)gesture(dt,item.center,u,.25)
   else avatar.visible=shadow.visible=false
-  const field=Math.max(h/(item.ink?.58:.63),w/camera.aspect/(item.ink?.8:.88),item.train?.61:0,item.kind==='throw'?.93:0)
+  const framing=item.book?[.224,.212]:{104:[.145,.184],161:[.395,.376],147:[.492,.587],23:[.54,.61],180:[.524,.54]}[item.id]
+  const field=framing?Math.max(framing[0],framing[1]/camera.aspect):Math.max(h/(item.ink?.58:.63),w/camera.aspect/(item.ink?.8:.88),item.train?.61:0,item.kind==='throw'?.93:0)
   camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(2*Math.atan(field)),u)
   camera.position.lerpVectors(m.from,eye.position,u)
   camera.quaternion.slerpQuaternions(m.rot,eye.quaternion,u)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  light.intensity=span*span*(1.85+.9*Math.sin(Math.PI*m.pulse/.4))*u
+  light.intensity=(item.id===147?.011:span*span)*(1.85+.9*Math.sin(Math.PI*m.pulse/.4))*u
   if(u===1&&item.kind==='stickers'&&!item.sampled){
    item.sampled=true
    capture(c=>{if(m?.item===item)item.sheet.samplePage(c,camera);else item.sampled=false})
