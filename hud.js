@@ -4,7 +4,7 @@ const book = glyph('M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20M17 4V
 const menu = glyph('M4 6H20M4 12H20M4 18H16')
 const cross = glyph('M6 6L18 18M6 18L18 6')
 const common = [['移动','W A S D / 方向键'],['环顾','拖动画面'],['跳跃 / 攀爬','空格'],['互动','E'],['随身本','J'],['选展馆','M']]
-export function mountHud(root,{onOpen,choose,exit,attic,voice,sound}){
+export function mountHud(root,{onOpen,choose,exit,attic,voice,sound,graphics,recover}){
  const gallery=root.id==='gallery', get=s=>root.querySelector(s)
  const objective=get(gallery?'.thread':'#quest')
  objective.classList.add('objective')
@@ -23,7 +23,7 @@ export function mountHud(root,{onOpen,choose,exit,attic,voice,sound}){
  panel.className='inkMenu'
  panel.setAttribute('aria-label','探索菜单')
  const keys=common.concat(gallery?
-  [['带路','G'],['跑步','按住 Shift'],['悬挂','按住空格'],['翻上 / 横移 / 松手','W / A D / S'],['切换视角','V / F5'],['近看','Q'],['手电','F'],['调节光束','滚轮 / [ ]'],['返回入口','R']]:
+  [['带路','G'],['跑步','按住 Shift'],['悬挂','按住空格'],['翻上 / 横移 / 松手','W / A D / S'],['接线 / 留白 / 暂放','按三次 E / ↑ / ↓'],['切换视角','V / F5'],['近看','Q'],['手电','F'],['调节光束','滚轮 / [ ]'],['返回入口','R']]:
   [['带路 / 停止','F'],['选择物品','1 / 2 / 3'],['拓印','按住空格'],['暂停','Esc']])
  panel.innerHTML='<div class="inkHead">探索菜单<button aria-label="关闭菜单" autofocus>'+cross+'</button></div>'+
  '<div class="inkActions"><button class="choose">选择展馆</button><button class="home">'+(gallery?'回到入口':'回到封面')+'</button></div>'+
@@ -48,7 +48,22 @@ export function mountHud(root,{onOpen,choose,exit,attic,voice,sound}){
    panel.addEventListener('showSettings',refresh)
   }
  }
+ if(graphics){
+  const mode=document.createElement('button')
+  const update=value=>{
+   mode.textContent=value?'兼容画面 · 开':'兼容画面 · 关'
+   mode.setAttribute('aria-pressed',String(value))
+  }
+  mode.onclick=()=>update(graphics(true))
+  update(graphics(false));settings.append(mode)
+ }
  const close=()=>{panel.close();toggle.blur()}
+ if(recover){
+  const rescue=document.createElement('button')
+  rescue.textContent='回到落脚点'
+  rescue.onclick=()=>{close();recover()}
+  panel.querySelector('.inkActions').append(rescue)
+ }
  function action(selector,fn){
   panel.querySelector(selector).onclick=()=>{close();fn?.()}
  }

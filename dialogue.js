@@ -18,6 +18,11 @@ function picture(id){
  if(!cache.has(id)){
   const img=new Image()
   img.alt='';img.src=new URL('./assets/portrait-'+id+'.webp',import.meta.url)
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const motion=new Image()
+   motion.onload=()=>{img.src=motion.src}
+   motion.src=new URL('./assets/speak-'+id+'.webp',import.meta.url)
+  }
   cache.set(id,img)
  }
  return cache.get(id)

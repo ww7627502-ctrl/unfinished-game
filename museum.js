@@ -1,7 +1,8 @@
-import {mountHud} from './hud.js?v=29'
+import {mountHud} from './hud.js?v=34'
 import {surfaces} from './surface.js?v=27'
 import * as T from 'three'
-import {story} from './studio.js?v=33'
+import {story} from './studio.js?v=34'
+import {touchStick} from './touch.js?v=34'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
 import {GLTFLoader} from './assets/GLTFLoader.js'
@@ -41,6 +42,22 @@ const portals=[
 ]
 const passages=rooms.map((_,i)=>portals.filter(d=>d[0]===i).map(([,n,x,z])=>[x,z,n]))
 function fitArchitecture(scene){
+ // Local backing strips at the scanned joins, behind the original plaster.
+ // Never span a window, the skylight, or the stair openings.
+ for(const [line,low,high,color,depth] of [
+  [[423,62,536,141],113,190,0xb59674,9],
+  [[533,125,518,209],100,194,0xb59674,8],
+  [[572,595,614,610],-102,0,0x968473,15],
+  [[759,378,784,380],-101,156,0x384956,5],
+  [[176,218,201,284],104,122,0xac8b68,6],
+  [[38,401,74,425],3,91,0xa3835d,5]
+ ]){
+  const {box,len}=frame(scene,line,low/200)
+  box(len/2,(high-low)/400,0,len,(high-low)/200,depth/200,mat(color))
+ }
+ // Cover the stepped inside corner with a rounded stone return.
+ const pier=new T.Mesh(new T.CylinderGeometry(.051,.055,.47,12),mat(0x998674))
+ pier.position.copy(pos(591,590,-.253));scene.add(pier)
  const shade=document.createElement('canvas')
  shade.width=64;shade.height=128
  const ctx=shade.getContext('2d'),halo=ctx.createRadialGradient(32,86,0,32,84,70)
@@ -65,6 +82,8 @@ function fitArchitecture(scene){
   map.repeat.set(.5/r,1/(s+round));map.offset.x=.5
   const glow=new T.MeshBasicMaterial({map,side:T.DoubleSide})
   group.add(new T.Mesh(new T.ShapeGeometry(shape(false)),glow))
+  const liner=new T.Mesh(new T.ShapeGeometry(shape(false,.021)),mat(0x543425))
+  liner.material.side=T.DoubleSide;liner.position.set(0,-.006,.011);group.add(liner)
   const rim=shape(false,.013)
   rim.holes.push(shape(false,-.001))
   const jamb=new T.Mesh(new T.ExtrudeGeometry(rim,{depth:.023,bevelEnabled:false}),trim)
@@ -92,7 +111,7 @@ function fitArchitecture(scene){
   }
   return {from,to,group,hinges,glow,t:0}
  })
- return (room,next,near,dt)=>{
+ return {doors,update(room,next,near,dt){
   for(const d of doors){
    d.group.visible=d.from===room
    const open=d.group.visible&&near&&next===d.to
@@ -101,7 +120,7 @@ function fitArchitecture(scene){
    for(const h of d.hinges)h.rotation.y=-h.scale.x*t*1.46
    d.glow.color.setHex(0xffdc99).multiplyScalar(.18+.96*t)
   }
- }
+ }}
 }
 
 // Each slab follows a single storey. Keep the lower studio separate
@@ -185,11 +204,13 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  sealFloors(world,grid,stairs)
  // Keep architectural shells for shared doorways but skip drawing distant exhibits.
  const exhibits=model.scene.children.filter(o=>o.userData.hall!=null&&o.userData.sourceId>3&&o.userData.sourceId<197)
- const animateDoors=fitArchitecture(world);let destination,crossing=null;const walls=rooms.map(r=>frame(world,r[1],r[2]).depth)
+ const architecture=fitArchitecture(world),animateDoors=architecture.update
+ let destination,crossing=null;const walls=rooms.map(r=>frame(world,r[1],r[2]).depth)
  world.add(model.scene,avatar,shadow);lights.setup(avatar,model.scene);avatar.scale.setScalar(.54);shadow.scale.multiplyScalar(.54)
  const keeper=resident(world,shadow,'keeper',.114)
  const stands=[[117,350],[406,254],[617,306],[696,494],[692,473]]
  const keys=new Set()
+ const stick=touchStick(ui.querySelector('aside'))
  canvas.onpointerup=canvas.onpointercancel=null
  let room,x,z,angle,tilt,face,drag,lift=0
  let air=0,vy=0,mantle=null,queued=false
@@ -199,6 +220,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  back.className='back31';back.hidden=true;back.textContent='退回上一个落脚点';ui.append(back)
  let blocked=0
  function freeControls(){
+  stick.reset()
   drag=pressed=null;keys.clear();path=[];queued=false;stride=0;blocked=0;back.hidden=true
  }
  function rememberFoot(){
@@ -244,6 +266,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i){
+  stick.reset()
   crossing=null;path=[];zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   go.hidden=true;keys.clear();drag=null
@@ -264,12 +287,13 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   document.activeElement.blur();enter(room)
  }
  const menuPanel=mountHud(ui,{
-  onOpen(){keys.clear();drag=pressed=null;path=[];queued=false},
-  choose:chapter.choose,exit:home,attic:()=>location.assign('?attic')
+  onOpen(){freeControls()},
+  choose:chapter.choose,exit:home,attic:()=>location.assign('?attic'),graphics:artwork.graphics
  })
  go.onclick=()=>{if(!go.hidden&&!crossing)crossing={to:destination,time:Math.min(.37,doorTime)}}
  hint.textContent=''
  window.onkeydown=e=>{
+  if(chapter.thread.active){e.preventDefault();if(!e.repeat)chapter.thread.key(e);return}
   if(menuPanel.open||document.getElementById('visits'))return
   if(e.code==='KeyR'&&!e.repeat){home();return}
   if(e.code==='Space'||e.code==='F5')e.preventDefault()
@@ -285,7 +309,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   if(!go.hidden&&e.code==='KeyE')go.click()
  }
  window.onkeyup=e=>keys.delete(e.key.toLowerCase())
- window.addEventListener('blur',()=>{keys.clear();queued=false;drag=pressed=null})
+ window.addEventListener('blur',freeControls)
  for(const b of ui.querySelectorAll('[data-k]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)}
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
@@ -305,10 +329,13 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   const key=Math.round(b)*900+Math.round(a)
   let ground=room===1&&a>250&&a<480&&b<250||room===3&&b>580?(stairs[key]-7)/200:
    (grid[key+(room===4?720000:0)]-(room===4?103:7))/200
-  // The original grid included furniture that has since moved away from the arch.
-  if(room===1&&a<260&&b>265&&terrain[key]>430&&terrain[key]<700)ground=terrain[key]*.0001
+  // Reject ghost tops left in the old floor map. Only fall back to the
+  // current shell where a standing body really fits beneath the object.
+  const floor=terrain[key+(room===4?720000:0)]*.0001
+  if(!steps(a,b)&&Math.abs(floor-rooms[room][2])<.022&&
+    (ground>floor+.023||ground<floor-.022)&&!collision.solid(a,b,floor+.015,floor+.084))ground=floor
   const h=collision.surface(a,b,room)
-  if(h>ground&&h<rooms[room][3]&&(h-ground<.135||collision.solid(a,b,ground+.012,ground+.10)))return h
+  if(h>ground&&h<rooms[room][3]&&(h-ground<.083||collision.solid(a,b,ground+.012,ground+.083)))return h
   return ground
  }
  // Use the rendered shell for foot contact. Leave the grid planner and
@@ -329,25 +356,31 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    room===3&&b>588&&a>590&&a<683||
    room===1&&a>257&&a<298&&b>157&&b<253
  }
- const footprint=[[0,0],[4,0],[-4,0],[0,4],[0,-4],[3,3],[-3,3],[3,-3],[-3,-3]]
+ const footprint=[[0,0],[3.5,0],[-3.5,0],[0,3.5],[0,-3.5],[2.5,2.5],[-2.5,2.5],[2.5,-2.5],[-2.5,-2.5]]
  function freeBody(a,b,y,head=y+.078){
   if(head>rooms[room][3])return false
   for(const [u,v] of footprint)if(collision.solid(a+u,b+v,y+.025,head))return false
   return true
  }
  function inside(a,b){
-  if((a-stands[room][0])**2+(b-stands[room][1])**2<81)return false
-  for(const [i,,cx,cz,dx,dz,,width] of portals){
+  if((a-stands[room][0])**2+(b-stands[room][1])**2<56)return false
+  for(let j=0;j<portals.length;j++){
+   const [i,,cx,cz,dx,dz,,width]=portals[j]
    if(room!==i)continue
    const u=a-cx,v=b-cz,len=Math.hypot(dx,dz)
    const along=Math.abs(u*dx+v*dz)/len,depth=(u*dz-v*dx)/len
    const radius=width*200
-   if(along<radius+4&&depth>-4&&depth<radius+5)return false
+   if(along>radius+5||depth>radius+6||depth< -6)continue
+   if(depth<4)return false
+   const t=architecture.doors[j].t,angle=t*t*(3-2*t)*1.46
+   const c=Math.cos(angle),s=Math.sin(angle)
+   const k=T.MathUtils.clamp((radius-along)*c+depth*s,0,radius)
+   if(Math.hypot(radius-along-k*c,depth-k*s)<4.7)return false
   }
-  if(room===0&&a>194+(b-309)*.34||room===1&&a<213+(b-309)*.34)return false
+  if(room===0&&a>197+(b-311)*.34||room===1&&a<205+(b-307)*.34)return false
   if(room===4&&a>751-(b-454)*.4&&b>432&&b<468)return false
-  if(room===1&&(a>551-b*.225||a>465&&b>271)||room===2&&a<562-b*.225)return false
-  return walls[room](a,b)>=(room===3&&b<425?.105:.046)
+  if(room===1&&a>551-b*.225||room===2&&a<562-b*.225)return false
+  return walls[room](a,b)>=(room===3&&b<425?.067:.026)
  }
  function clear(a,b,from=height(x,z),feet=from+air){
  if(!inside(a,b))return false
@@ -356,8 +389,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(room===1&&a>265&&a<291&&b>=235&&b<=255&&y<.13)return !collision.solid(a,b,y+.045,y+.078)
  if((y>base+.025||room===3&&b<630)&&steps(a,b))return y<=base+(room===4?.13:.345)&&!collision.solid(a,b,Math.max(y,feet)+.034,Math.max(y,feet)+.074)
  if(!freeBody(a,b,Math.max(y,feet)))return false
- for(let i=0;i<8;i++){
- let A=a+4*Math.cos(i*.7854),B=b+4*Math.sin(i*.7854)
+ for(let i=1;i<footprint.length;i++){
+ const A=a+footprint[i][0],B=b+footprint[i][1]
  const h=height(A,B)
  if(h<base-.025||h>Math.max(y,feet)+.024&&!steps(A,B))return false
  }
@@ -447,6 +480,10 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   return world
  }
  if(chapter.paused)return world
+ if(chapter.thread.active){
+  chapter.thread.tick(dt)
+  return world
+ }
  if(crossing){
   keys.clear();path=[]
   animateDoors(room,crossing.to,true,dt)
@@ -460,7 +497,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   lights.update(room,pos(x,z,height(x,z)),angle,tilt,camera,false,true,false,false,dt)
   chapter.cinema(dt);return world
  }
- const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
+ const f=stick.y||Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),r=stick.x||Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))
  const run=running||keys.has('shift')||path.length>24,held=keys.has(' ')
  let dx=f*Math.sin(angle)+r*Math.cos(angle),dz=-f*Math.cos(angle)+r*Math.sin(angle),speed=dt*(run?78:46)/Math.max(1,Math.hypot(f,r))
  const ox=x,oz=z,old=height(x,z)
@@ -515,10 +552,16 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
   for(let j=0;j<n;j++){
    const A=x+dx*speed/n,B=z+dz*speed/n
-   if(dx&&dz&&clear(A,B,old,old+air)){x=A;z=B}
+   if(clear(A,B,old,old+air)){x=A;z=B}
    else{
-    if(dx&&clear(A,z,old,old+air))x=A
-    if(dz&&clear(x,B,old,old+air))z=B
+    // Project the step along the nearest open tangent, even for a single
+    // held direction against a diagonal wall. Never step through a corner.
+    const u=A-x,v=B-z
+    for(const theta of [.39,-.39,.785,-.785,1.16,-1.16]){
+     const c=Math.cos(theta),s=Math.sin(theta)
+     const a=x+(u*c-v*s)*c,b=z+(u*s+v*c)*c
+     if(clear(a,b,old,old+air)&&clear((a+x)/2,(b+z)/2,old,old+air)){x=a;z=b;break}
+    }
    }
   }
   if(air||vy||!guided&&old-height(x,z)>.036){
@@ -558,6 +601,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  doorTime=go.hidden||lastDoor!==next?0:Math.min(.54,doorTime+dt)
  lastDoor=next
  animateDoors(room,next,!go.hidden,dt)
+ if(!go.hidden&&doorTime>=.53&&!path.length&&Math.hypot(gx-x,gz-z)<12&&dx*(gx-x)+dz*(gz-z)>1)
+  crossing={to:destination,time:.37}
  const label='前往'+rooms[next][0]
  if(go.textContent!==label)go.textContent=label
  const target=pos(x,z,point.y+.052+air),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))

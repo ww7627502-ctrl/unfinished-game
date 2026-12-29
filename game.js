@@ -1,12 +1,25 @@
-import {mountHud} from './hud.js?v=29'
-import {conversation} from './dialogue.js?v=33'
+import {mountHud} from './hud.js?v=34'
+import {conversation} from './dialogue.js?v=34'
+import {touchStick} from './touch.js?v=34'
 import {resident} from './residents.js?v=32'
 import {pick} from './visits.js?v=studio26'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
 import {GLTFLoader} from './assets/GLTFLoader.js';
 const $=s=>document.querySelector('#'+s), V=T.Vector3, clamp=T.MathUtils.clamp;
-const r=new T.WebGLRenderer({antialias:true}), canvas=r.domElement;
+const portable=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+let simple=false
+try{simple=localStorage.getItem('unfinished.simple')==='1'}catch{}
+function graphics(toggle){
+ if(toggle){
+  simple=!simple
+  try{localStorage.setItem('unfinished.simple',simple?'1':'0')}catch{}
+  dusts.visible=!portable&&!simple
+  resize()
+ }
+ return simple
+}
+const r=new T.WebGLRenderer({antialias:!portable,precision:'highp'}), canvas=r.domElement;
 document.body.prepend(canvas);
 r.autoClear=false;
 r.toneMapping=T.ACESFilmicToneMapping;
@@ -224,7 +237,7 @@ function resize(){
  camera.aspect=a;
  camera.fov=a<1?70:55;
  camera.updateProjectionMatrix();
- r.setPixelRatio(Math.min(Math.max(devicePixelRatio,1),1.4,Math.max(.66,Math.sqrt(1320000/(innerWidth*innerHeight)))));r.setSize(innerWidth,innerHeight);
+ r.setPixelRatio(Math.min(Math.max(devicePixelRatio,1),simple?1:1.4,Math.max(.66,Math.sqrt(1320000/(innerWidth*innerHeight)))));r.setSize(innerWidth,innerHeight);
 }
 onresize=resize;resize();
 const grain=document.createElement('canvas');grain.width=512;grain.height=128;
@@ -407,8 +420,8 @@ function stamp(geo,name){
 function pad(src){
  const out=src.slice();
  for(let i=0;i<src.length;i++)if(src[i]){
-  for(let j=-6;j<=6;j++)for(let k=-6;k<=6;k++){
-   if(k*k+j*j>36)continue;
+  for(let j=-5;j<=5;j++)for(let k=-5;k<=5;k++){
+   if(k*k+j*j>25)continue;
    const m=i+j*W+k;
    if(out[m]<src[i])out[m]=src[i]
   }
@@ -436,7 +449,7 @@ function lampDist(x,z){return Math.hypot(x+.605,z-.592)}
 function height(x,z){return Math.max(topFloor?.445+.016*(1-ease(lampDist(x,z),.044,.063)):base(),(topFloor?high:low)[cell(x,z)]||0)}
 function boundary(x,z){
  if(topFloor)return x>=-.628&&x<=.074&&z>=.267&&z<=.595&&Math.hypot(x+.616,z-.605)>.046;
- if(Math.hypot(x-pts[13].x,z-pts[13].z)<.044)return false
+ if(Math.hypot(x-pts[13].x,z-pts[13].z)<.037)return false
  return x>=-.66&&x<=.605&&z>=-.024&&z<=.483&&!(x>-.169&&x<-.003&&z>.118&&z<.275)
 }
 function free(x,z,from){
@@ -450,8 +463,11 @@ function walkable(x,z){
 function slide(dx,dz){
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.003));
  for(let k=0;k<n;k++){
-  if(walkable(p.x+dx/n,p.z))p.x+=dx/n;
-  if(walkable(p.x,p.z+dz/n))p.z+=dz/n
+  for(const angle of [0,.39,-.39,.785,-.785,1.16,-1.16]){
+   const c=Math.cos(angle),s=Math.sin(angle)
+   const x=p.x+(dx*c-dz*s)*c/n,z=p.z+(dx*s+dz*c)*c/n
+   if(walkable(x,z)){p.x=x;p.z=z;break}
+  }
  }
 }
 let buffer=0,grace=0;
@@ -574,7 +590,15 @@ function save(checkpoint){
  saveData={x:checkpoint?.x??p.x,z:checkpoint?.z??p.z,yaw:checkpoint?art.startYaw:yaw,pitch:checkpoint?art.oldPitch:pitch,phase,topFloor,seen,boxOpen,perched,leftBlank,stamped};
  try{localStorage.setItem(slot,JSON.stringify(saveData))}catch{}
 }
-function clearKeys(){for(const k in keys)keys[k]=false}
+function clearKeys(){stick.reset();for(const k in keys)keys[k]=false}
+function returnFoot(){
+ if(!active||film||art||action||modal||conversation.open)return
+ clearKeys();auto=guide=perched=false;climb=haul=near=drag=tapOrigin=null
+ routeKey='';path=[];jump=buffer=velocity=grace=turn=travel=0
+ p.set(topFloor?railX-.119:-.2,base(),topFloor?.279:-.012)
+ yaw=topFloor?-.74:1.55;pitch=topFloor?.5:.285
+ save();say(topFloor?'回到了书桌上的梯口。':'回到了阁楼入口。')
+}
 function tone(n){
  if(muted||!window.AudioContext)return;
  ac??=new AudioContext();ac.resume();
@@ -1139,7 +1163,9 @@ function interact(handled=false){if(action||art)return;
   return conversation.show([
    ['scrap','轻点儿！我好不容易才把自己从纸团里展开。',wave],
    ['hero','等等……你是我扔掉的那张草稿？'],
-   ['scrap','嗯。椅子旁的纸箱里，还有好多你画到一半的东西。',wave]
+   ['scrap','嗯。你总说忙完就回来，后来，纸箱都装满了。',wave],
+   ['hero','我记得那条老街。那晚手机一响，我就停了笔。'],
+   ['scrap','跟我去椅子旁的纸箱。再被打断，就把金线接起来。',wave]
   ],[['带我去纸箱',route],['我自己找找']])
  }
  if(handled!==true&&near>=8&&near<=12){
@@ -1255,6 +1281,7 @@ $('jump').onclick=leap;
 onkeydown=e=>{
  if(menuPanel?.open)return
  if(document.getElementById('visits'))return
+ if(!e.repeat&&e.code==='KeyR')return returnFoot()
  if(e.code==='KeyM'&&active&&!modal&&!e.repeat){outings(perched);return}
  if(looking)return boxKey(e);if(e.repeat||action)return;if(art?.sealing){if(e.code==='Escape')leavePage();else if(/^Digit[12]$/.test(e.code))pressSeal(+e.key-1);return}if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
  if(e.code==='Escape'&&modal){$('next').click();return}
@@ -1427,10 +1454,10 @@ function update(dt){
  }
  if(film){elapsed+=dt;sequence(dt);return}
  const walking=active&&!modal&&!conversation.open&&!climb&&!(phase===9&&opening<1);
- const dx=Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft));
- const dz=Number(!!(keys.w||keys.arrowup))-Number(!!(keys.s||keys.arrowdown));
+ const dx=stick.x||Number(!!(keys.d||keys.arrowright))-Number(!!(keys.a||keys.arrowleft));
+ const dz=stick.y||Number(!!(keys.w||keys.arrowup))-Number(!!(keys.s||keys.arrowdown));
  const before=p.clone();
- const dist=Math.hypot(dx,dz),speed=.215*dt/(dist||1);
+ const dist=Math.hypot(dx,dz),speed=.215*dt/Math.max(1,dist);
  if(walking&&dist&&!perched){
   const x=p.x+(Math.sin(yaw)*dz-Math.cos(yaw)*dx)*speed,z=p.z+(Math.cos(yaw)*dz+Math.sin(yaw)*dx)*speed;
   slide(x-p.x,z-p.z);step+=dt*12;
@@ -1538,11 +1565,11 @@ const washMaterial=new T.ShaderMaterial({
  vertexShader:`varying vec2 st;
  void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`varying vec2 st;
- uniform sampler2D baseMap,depthMap;
+ uniform highp sampler2D baseMap,depthMap;
  uniform vec2 texel,planes;uniform vec3 mood;
  float depthAt(vec2 p){
   float d=texture2D(depthMap,p).r;
-  return planes.x/(1.-d*(1.-planes.x/planes.y));
+  return planes.x/max(planes.x/planes.y,1.-d*(1.-planes.x/planes.y));
  }
  vec3 edge(vec2 off,vec4 mid,float z){
   vec4 a=texture2D(baseMap,st+off),b=texture2D(baseMap,st-off);
@@ -1590,7 +1617,7 @@ const washMaterial=new T.ShaderMaterial({
    col=mix(col,vec3(.27,.40,.53),fog*(.24+.15*mood.x));
    col+=vec3(.82,.51,.19)*mood.z*smoothstep(.28,.75,L)*.24;
   }
-  gl_FragColor=vec4(col,1.);
+  gl_FragColor=vec4(clamp(col,0.,1.),1.);
   #include <colorspace_fragment>
  }`
 });
@@ -1626,7 +1653,7 @@ function placeLight(){
    o.castShadow=o.name!=='1'&&o.name!=='2'&&o.position.z!==.88&&o.position.z!==-.51
   }
  });
- for(let i=0;i<25;i++){
+ for(let i=0;i<(portable?0:25);i++){
   const s=aura(scene,i%3?0xffe08c:0xffba51,.009,0,0,0);
   s.visible=false;sparks.push(s)
  }
@@ -1655,6 +1682,9 @@ function illuminate(){
 function illustrate(lens,w,h,world=scene){
  w=Math.max(1,Math.round(w));h=Math.max(1,Math.round(h));
  washUniforms.mood.value.set(film?1:0,world===scene?1:0,opening);if(world===scene)illuminate();
+ if(simple){
+  r.setRenderTarget(null);r.clear();r.render(world,lens);return
+ }
  washTarget.setSize(w,h);
  washUniforms.planes.value.set(lens.near,lens.far);
  const weight=clamp(h/718,.93,1.87);
@@ -1716,9 +1746,11 @@ function galleryHands({grip,beam,reachTo,amount}){
  }
 }
 const galleryMode=new URLSearchParams(location.search).has('museum');
+const stick=touchStick(galleryMode?null:$('touch'))
+dusts.visible=!portable&&!simple
 const menuPanel=galleryMode?null:mountHud($('hud'),{
- onOpen(){clearKeys();auto=false;drag=null;tapOrigin=null},
- choose:()=>outings(perched),exit:pause,
+ onOpen(){clearKeys();auto=false;drag=null;tapOrigin=null},recover:returnFoot,
+ choose:()=>outings(perched),exit:pause,graphics,
  voice(toggle){if(toggle)switchVoice();return voiceOn},
  sound(toggle){if(toggle){muted=!muted;tone(440)}return !muted}
 })
@@ -1728,7 +1760,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=33'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=34'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1737,7 +1769,7 @@ if(galleryMode){
    inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull,rise:motion.climbing}:null
    elapsed+=dt;p.copy(point);yaw=face;follow(dt,moving);galleryHands(motion)
-  },{tone,foley,paperStar:token.clone(),capture:fn=>shutter=fn});
+  },{tone,foley,graphics,paperStar:token.clone(),capture:fn=>shutter=fn});
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);if(shutter){const take=shutter;shutter=null;take(canvas)}requestAnimationFrame(draw)}
   draw()
  }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点下方重试　'+e.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});

@@ -126,7 +126,7 @@ export function fragments({ui,world,camera,avatar,shadow,gesture,tone,foley,chap
    notes.found[m.item.id]=true;notes.spark++;tone(625)
   }
   save();draw()
-  if(n===1)interruption(m.item.room,'side',m.item.name,()=>leave('下次再来，就从这一处接上。'))
+  if(n===1)interruption(m.item.room,'side',m.item.name,()=>leave('下次再来，就从这一处接上。'),m.item.objects)
  }
  function knock(c){
   const {code}=m.item

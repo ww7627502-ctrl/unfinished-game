@@ -1,8 +1,9 @@
 import {visits} from './visits.js?v=studio26'
 import {collection} from './collection.js?v=31'
+import {looseThread} from './thread.js?v=34'
 
 const calls=[
- ['班群 · 明天交稿','「今晚十点前把作业传上来，没画完的也要交。」','屏幕亮了一下。我手上的颜色还没干。'],
+ ['班群 · 催交作业','「今晚十点前交稿，画到哪儿就交到哪儿。」','那天我关掉了台灯。后来，老街就再也没亮过。'],
  ['教务处 · 考试安排','「明早八点半开考，请带好证件。」','工具放回去，书摊开来。桌子就这么大。'],
  ['家里 · 语音留言','「饭热好了。信的事，等你有空再说吧。」','我把要说的话在心里念了一遍。'],
  ['实习群 · 临时通知','「明早提前到岗。上周的材料也带来一下。」','我刚把明天的路线画到了第二站。'],
@@ -25,42 +26,30 @@ const endings={
  archive:['有人来过','我把几件小东西摆到一起，忽然认出它们的主人。原来这些年，我一直都在做东西。'],
  star:['把明天存起来','纸星星落进去，轻轻响了一下。等忙完这阵子，我就来取出另一个下午。']
 }
-export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,say}){
+export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,say,camera,world}){
  const panel=book.querySelector('section')
  const close=()=>{book.hidden=true}
  const count=()=>Object.keys(notes.found).length
- function interruption(i,type,name,putDown){
+ const thread=looseThread(ui,foley,tone,camera,world)
+ function interruption(i,type,name,putDown,objects){
   const key=type+i
   if(notes.calls[key])return
   clear()
-  notes.stress=Math.min(9,notes.stress+2);notes.calls[key]='pause';save()
   const [from,msg,thought]=(type==='side'?echoes:calls)[i]
   tone(412)
-  const d=document.createElement('dialog');d.className='call31'
-  d.innerHTML='<small></small><h2></h2><p></p><div></div><small class="cost31"></small>'
-  d.querySelector('small').textContent=from+'　/　'+name
-  d.querySelector('h2').textContent=msg
-  d.querySelector('p').textContent=thought
-  const actions=d.querySelector('div')
-  const choice=(label,k,fn)=>{
-   const b=document.createElement('button');b.textContent=label;actions.append(b)
-   b.onclick=()=>{
-    notes.calls[key]=k;d.close();d.remove()
-    fn();save();foley('leaf')
+  thread.start(from,msg,thought,k=>{
+   notes.calls[key]=k
+   if(k==='stay'){
+    const spare=notes.spark>0
+    if(spare)notes.spark--
+    notes.stress=Math.min(9,notes.stress+(spare?1:3))
+   }else{
+    if(k==='keep'){notes.kept=name;notes.stress=Math.min(9,notes.stress+2)}
+    putDown()
+    say(k==='pause'?'「'+name+'」夹好了书签。下次从这里接着做。':'「'+name+'」留下了此刻的样子。')
    }
-   return b
-  }
-  const pause=choice('先去忙，夹上书签','pause',()=>{
-   notes.stress=Math.max(0,notes.stress-2);putDown()
-   say('「'+name+'」停在这里。随身本里可以接着做。')
-  })
-  if(notes.spark)choice('再给我五分钟','stay',()=>{notes.spark--;notes.stress--})
-  else choice('再做一会儿','stay',()=>{notes.stress=Math.min(9,notes.stress+1)})
-  choice('这样也值得留下','keep',()=>{notes.kept=name;putDown();say('「'+name+'」按此刻的样子收进了随身本。')})
-  d.querySelector('.cost31').textContent='灵感 '+notes.spark+'　压力 '+notes.stress+'　·　'+(notes.spark?'继续会用掉一点灵感，缓解一点压力。':'继续会多一点压力。')+'先去忙可以缓解两点。'
-  d.addEventListener('keydown',e=>e.stopPropagation())
-  d.oncancel=e=>{e.preventDefault();pause.click()}
-  ui.append(d);d.showModal()
+   save()
+  },type==='side',objects)
  }
  function link(root,title,fn,css=''){
   const b=document.createElement('button');b.className=css;b.textContent=title;b.onclick=fn;root.append(b);return b
@@ -121,5 +110,5 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
    panel.scrollTop=0
   }
  }
- return {interruption,addJournal,wrap}
+ return {interruption,addJournal,wrap,thread}
 }

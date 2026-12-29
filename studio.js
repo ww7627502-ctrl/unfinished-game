@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {workshop} from './craft.js?v=31'
-import {fragments} from './fragments.js?v=31'
-import {evening} from './evening.js?v=32'
-import {conversation} from './dialogue.js?v=33'
+import {fragments} from './fragments.js?v=34'
+import {evening} from './evening.js?v=34'
+import {conversation} from './dialogue.js?v=34'
 import {visits,key as slot,read,pick} from './visits.js?v=studio26'
 import {pieces} from './pieces.js?v=27'
 
@@ -50,7 +50,8 @@ export function story(args){
  const night=evening({...args,notes,save,book,craft,data,follow,say})
  function pauseStory(){
   notes.last=visits[room][1]
-  night.interruption(room,'main',notes.last,()=>{if(m)close()})
+  const focus=room===4?null:props.objects[[0,2,3,5][room]]
+  night.interruption(room,'main',notes.last,()=>{if(m)close()},focus)
  }
  function reward(){
   if((notes.completed??=[])[room])return
@@ -246,15 +247,20 @@ export function story(args){
   clear();ttl=0;chatting=true;keeper.greet();foley('leaf')
   if(ui.querySelector('.view')?.textContent.includes('正面'))ui.querySelector('.view').click()
   const complete=room===4?craft.done:data.done[room]
-  const line=complete?'你看，你回来过的地方，光都不一样了。要把今天的故事收起来吗？':words[room]
+  const memory={
+   stay:['那天的声音又响了。这一次，你接住了线头。','我还以为，一停下来就得从头再做。','你看，手还记得刚才停在了哪儿。'],
+   keep:['你留的那一处空白，我没有替你填。','以前我总把没做完的那一面藏起来。','今晚展出的，就是你决定停手的那一刻。'],
+   pause:['我看见你折的那个小角了。','原来上次放下的东西，还能接着做。','顺着书签找吧。手里的那一步还在。']
+  }[notes.calls['main'+room]]
   const replies=[
-   ['可我连最后一排屋顶都没画完。','去画架那儿吧。天黑了，老街才好亮灯。'],
+   ['那天催着交稿，我把整条街都卷起来了。','去画架那儿吧。把老街搬回小剧场。'],
    ['我总觉得，露着骨架的那边很丑。','走上石阶，从那边看。光能穿过每一根木条。'],
    ['现在才送，会不会太晚了？','翻开那张卡吧。写下今天的日期就好。'],
    ['可我一张照片也没带回来。','那就从这张地图出发，看看你最想在哪儿停下。'],
    ['我攒的那五分钟，还能用吗？','去问问那只纸恐龙。它一直替你存着呢。']
   ]
-  const [reply,hint]=complete?['要是明天还有没做完的呢？','那就留到明天。馆里的灯，我替你关。']:replies[room]
+  const [line,reply,hint]=complete?['你回来了。要把今天的故事收起来吗？','要是明天还有没做完的呢？','那就留到明天。馆里的灯，我替你关。']:
+   memory||[words[room],...replies[room]]
   cue.textContent='';buttons.replaceChildren()
   const choices=[['翻随身本',journal],['今夜收馆',()=>{book.hidden=false;night.wrap(room)}],['再逛逛']]
   if(!complete)choices.unshift(['去看看',()=>follow(null)])
@@ -295,7 +301,7 @@ export function story(args){
   return !!(label||cue.textContent)
  }
  function pointer(e){
-  if(!book.hidden||menu||ui.querySelector('.call31'))return true
+  if(!book.hidden||menu||night.thread.active)return true
   if(after.busy)return after.pointer(e)
   if(craft.busy)return craft.pointer(e)
   if(!m)return false
@@ -318,7 +324,7 @@ export function story(args){
   if(first&&props.hit(e,props.objects[k]))act()
   return true
  }
- return {enter,choose,key,cinema,guide,pointer,get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden||!!ui.querySelector('.call31')},
+ return {enter,choose,key,cinema,guide,pointer,thread:night.thread,get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
   get conversation(){return chatting},
   touchExhibit(e){
    if(inReach&&keeper.hit(e,camera))return greet()
