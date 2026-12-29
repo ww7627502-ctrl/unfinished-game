@@ -386,6 +386,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(!inside(a,b))return false
  const y=height(a,b),base=rooms[room][2]
  if(y<base-.024||y>feet+(steps(a,b)?.039:.021))return false
+ // A standing step must fit both at departure and after the feet drop.
+ // Airborne sweeps are resolved separately by settle() on landing.
+ if(feet===from&&y<from&&(!clear(a,b,y,y)||from-y>.021&&!hasExit(a,b,y)))return false
  if(room===1&&a>265&&a<291&&b>=235&&b<=255&&y<.13)return !collision.solid(a,b,y+.045,y+.078)
  if((y>base+.025||room===3&&b<630)&&steps(a,b))return y<=base+(room===4?.13:.345)&&!collision.solid(a,b,Math.max(y,feet)+.034,Math.max(y,feet)+.074)
  if(!freeBody(a,b,Math.max(y,feet)))return false
@@ -395,6 +398,17 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(h<base-.025||h>Math.max(y,feet)+.024&&!steps(A,B))return false
  }
  return true
+ }
+ // At the sides of a stair, an isolated voxel may fit a standing body
+ // but have no walkable exit. Don't use it as a landing or recovery point.
+ function hasExit(a,b,y){
+  for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const A=a+u,B=b+v,h=height(A,B)
+   if(Math.abs(h-y)>(steps(A,B)?.039:.021)||!clear(A,B,h,h))continue
+   const mid=height(a+u/2,b+v/2)
+   if(Math.abs(mid-y)<=.039&&clear(a+u/2,b+v/2,mid,mid))return true
+  }
+  return false
  }
  // Use the same clearance and height checks as manual movement.
  function lead([,a,b,r],minimum=-2){
@@ -458,11 +472,11 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  // A landing must leave the full capsule outside the edge, even if the
  // player releases movement halfway off a table. Never hop through a wall.
  function settle(old){
-  if(clear(x,z,old,old))return
+  if(clear(x,z,old,old)&&hasExit(x,z,old))return
   for(let d=1;d<=7;d++)for(let j=0;j<16;j++){
    const u=Math.cos(j*Math.PI/8),v=Math.sin(j*Math.PI/8),a=x+u*d,b=z+v*d
    const h=height(a,b)
-   if(Math.abs(h-old)>.022||!clear(a,b,h,h))continue
+   if(Math.abs(h-old)>.022||!clear(a,b,h,h)||!hasExit(a,b,h))continue
    let ok=true
    for(let n=1;n<=d;n++)if(!inside(x+u*n,z+v*n)||collision.solid(x+u*n,z+v*n,h+.028,h+.07)){ok=false;break}
    if(ok){x=a;z=b;return}
@@ -552,7 +566,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
   for(let j=0;j<n;j++){
    const A=x+dx*speed/n,B=z+dz*speed/n
-   if(clear(A,B,old,old+air)){x=A;z=B}
+   const floor=air?old:height(x,z)
+   if(clear(A,B,floor,floor+air)){x=A;z=B}
    else{
     // Project the step along the nearest open tangent, even for a single
     // held direction against a diagonal wall. Never step through a corner.
@@ -560,7 +575,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
     for(const theta of [.39,-.39,.785,-.785,1.16,-1.16]){
      const c=Math.cos(theta),s=Math.sin(theta)
      const a=x+(u*c-v*s)*c,b=z+(u*s+v*c)*c
-     if(clear(a,b,old,old+air)&&clear((a+x)/2,(b+z)/2,old,old+air)){x=a;z=b;break}
+     if(clear(a,b,floor,floor+air)&&clear((a+x)/2,(b+z)/2,floor,floor+air)){x=a;z=b;break}
     }
    }
   }
