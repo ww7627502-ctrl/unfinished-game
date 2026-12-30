@@ -1374,7 +1374,6 @@ $('visitHalls').onclick=()=>{
 }
 const galleryMode=new URLSearchParams(location.search).has('museum');
 const cover=$('cover')
-if(new URLSearchParams(location.search).get('cover')==='threshold')cover.classList.add('threshold')
 if(!galleryMode){
  const flecks=cover.querySelector('.negative')
  for(let i=0;i<35;i++){

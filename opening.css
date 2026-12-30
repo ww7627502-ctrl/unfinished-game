@@ -1,13 +1,17 @@
 /* The title is drawn separately so its fine strokes survive phone scaling. */
 #cover{
- --print:url('./assets/study39.webp');
+ --print:url('./assets/attic40.webp');
  display:flex;align-items:center;justify-content:flex-end;isolation:isolate;
  background:#090e0e;color:#eee8d9;overflow:hidden
 }
-#cover.threshold{--print:url('./assets/threshold39.webp');background:#100f11}
 #cover .negative{
  position:absolute;inset:0;pointer-events:none;z-index:-1;
- background:var(--print) 31% 58% / cover no-repeat
+ background:var(--print) 31% 58% / cover no-repeat;
+}
+@media(min-aspect-ratio:1/1){
+ #cover:before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:linear-gradient(90deg,transparent 34%,#080a0f32 45%,#090c13d9 68%,#080a0df5 100%),radial-gradient(ellipse at 33% 51%,transparent 30%,#08091369 85%)}
+ #cover .opening{z-index:1}
 }
 #cover .negative i{
  position:absolute;width:2px;height:2px;border-radius:50%;background:#fff7d0;
@@ -79,8 +83,8 @@
  .opening nav{margin:0;gap:0}
  .opening nav button{min-height:clamp(34px,5.1dvh,54px);padding:.15em .25em;font-size:clamp(16px,2.15vh,24px)}
  .opening #status{top:auto;bottom:2dvh}
- #cover .negative{max-height:185vw}
- #cover .negative{inset:0 0 18%;background-position:18% 45%;mask-image:linear-gradient(black 78%,transparent)}
+ #cover .negative{max-height:166vw}
+ #cover .negative{inset:0 0 18%;background-position:19.8% 45%;mask-image:linear-gradient(black 83%,transparent)}
 }
 @media(prefers-reduced-motion:reduce){
  #cover .negative i,.opening{animation:none}
