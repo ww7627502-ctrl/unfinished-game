@@ -102,7 +102,20 @@ export function theatre(world,frame,red,cream,street,data){
     a.fillRect(x+i*19+11,535+34*j,15,29)
    }
   }
-  for(const [x,y] of [[291,179],[690,216],[744,161]]){
+  const lights={art:3,both:3,exam:1,late:0}[data.show38.outcome]??3
+  if(data.show38.outcome==='both'){
+   // The grade is folded into a new constellation above the backdrop.
+   a.fillStyle='#ffefa1'
+   for(const [x,y] of [[384,131],[433,94],[498,154]]){
+    a.beginPath()
+    for(let i=0;i<8;i++){
+     const angle=i*Math.PI/4,r=i%2?4:16
+     a.lineTo(x+Math.cos(angle)*r,y+Math.sin(angle)*r)
+    }
+    a.fill()
+   }
+  }
+  for(const [x,y] of [[291,179],[690,216],[744,161]].slice(0,lights)){
    a.fillRect(x-2,0,4,y);a.fillRect(x-2,y+12,5,56)
    a.fillStyle=color;a.shadowColor=color;a.shadowBlur=23
    a.beginPath();a.ellipse(x,y,25,34,0,0,Math.PI*2);a.fill();a.shadowBlur=0
@@ -119,7 +132,7 @@ export function theatre(world,frame,red,cream,street,data){
   const tint=street.tint||'#ff7533'
   if(dirty||tint!==hue){paint(tint);dirty=false}
   const lit=Math.min(l,r)
-  screen.material.color.setScalar(.22+.69*lit)
+  screen.material.color.setScalar(.22+({late:.22,exam:.43,both:.84}[data.show38.outcome]??.69)*lit)
   clock=lit>.76?clock+dt:0
   const step=T.MathUtils.smoothstep(clock,0,2.35)
   const jump=update.jump??(data.show38.ending==='across'?1:0)

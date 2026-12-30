@@ -4,8 +4,8 @@ import {fragments} from './fragments.js?v=38'
 import {evening} from './evening.js?v=38'
 import {conversation} from './dialogue.js?v=34'
 import {visits,key as slot,read,pick} from './visits.js?v=38'
-import {pieces} from './pieces.js?v=38'
-import {rehearsal} from './rehearsal.js?v=38'
+import {pieces} from './pieces.js?v=39'
+import {rehearsal} from './rehearsal.js?v=39'
 
 // Main stories. The two positions describe the standing spot and the prop.
 const stops=[
@@ -82,7 +82,7 @@ export function story(args){
   const b=document.createElement('button');b.textContent=label;b.classList.toggle('primary',primary)
   b.onclick=()=>{b.blur();fn()};buttons.append(b);return b
  }
- const index=()=>[show.paint?1:0,2,s[2]?4:3,5][room]
+ const index=()=>[show.paint&&!show.round?1:0,2,s[2]?4:3,5][room]
  function refresh(){
   inReach=chatting=near=false;nearby=null;last='';buttons.replaceChildren();pin.hidden=true;aim=null
   goal=selected?.goal??(room===4?craft.station:stops[index()])
@@ -127,6 +127,18 @@ export function story(args){
   p.querySelector('img').src=room===3&&data.photo?data.photo:'./assets/visit'+room+'.jpg'
   p.querySelector('p').textContent=data.done[room]?after:body
   if(room<2)p.querySelector('p').textContent=play.line(room)
+  if(!room&&(show.results||show.paint||show.round)){
+   const names={art:'把灯点亮',exam:'满分的星期一',both:'星星和红勾',late:'两处留白'}
+   for(const [id,item] of Object.entries(show.results||{})){
+    const row=document.createElement('p')
+    row.textContent=names[id]+'　·　数学 '+item.math+'/3　布景 '+item.art+'%'
+    p.querySelector('hr').before(row)
+   }
+   const revisit=document.createElement('button')
+   revisit.textContent=show.round?'回到试卷':'回画架，重过这 75 秒'
+   revisit.onclick=()=>{leave();follow(104)}
+   p.querySelector('hr').after(revisit)
+  }
   $('.close').onclick=$('.resume').onclick=leave;$('.pick').onclick=choose
   night.addJournal(room)
  }
@@ -232,6 +244,7 @@ export function story(args){
   if(craft.busy)return craft.key(e)
   if(!book.hidden){if(['Escape','KeyJ','KeyE'].includes(k))book.hidden=true;return true}
   if(m){
+   if(m.k===0&&play.key(m,e))return true
    if(k==='Escape')close()
    else if(m.k<3||m.end)return true
    else if(k==='KeyE'||k==='Enter')act()

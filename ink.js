@@ -282,7 +282,28 @@ export function paper({objects,id,kind,eye,scale=1}){
    return palette[s[0]]||s[0]
   }
  }
- return {tools,paint,end,samplePage,samplePalette,pick,sky,rehearsal,get pigment(){return palette[color]||'#efe2c9'},get color(){return color},get tint(){
+ // Count separate painted patches on the sky and the eaves of this draft.
+ // Rebuild from this attempt's strokes so undoing and erasing also count.
+ function coverage(start){
+  const patches=[new Set(),new Set()]
+  for(const s of strokes.slice(start)){
+   const rub=s[0]===-1
+   for(let j=2;j<s.length;j+=2){
+    const dx=j===2?0:s[j]-s[j-2],dy=j===2?0:s[j+1]-s[j-1]
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/6))
+    for(let n=0;n<steps;n++){
+     const x=s[j]-dx*n/steps,y=s[j+1]-dy*n/steps
+     if(rub){
+      for(const row of patches)for(const key of row){
+       if(Math.hypot(x-(key%100*12+6),y-(Math.floor(key/100)*12+6))<s[1])row.delete(key)
+      }
+     }else patches[+(y>=375)].add(Math.floor(x/12)+100*Math.floor(y/12))
+    }
+   }
+  }
+  return patches.map(row=>Math.min(50,Math.floor(row.size*50/13)))
+ }
+ return {coverage,get strokeCount(){return strokes.length},tools,paint,end,samplePage,samplePalette,pick,sky,rehearsal,get pigment(){return palette[color]||'#efe2c9'},get color(){return color},get tint(){
   const stroke=strokes.findLast(s=>s[0]!==-1)
   return stroke&&palette[stroke[0]]
  },get made(){

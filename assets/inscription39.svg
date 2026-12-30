@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 234" fill="#f3ecd9">
+ <defs>
+  <filter id="press" x="0" y="0" width="100%" height="100%">
+   <feTurbulence baseFrequency=".26 .39" numOctaves="3" seed="7" result="dust"/>
+   <feDisplacementMap in="SourceGraphic" in2="dust" scale="1.86" xChannelSelector="R" yChannelSelector="G" result="ink"/>
+   <feColorMatrix in="dust" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 2.35 .28"/>
+   <feComposite in="ink" operator="in"/>
+  </filter>
+ </defs>
+ <g filter="url(#press)">
+  <path d="M39 61L150 55L162 43L180 57L41 65Z M19 106L164 97L176 83L196 99L23 110Z"/>
+  <path d="M95 8L119 14L112 20L111 114L108 205L96 221L99 20Z"/>
+  <path d="M93 103L108 105C85 146 48 176 2 195Q69 153 93 103Z M110 102Q147 151 219 155Q196 160 189 170Q133 151 109 106Z"/>
+  <g transform="translate(191 41) rotate(-3 98 82) scale(.92 .95)">
+   <path d="M85 3Q122 14 110 30Q101 39 99 26Q96 16 85 3Z M28 25Q33 54 15 64Q4 67 7 56Q9 52 17 47Q23 43 28 25Z"/>
+   <path d="M26 37H163L172 27L191 45Q178 45 153 67L163 41H26Z M47 75H131L143 63L161 78H50Z"/>
+   <path d="M13 109L165 107L178 93L197 110L15 113Z"/>
+   <path d="M71 110H87Q84 179 8 189Q68 165 71 110Z M115 110H130L128 162Q128 170 139 170H168Q177 170 183 135L185 163Q185 169 194 171Q193 183 155 182Q114 184 114 170Z"/>
+  </g>
+  <g transform="translate(379 4)">
+   <path d="M28 65L47 73L44 115Q43 180 5 208Q36 158 28 65Z M39 74L167 62L178 48L199 63L39 78Z"/>
+   <path d="M39 109L78 106L87 97L101 108L94 114Q89 168 68 170Q65 160 47 155L70 156Q78 151 81 110L42 113Z"/>
+   <path d="M103 10L125 16L119 22C118 99 147 166 190 187L201 151L201 187L209 205C194 213 165 195 144 168Q106 122 103 10Z"/>
+   <path d="M159 87L179 98L169 102C139 164 81 205 17 216Q118 181 159 87Z M135 22Q163 25 160 43Q155 54 147 41Q144 31 135 22Z"/>
+  </g>
+ </g>
+ <g stroke="#ecdec2" fill="none" stroke-width="1.1" opacity=".7">
+  <path d="M10 115L245 91M99 1L95 185M203 92L309 34M263 230L289 204M341 150L568 102M475 9Q491 158 594 209"/>
+ </g>
+ <path d="M376 33Q378 51 392 53Q378 55 376 74Q374 55 360 53Q374 51 376 33Z" fill="#f0d1a0"/>
+</svg>

@@ -94,8 +94,9 @@ const avatar=new T.Group(),bones=[];
 scene.add(avatar);
 const shade=document.createElement('canvas');shade.width=shade.height=96;
 const sc=shade.getContext('2d'),grad=sc.createRadialGradient(48,48,0,48,48,48);
-grad.addColorStop(0,'#1e0d05cc');grad.addColorStop(1,'#18080000');sc.fillStyle=grad;sc.fillRect(0,0,96,96);
-const shadow=new T.Mesh(new T.PlaneGeometry(.104,.074),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}));
+for(const [stop,alpha] of [[0,.65],[.2,.5],[.55,.16],[.87,.016],[1,0]])grad.addColorStop(stop,'rgba(7,9,16,'+alpha+')')
+sc.fillStyle=grad;sc.fillRect(0,0,96,96)
+const shadow=new T.Mesh(new T.PlaneGeometry(.081,.052),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
 shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 const soles=new Map(),probe=new V();
 function character(h){
@@ -206,7 +207,9 @@ function follow(dt,moving){
  avatar.position.y+=jump+.0027*passing*passing+.00075*breathe+.0026*stretch-.046*(1-Math.cos(squat))-.0017*softLand;
  const sway=.0028*swing+.0019*shift;
  avatar.position.x+=Math.cos(yaw)*sway;avatar.position.z-=Math.sin(yaw)*sway;
- shadow.position.copy(p);shadow.position.y+=galleryMode?.00055:.002;shadow.material.opacity=clamp(1-jump*9,0,1);
+ shadow.position.copy(p);shadow.position.y+=galleryMode?.00032:.0006
+ shadow.rotation.order='YXZ';shadow.rotation.y=yaw+turn
+ shadow.material.opacity=.84*clamp(1-jump*15,0,1)
  if(galleryMode){
   avatar.position.y+=sprint*.002*passing*passing
   if(!jump&&!haul&&soles.size){
@@ -558,19 +561,24 @@ function direct(dt,walking,dist){
   routeKey=key;lastRoute=p.clone();path=here?[]:solve(id)
  }
  if(walking&&auto&&path.length){
-  const a=path[0],dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz);
-  const t=Math.min(1,dt*.206/Math.max(.00001,d));
-  const ox=p.x,oz=p.z;
-  slide(dx*t,dz*t);step+=dt*12;
-  if(d>.001&&p.x===ox&&p.z===oz){auto=false;routeKey='';return}
-  if(t===1)path.shift();
+  let left=dt*.206
+  while(left>0&&path.length){
+   const a=path[0],dx=a.x-p.x,dz=a.z-p.z,d=Math.hypot(dx,dz)
+   if(d<.00001){path.shift();continue}
+   const take=Math.min(d,left),ox=p.x,oz=p.z
+   slide(dx*take/d,dz*take/d)
+   if(d>.001&&p.x===ox&&p.z===oz){auto=false;routeKey='';return}
+   left-=take
+   if(take===d)path.shift()
+  }
+  step+=dt*12
  }
  if(walking&&(auto||guide)){
   const a=path[0]||target;
   const ang=Math.atan2(a.x-p.x,a.z-p.z)-yaw;
   const da=Math.atan2(Math.sin(ang),Math.cos(ang));
   const desired=topFloor?.57:id===1&&!path.length?.52:.285;
-  yaw+=da*Math.min(1,dt*9);pitch+=(desired-pitch)*dt*7;
+  yaw+=da*(1-Math.exp(-dt*10));pitch+=(desired-pitch)*dt*7;
   if(Math.abs(da)<.025&&Math.abs(desired-pitch)<.024){guide=false;if(!path.length)auto=false}
  }
  for(const m of crumbs)m.visible=false;
@@ -579,7 +587,10 @@ function direct(dt,walking,dist){
  for(const b of path){
   const count=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.04);
   for(let j=1;j<=count&&n<crumbs.length;j++){
-   const m=crumbs[n++];m.visible=true;m.position.set(a.x+(b.x-a.x)*j/count,p.y+.007,a.z+(b.z-a.z)*j/count);m.scale.setScalar(1+.22*Math.sin(elapsed*5-n))
+   const u=a.x+(b.x-a.x)*j/count,v=a.z+(b.z-a.z)*j/count
+   if(Math.hypot(u-p.x,v-p.z)<.095)continue
+   const m=crumbs[n++];m.visible=true
+   m.position.set(u,height(u,v)+.0045,v);m.scale.setScalar(1+.22*Math.sin(elapsed*5-n))
   }
   a=b
  }
@@ -792,7 +803,7 @@ function box(){
  const contents=[
   [10,'纸恐龙','尾巴还没粘好呢。上次找了半天，也没找到那截报纸。',[[dino,.54,.288,.51]],.032],
   [13,souvenir?'首演留影':'恐龙草图',souvenir?'小废稿说，不管明天演不演，这个位子它都要留着。':'它原本是个存钱罐。我想把每天放学后的五分钟都存起来。',[[snap,.465,.294,.506],[print,.465,.296,.506]],0],
-  [14,'考试安排表','周一数学，周二英语。背面还写着“考完就演《等风的猫》”。',[[paperNote,.532,.292,.458]],0],
+  [14,'考试安排表','周一数学，周二英语。背面是随堂卷。我在卷角写着“铃响前，画完《等风的猫》”。',[[paperNote,.532,.292,.458]],0],
  ];
  const l=looking={ui,contents,t:0,buttons:[],which:-1,old:camera.clone(),start:new Map()};
  if(phase===1)return findStar(l)
@@ -1357,12 +1368,37 @@ function journal(){if(action||art)return;
 $('fold').onclick=()=>$('next').click();
 $('journal').onclick=journal;$('start').onclick=()=>start(false);$('continue').onclick=()=>start(true);
 $('pause').onclick=pause;$('prompt').onclick=interact;$('goal').onclick=$('help').onclick=route;
+$('visitHalls').onclick=()=>{
+ if(modal||active||film)return
+ modal=true;pick(i=>location.assign('?museum#'+i),()=>{modal=false;clearKeys()})
+}
+const galleryMode=new URLSearchParams(location.search).has('museum');
+const cover=$('cover')
+if(new URLSearchParams(location.search).get('cover')==='threshold')cover.classList.add('threshold')
+if(!galleryMode){
+ const flecks=cover.querySelector('.negative')
+ for(let i=0;i<35;i++){
+  const mote=document.createElement('i')
+  mote.style.cssText='left:'+((i*31.8)%54)+'%;top:'+((i*13.9)%98)+'%;animation-delay:-'+(i*.76)+'s;animation-duration:'+(7+i%11)+'s'
+  flecks.append(mote)
+ }
+}
 $('settings').onclick=()=>message('声音与操作','M 选择展馆，G 在馆内带路，E 动手。留在阁楼也可以自己做一张入场券。\n\n拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点字幕可以重听，静音时点字幕会恢复声音。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
 function leap(){if(action||art)return;if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
  if(menuPanel?.open)return
  if(document.getElementById('visits'))return
+ if(!active&&!film&&!modal&&['ArrowDown','ArrowUp','Enter'].includes(e.code)){
+  const options=[...cover.querySelectorAll('nav button:not([hidden]):enabled')]
+  if(!options.length)return
+  const at=options.indexOf(document.activeElement)
+  if(e.code==='Enter'&&at>=0)return
+  e.preventDefault()
+  if(e.code==='Enter'){if(ready)options[0].click();return}
+  options[at<0?0:(at+(e.code==='ArrowUp'?-1:1)+options.length)%options.length].focus()
+  return
+ }
  if(!e.repeat&&e.code==='KeyR')return returnFoot()
  if(e.code==='KeyM'&&active&&!modal&&!e.repeat){outings(perched);return}
  if(looking)return boxKey(e);if(e.repeat||action)return;if(art?.sealing){if(e.code==='Escape')leavePage();else if(/^Digit[12]$/.test(e.code))pressSeal(+e.key-1);return}if(art){e.preventDefault();if(e.code==='Escape')leavePage();else if(e.code==='Space')keys.space=true;else if(e.code==='KeyE')keys.e=true;return}if(e.code==='KeyJ'&&modal&&$('dialog').classList.contains('spread')){$('next').click();return}if(film){if(['Space','Escape','Enter'].includes(e.code)){e.preventDefault();endFilm(true)}return}
@@ -1774,37 +1810,18 @@ function illustrate(lens,w,h,world=scene){
  r.setRenderTarget(washTarget);r.clear();r.render(world,lens);
  r.setRenderTarget(null);r.clear();r.render(flatScene,quadCam)
 }
-// Live title shot. The book, light, actor and desk all belong to the playable attic.
-function titleShot(){
- const t=quietMotion?0:elapsed,a=camera.aspect,portrait=a<.93
- const breath=Math.sin(t*1.74)
- avatar.visible=shadow.visible=true
- avatar.position.set(-.222,.446+breath*.0008,.282)
- shadow.position.set(-.222,.447,.282);shadow.material.opacity=.8
- avatar.rotation.y=-1.37+.036*Math.sin(.54*t)
- for(const {o,base,axis,side,rest} of bones){
-  const arm=o.name.endsWith('UpperArm')
-  o.quaternion.setFromAxisAngle(axis,o.name==='Head'?-.08+.06*breath:arm?.065*side+.023*breath:o.name.endsWith('LowerArm')?-.21:0)
-    .multiply(new T.Quaternion().setFromAxisAngle(rest,arm?-side*.48:0)).multiply(base)
- }
- camera.position.set(-.097+.009*Math.sin(.37*t),.635+.004*Math.sin(.5*t),-.045)
- camera.fov=portrait?68:42
- camera.lookAt(-.245,.503,.41)
- camera.updateProjectionMatrix()
- camera.projectionMatrix.elements[8]=portrait?-.16:-.28
- camera.projectionMatrix.elements[9]=portrait?-.08:0
- camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
- camera.updateMatrixWorld()
- illustrate(camera,canvas.width,canvas.height)
-}
 function render(){
  if(lightPanel)lightPanel.material.emissiveIntensity=active&&!film?2*ease(opening,0,.32):0;
- if(!active&&!film){titleShot();return}
+ if(!active&&!film)return
  illustrate(camera,canvas.width,canvas.height)
 }
 
 const clock=new T.Clock();
-function loop(){update(Math.min(.05,clock.getDelta()));render();requestAnimationFrame(loop)}
+function loop(){
+ const dt=Math.min(.05,clock.getDelta())
+ if(active||film){update(dt);render()}
+ requestAnimationFrame(loop)
+}
 const loader=new GLTFLoader(),progress={};
 function load(name){
  if(window.models)return loader.parseAsync(window.models[name],'');
@@ -1827,7 +1844,6 @@ function galleryHands({grip,beam,reachTo,amount}){
   aimBone(fore,where(wrist).sub(where(fore)),target.sub(where(fore)),weight)
  }
 }
-const galleryMode=new URLSearchParams(location.search).has('museum');
 const stick=touchStick(galleryMode?null:$('touch'))
 dusts.visible=!portable&&!simple
 const menuPanel=galleryMode?null:mountHud($('hud'),{
@@ -1842,7 +1858,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=38'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=39'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

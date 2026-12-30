@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {fitPage} from './exhibits.js?v=26'
-import {paper} from './ink.js?v=38'
-import {theatre} from './theatre.js?v=38'
+import {paper} from './ink.js?v=39'
+import {theatre} from './theatre.js?v=39'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 export function pieces({world,pos,camera,data}){
  const model=name=>{

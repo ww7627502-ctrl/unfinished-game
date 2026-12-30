@@ -2,6 +2,15 @@
  display:block;position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(15px,env(safe-area-inset-bottom));
  pointer-events:auto;touch-action:none
 }
+#gallery.rehearsing.duet .chapter{
+ display:block;top:max(2.5%,env(safe-area-inset-top));width:100%;font-size:clamp(15px,3vh,21px);
+ line-height:1.4;letter-spacing:.06em;color:#ffebbd;text-shadow:0 1px 5px #271302,0 2px 10px #251104;
+ font-variant-numeric:tabular-nums
+}
+#gallery.rehearsing.duet.urgent .chapter{color:#ffb096}
+@media(max-aspect-ratio:5/4){
+ #gallery.rehearsing.duet .inkTray{top:max(10%,44px)}
+}
 .withStick>:is(button[data-key],button[data-k],i){display:none}
 .withStick .stick34{
  width:clamp(86px,24vmin,118px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;

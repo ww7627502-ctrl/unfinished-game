@@ -2,7 +2,7 @@ import {mountHud} from './hud.js?v=34'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=38'
+import {story} from './studio.js?v=39'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
@@ -230,13 +230,13 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  let room,x,z,angle,tilt,face,drag,lift=0
  let air=0,vy=0,mantle=null,queued=false
  let view=0,running=false,grabLock=false
- let path=[],stride=0,safeFoot,zoom=false
+ let path=[],autoSpeed=0,eyeHeight,boom=.206,safeFoot,zoom=false
  const back=document.createElement('button'),trail=[]
  back.className='back31';back.hidden=true;back.textContent='退回上一个落脚点';ui.append(back)
  let blocked=0
  function freeControls(){
   stick.reset()
-  drag=pressed=null;keys.clear();path=[];queued=false;stride=0;blocked=0;back.hidden=true
+  drag=pressed=null;keys.clear();path=[];queued=false;autoSpeed=0;blocked=0;back.hidden=true
  }
  function rememberFoot(){
   safeFoot=[x,z]
@@ -286,7 +286,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i,atStage=false){
   stick.reset()
-  crossing=null;path=[];zoom=false;doorTime=0;lastDoor=-1
+  crossing=null;path=[];eyeHeight=undefined;boom=.206;zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   go.hidden=true;keys.clear();drag=null
   history.replaceState(null,'','#'+i)
@@ -437,7 +437,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  // Use the same clearance and height checks as manual movement.
  function lead([,a,b,r],minimum=-2){
   if(air||mantle)return false
-  path=[];stride=0
+  path=[];autoSpeed=0
   // Prefer cells leading toward the exhibit, but keep detours around cabinets.
   const start=[x,z,null,0],queue=[],seen=new Set()
   const up=room===1&&minimum>.30,down=room===1&&b>190&&height(x,z)>.30
@@ -542,7 +542,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(!air&&!mantle&&clear(x,z,old,old))rememberFoot()
  if(!held)grabLock=false
  if(dx||dz||queued||held||air||mantle)path=[]
- const direction=path.length?Math.atan2(path.at(-1)[0]-x,path.at(-1)[1]-z):dx||dz?Math.atan2(dx,dz):Math.PI-angle
+ // Look several cells ahead so alternating diagonal steps don't swivel the torso.
+ const aim=path[Math.max(0,path.length-7)]
+ const direction=aim?Math.atan2(aim[0]-x,aim[1]-z):dx||dz?Math.atan2(dx,dz):Math.PI-angle
  const near=!mantle&&!grabLock&&(queued||held&&air>0)&&ledge(x,z,direction,old)
  if(near&&(queued||held&&air>0)&&air<near.h-old){
   mantle={...near,start:old+air,t:0,auto:!held,pull:false}
@@ -577,15 +579,22 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
    if(t===1){mantle=null;progress=0;grip=null;settle(height(x,z))}
   }
  }else{
-  // Advance between the same sampled cells the planner checked. Carry the
-  // fractional stride forward so variable frame times cannot change a corner.
-  if(path.length)stride+=speed
+  // Consume distance, including the fractional last edge, on every frame.
+  // Adjacent edges and their midpoints have already been checked by lead().
   const guided=path.length>0
-  while(path.length){
-   const [a,b]=path.at(-1),dist=Math.hypot(a-x,b-z)
-   if(dist>stride)break
-   if(!clear(a,b)){path=[];blocked=1;back.hidden=false;break}
-   x=a;z=b;stride-=dist;path.pop()
+  if(guided){
+   const cruise=46+32*T.MathUtils.smoothstep(path.length,8,30)
+   autoSpeed=T.MathUtils.damp(autoSpeed,cruise,15,dt)
+   let remaining=autoSpeed*dt
+   while(path.length&&remaining>0){
+    const [a,b]=path.at(-1),dist=Math.hypot(a-x,b-z)
+    if(dist<1e-7){path.pop();continue}
+    const step=Math.min(dist,remaining),t=step/dist
+    const u=T.MathUtils.lerp(x,a,t),v=T.MathUtils.lerp(z,b,t)
+    if(!clear(u,v)){path=[];blocked=1;back.hidden=false;break}
+    x=u;z=v;remaining-=step
+    if(step===dist)path.pop()
+   }
   }
   const n=Math.max(1,Math.ceil(speed*Math.hypot(dx,dz)))
   for(let j=0;j<n;j++){
@@ -644,7 +653,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   crossing={to:destination,time:.37}
  const label='前往'+rooms[next][0]
  if(go.textContent!==label)go.textContent=label
- const target=pos(x,z,point.y+.052+air),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
+ const baseY=point.y+.052+air
+ eyeHeight=eyeHeight==null||air||mantle||Math.abs(baseY-eyeHeight)>.045?baseY:T.MathUtils.damp(eyeHeight,baseY,17,dt)
+ const target=pos(x,z,eyeHeight),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
  if(chapter.shooting){
   const raise=Math.min(.25,Math.max(0,.34-target.y))
   camera.position.copy(target)
@@ -655,7 +666,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   camera.lookAt(camera.position.clone().sub(dir))
   camera.fov=camera.aspect<1?76:55
  }else if(view===1||zoom){
-  camera.position.copy(point);camera.position.y+=.051+air
+  camera.position.copy(target)
   camera.lookAt(camera.position.clone().sub(dir))
   camera.fov=zoom?(camera.aspect<1?50:34):camera.aspect<1?85:73
  }else{
@@ -673,9 +684,11 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const up=dir.clone().lerp(new V(0,1,0),lift*.95).normalize()
  const raised=sweep(up)
  if(raised>available)dir.copy(up)
- const dist=Math.max(available,raised)
+  const roomForCamera=Math.max(available,raised)
+  boom=Math.min(roomForCamera,T.MathUtils.damp(boom,roomForCamera,9,dt))
+  const dist=boom
  camera.fov=(camera.aspect<1?72:59)+lift*13
- if(dist<.044)avatar.visible=false
+ if(dist<.044)avatar.visible=shadow.visible=false
  camera.position.copy(target).addScaledVector(dir,dist);camera.lookAt(target)
  }
  camera.updateProjectionMatrix()
