@@ -5,12 +5,13 @@ import {evening} from './evening.js?v=38'
 import {conversation} from './dialogue.js?v=34'
 import {visits,key as slot,read,pick} from './visits.js?v=41'
 import {pieces} from './pieces.js?v=41'
-import {rehearsal} from './rehearsal.js?v=41'
+import {rehearsal} from './rehearsal.js?v=42'
+import {roofs} from './roofs.js?v=42'
 
 // Main stories. The two positions describe the standing spot and the prop.
 const stops=[
  [0,149,277,20,[151,254,.135],'在画架上，补几笔屋顶的夜色','拿起画笔'],
- [0,78,289,19,[76,267,.27],'走到左边的小剧场，拉开幕布','走近戏台'],
+ [0,78,289,19,[76,267,.27],'走到左边的小剧场，拉开幕布','跳上戏台'],
  [1,343,162,27,[351,124,.49],'上左边的石阶，把布铺回木翼','试试木翼'],
  [2,608,280,19,[607,243,.252],'读长桌左边的生日卡','读生日卡'],
  [2,733,200,23,[748,179,.157],'找墙角的白色礼盒','给盒盖上色'],
@@ -58,6 +59,10 @@ export function story(args){
    if(project)focus(1)
    else follow(null)
   }
+ })
+ const run=roofs({...args,sky:props.street.sky,chapter,cue,buttons,button,
+  finish(){show.roofs=true;save();focus(1)},
+  cancel(){close('小废稿把纸收好了。下次从第一片屋檐起跳。')}
  })
  function pauseStory(){
   notes.last=visits[room][1]
@@ -143,7 +148,8 @@ export function story(args){
   night.addJournal(room)
  }
  function close(msg=''){
-  if(m?.k<=2)play.end(m)
+  if(m?.roofs)run.stop()
+  else if(m?.k<=2)play.end(m)
   clear();m=null;ui.classList.remove('reading');chapter.hidden=true;cue.textContent=''
   selected=null;props.update(.05);refresh();if(msg)say(msg)
  }
@@ -182,7 +188,12 @@ export function story(args){
   notes.last=visits[room][1]
   clear();ttl=0
   if(room===4){craft.start();return}
+  if(index()===1&&!show.roofs)return climbStage()
   focus(index())
+ }
+ function climbStage(){
+  clear();ttl=0;pin.hidden=true;chapter.hidden=false;ui.classList.add('reading')
+  m={roofs:true};run.begin()
  }
  function focus(k){
   clear();ttl=0;pin.hidden=true
@@ -228,6 +239,7 @@ export function story(args){
   }
  }
  function cinema(dt){
+  if(m?.roofs)return run.tick(dt)
   if(after.busy)return after.cinema(dt)
   if(craft.busy)return craft.cinema(dt)
   if(m.k<3)return play.tick(m,dt)
@@ -239,6 +251,7 @@ export function story(args){
  }
  function key(e){
   const k=e.code
+  if(m?.roofs){run.key(e);return true}
   if(after.busy)return after.key(e)
   if(menu)return true
   if(craft.busy)return craft.key(e)
@@ -305,9 +318,10 @@ export function story(args){
    const d=Math.hypot(x-item.x,z-item.z)
    if(d<best){nearby=item;best=d}
   }
-  const label=shot?'拍照':near?(selected?selected.name:room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal[6]):nearby?.name||(inReach?'和馆长说话':'')
+  const label=shot?'拍照':near?(selected?selected.name:room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal===stops[1]&&show.roofs?'走近戏台':goal[6]):nearby?.name||(inReach?'和馆长说话':'')
   if(last!==label){
    buttons.replaceChildren();if(label)button(label,shot?snap:near?inspect:nearby?()=>inspectSide(nearby):greet,true)
+   if(near&&!selected&&goal===stops[1]&&show.roofs)button('再跳一次',climbStage)
    if(shot)button('放回相机',()=>{s[3]=data.photo?3:0;data.done[3]=!!data.photo;save();refresh()})
    last=label
   }
@@ -320,6 +334,7 @@ export function story(args){
   if(after.busy)return after.pointer(e)
   if(craft.busy)return craft.pointer(e)
   if(!m)return false
+  if(m.roofs)return run.pointer(e)
   if(m.k<3)return play.pointer(m,e)
   if(m.t<.55||m.end)return true
   if(e.type==='pointerdown'){m.drag=e.pointerId;e.target.setPointerCapture(m.drag)}
@@ -334,7 +349,7 @@ export function story(args){
   if(first&&props.hit(e,props.objects[k]))act()
   return true
  }
- return {enter,choose,key,cinema,guide,pointer,thread:night.thread,get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
+ return {release(e){if(m?.roofs)run.key(e)},enter,choose,key,cinema,guide,pointer,thread:night.thread,get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
   get conversation(){return chatting},
   touchExhibit(e){
    if(inReach&&keeper.hit(e,camera))return greet()

@@ -2,7 +2,7 @@ import {mountHud} from './hud.js?v=41'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=41'
+import {story} from './studio.js?v=42'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
@@ -255,7 +255,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   }
   home()
  }
- const chapter=story({ui,world,camera,avatar,shadow,keeper,rooms,passages,pos,...artwork,lead,home:enter,
+ const chapter=story({ui,world,pose,camera,avatar,shadow,keeper,rooms,passages,pos,...artwork,lead,home:enter,
   paintPose(dt,foot,facing,tip,bend,speed){
    pose(dt,speed>0,foot,facing,0,0,false,{reachTo:tip,amount:1,bend,painting:true})
    avatar.visible=shadow.visible=true
@@ -329,7 +329,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   if(e.code==='Space')queued=true
   if(!go.hidden&&e.code==='KeyE')go.click()
  }
- window.onkeyup=e=>keys.delete(e.key.toLowerCase())
+ window.onkeyup=e=>{keys.delete(e.key.toLowerCase());chapter.release(e)}
  window.addEventListener('blur',freeControls)
  for(const b of ui.querySelectorAll('[data-k]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)}

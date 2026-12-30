@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {resident} from './residents.js?v=32'
 import {exam} from './exam.js?v=39'
-import {grip} from './grip.js?v=41'
+import {grip} from './grip.js?v=42'
 const V=T.Vector3,{smoothstep:ease,clamp,lerp}=T.MathUtils
 const up=new V(0,1,0)
 const title='纸影戏　·　等风的猫'
@@ -49,7 +49,7 @@ export function rehearsal(args){
  const f=data.show38,s=data.progress
  const brushRig=brush(world),note=timetable(world,schedule)
  const quiz=exam(args,f,prompt,painted,tray)
- const hands=grip(world,camera)
+ const hands=grip(world,camera,avatar)
  const effort=()=>({art:5,late:6}[f.outcome]??3)
  const meter=document.createElement('div')
  meter.className='bellows'
@@ -102,7 +102,7 @@ export function rehearsal(args){
  }
  function line(i){
   if(!i&&f.round)return Date.now()>=f.round.due?'铃响了。回到画架，看看刚才留下的两张纸。':'试卷还摊在画架上，铃声可不会等我。'
-  if(!i&&f.outcome&&!f.stage)return memory(0)+' 去左边拉开幕布。'
+  if(!i&&f.outcome&&!f.stage)return memory(0)+' 沿纸屋檐跳上左边的小剧场。'
   if(f.ending==='wait')return '小废稿把星星夹在这一幕。明天，猫还是从这块瓦片起跳。'
   if(f.ending==='across')return '那只猫过了街。屋顶右边还空着一块，正好留给下一场。'
   if(f.stage&&f.air)return '布景和风声都找到了。小废稿在等我把星星放回戏台。'
