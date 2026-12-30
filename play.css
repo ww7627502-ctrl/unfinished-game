@@ -96,3 +96,24 @@ body:has(#gallery .inkTray)>canvas{cursor:crosshair}
  width:9em;border:1px solid #e7bb7c;border-radius:6px;font:17px var(--ink-type);
  padding:6px 12px;background:#271811d9;color:#fff2cf;text-align:center;margin:2px}
 #gallery .stopName::placeholder{color:#eddaae}
+#gallery.rehearsing:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:6;background:#1b121c;opacity:var(--exposure,0)}
+/* Keep the wrist and the lower edge of the board clear for touch. */
+#gallery.rehearsing .cue{bottom:max(1.5%,env(safe-area-inset-bottom));pointer-events:none;overflow:visible;width:min(70vw,720px)}
+#gallery.rehearsing .cue p{margin:0 auto;line-height:1.38;font-size:clamp(14px,2.2vh,20px)}
+#gallery.rehearsing .cue div{position:absolute;left:calc(50vw + 50% - max(9.5vw,112px));bottom:0;white-space:nowrap}
+#gallery.rehearsing .cue button{pointer-events:auto;min-height:32px;font-size:15px}
+#gallery.rehearsing:has(.inkTray) .chapter{display:none}
+#gallery.rehearsing .inkTray{top:49%;right:max(3%,env(safe-area-inset-right));left:auto;transform:translateY(-50%);grid-template-columns:repeat(2,40px);width:auto;gap:3px}
+#gallery.rehearsing .inkTray button{width:40px;height:38px}
+@media (max-height:480px),(max-width:860px){
+ #gallery.rehearsing .cue{width:76vw;left:41%}
+ #gallery.rehearsing .cue p{padding:2px 8px}
+ #gallery.rehearsing .cue div{left:100%}
+ #gallery.rehearsing .cue button{font-size:13px;padding:3px 8px}
+}
+@media (max-aspect-ratio: 5/4){
+ #gallery.rehearsing .inkTray{grid-template-columns:repeat(10,1fr);width:min(94vw,440px);top:max(5%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);gap:0;padding:5px}
+ #gallery.rehearsing .inkTray button{width:100%}
+ #gallery.rehearsing .cue{bottom:7%;left:50%;width:92vw}
+ #gallery.rehearsing .cue div{left:50%;bottom:100%;transform:translateX(-50%)}
+}

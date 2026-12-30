@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {fitPage} from './exhibits.js?v=26'
-import {paper} from './ink.js?v=37'
-import {theatre} from './theatre.js?v=37'
+import {paper} from './ink.js?v=38'
+import {theatre} from './theatre.js?v=38'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 export function pieces({world,pos,camera,data}){
  const model=name=>{
@@ -31,9 +31,12 @@ export function pieces({world,pos,camera,data}){
  }
  const art=model('ancient_village_street_3d_model')
  const street=paper({objects:[art],id:'street',kind:'water',eye:lenses[0].cam,scale:1.1})
+ // Keep the ink projector fixed to its authored UVs. The player sees the
+ // painter over the shoulder from a separate lens.
+ lenses[0]=view(148,257,.102,-.26,.12,1,.247)
  const red=model('red_curtain_3d_model'),cream=model('beige_curtain_3d_model')
  const frame=model('wooden_shelf_3d_model')
- const show=theatre(world,frame,red,cream,street)
+ const show=theatre(world,frame,red,cream,street,data)
  const left=model('mechanical_wing_3d_model'),right=model('mechanical_wing_3d_model001')
  const axle=pos(351,124,.488)
  const wings=[pivot(left,axle),pivot(right,axle)]
@@ -140,7 +143,7 @@ export function pieces({world,pos,camera,data}){
   spread=(redOpen+creamOpen)*.5
   show(dt,redOpen,creamOpen)
   playLight.intensity=(stage[0]===2?.005:0)+spread*.013
-  roll+=(Math.floor(stage[1]*knots.length/3)-roll)*factor
+  roll+=(stage[1]*(knots.length-1)/3-roll)*factor
   panels.forEach((v,i)=>{v.visible=roll>i+.08;v.geometry.setDrawRange(0,60*Math.floor(10*clamp(roll-i+.04,0,1)))})
   const flap=k===2?m.flap||0:0
   wings.forEach((w,i)=>w.quaternion.setFromAxisAngle(new V(.65,0,1).normalize(),(i?1:-1)*flap))
@@ -168,8 +171,8 @@ export function pieces({world,pos,camera,data}){
   camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(2*Math.atan(Math.tan(26*Math.PI/180)*Math.max(1,1.55/camera.aspect))),u)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   lamp.position.copy(aim).addScaledVector(dir,dist*.72);lamp.position.y+=dist*.22
-  lamp.intensity=dist*dist*2.28*u;lamp.distance=dist*2.1
+  lamp.intensity=dist*dist*(k===0?1.26:k===2?1.65:2.28)*u;lamp.distance=dist*2.1
  }
  update(0)
- return {update,objects,lenses,hit,brush,street,paint}
+ return {update,objects,lenses,hit,brush,street,paint,rig:show.rig,wing:panels,show}
 }

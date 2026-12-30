@@ -2,7 +2,7 @@ import {mountHud} from './hud.js?v=34'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=37'
+import {story} from './studio.js?v=38'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
@@ -56,6 +56,16 @@ function fitArchitecture(scene){
  ]){
   const {box,len}=frame(scene,line,low/200)
   box(len/2,(high-low)/400,0,len,(high-low)/200,depth/200,mat(color))
+ }
+ // Continuous stone returns above the two workshop arches.
+ for(const [line,base,depth] of [
+  [[173,218,219,346],.486,.078],
+  [[532,119,482,281],.66,.086]
+ ]){
+  const {box,len}=frame(scene,line,base)
+  const trim=box(len/2,.086,0,len,.172,depth,mat(0xb3936b))
+  trim.name='门顶收边'
+  box(len/2,.006,0,len,.012,depth+.007,mat(0x8b6749))
  }
  // Cover the stepped inside corner with a rounded stone return.
  const pier=new T.Mesh(new T.CylinderGeometry(.051,.055,.47,12),mat(0x998674))
@@ -246,6 +256,10 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   home()
  }
  const chapter=story({ui,world,camera,avatar,shadow,keeper,rooms,passages,pos,...artwork,lead,home:enter,
+  paintPose(dt,foot,facing,tip,bend,speed){
+   pose(dt,speed>0,foot,facing,0,0,false,{reachTo:tip,amount:1,bend,painting:true})
+   avatar.visible=shadow.visible=true
+  },
   gesture(dt,reachTo,amount,bend){
    const point=pos(x,z,contactY(x,z,height(x,z)))
    const delta=Math.atan2(reachTo.x-point.x,reachTo.z-point.z)-face
@@ -270,13 +284,14 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onpointerdown=e=>{lights.hop.setPointerCapture(e.pointerId);queued=true;keys.add(' ')}
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
- function enter(i){
+ function enter(i,atStage=false){
   stick.reset()
   crossing=null;path=[];zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   go.hidden=true;keys.clear();drag=null
   history.replaceState(null,'','#'+i)
   room=i;[x,z]=rooms[i][5];angle=rooms[i][6];tilt=.16;face=Math.PI-angle;keys.clear();go.hidden=true;lift=0
+  if(atStage&&i===0){x=78;z=289;angle=-.09;tilt=-.25;face=Math.PI-angle}
   for(const obj of exhibits)obj.visible=obj.userData.hall===i
   if(crossWall)crossWall.visible=i!==2
   const [a,b]=stands[i]

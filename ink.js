@@ -9,8 +9,7 @@ const N=768
 // Keep the printed left half of each study and leave a light underdrawing.
 const studies={
  173:[[382,79],[525,80],[546,246],[398,246]],
- 104:[[451,215],[471,211],[530,211],[552,212],[599,210],[645,211],[667,212],[671,220],[669,246],[672,272],[671,298],[668,309],[626,310],[581,307],[571,311],[531,309],[451,307]],
- 161:[[276,465],[380,428],[386,435],[400,433],[408,425],[409,416],[490,387],[503,391],[541,537],[318,618],[306,616]]
+ street:[[307,224],[366,245],[369,253],[420,266],[422,255],[451,262],[448,285],[496,335],[467,542],[285,438]],
 }
 function study(id){
  const vertices=studies[id]
@@ -33,28 +32,24 @@ function study(id){
   a.stroke(new Path2D('M456 204 Q451 189 463 172 Q452 163 455 140 L465 148 Q469 146 476 146 L484 137 Q493 162 479 171 Q494 181 489 204 Z M458 201 C429 202 442 183 432 182 Q444 176 443 190 T458 195'))
   return {path,layer}
  }
- const sunset=id===104
- if(!sunset){
-  a.fillStyle='#54816955';a.fill(new Path2D('M321 599 L311 562 Q312 534 335 541 Q350 516 365 549 L368 577 Z'))
-  a.lineWidth=1.25;a.strokeStyle='#694b35aa'
-  a.stroke(new Path2D('M308 561 Q314 535 333 547 Q348 513 365 551 M365 547 L372 579 459 546 450 514 M465 540 Q457 492 480 491 Q477 454 498 466 Q519 489 511 507 M490 483 L505 538 M486 509 L498 515 510 494'))
-  a.stroke(new Path2D('M418 480 L408 449 422 444 440 496 M404 449 L425 441 M309 607 L474 546 M466 552 L528 527'))
-  return {path,layer}
+ if(id==='street'){
+  // Draw in reference pixels, bounded by the clip and the little colour card.
+  a.translate(384,384);a.scale(.772,1.305);a.translate(-470,-267)
+  const wash=a.createLinearGradient(453,278,533,298)
+  wash.addColorStop(0,'#f5e3c200');wash.addColorStop(.76,'#eed2aaf0');wash.addColorStop(1,'#ead0af')
+  a.fillStyle=wash;a.fillRect(445,135,215,290)
+  a.fillStyle='#80593124'
+  for(let i=0;i<1950;i++)a.fillRect(479+i*71.88%156,159+i*i*2.17%232,1,.65)
+  a.strokeStyle='#5a4436ba';a.lineWidth=1.2;a.lineJoin='round'
+  for(const path of [
+   'M454 272 L467 262 482 266 495 257 513 261 522 245 587 218 M462 273 L486 272 517 273 521 250 573 239 595 225 M516 244 L529 232 589 216',
+   'M486 272 L482 296 565 356 589 247 M521 270 L510 315 M526 270 L580 248 566 349 M532 331 L546 280 569 277 553 346 M515 271 L510 270 506 306 M491 277 L490 293',
+   'M459 285 L511 352 M472 288 L536 341 M522 345 L541 355 M491 304 L575 382 M573 255 L569 268',
+   'M519 236 Q502 233 504 228 T499 222 M517 235 Q514 224 522 222 L522 213 527 217 531 216 536 211 535 221 530 225 529 232 M497 203 Q503 197 509 203 Q516 198 522 201'
+  ])a.stroke(new Path2D(path))
+  a.beginPath();a.arc(546,199,13,0,2*Math.PI);a.stroke()
+  a.fillStyle='#aa48354d';a.beginPath();a.ellipse(570,265,7,9,.25,0,2*Math.PI);a.fill()
  }
- const wash=a.createLinearGradient(513,0,603,0)
- wash.addColorStop(0,'#f3dfbb00');wash.addColorStop(.61,'#e2c390e3');wash.addColorStop(1,'#f4dfbb')
- a.fillStyle=wash;a.fillRect(0,0,N,N)
- a.fillStyle='#814a2321'
- for(let i=0;i<1300;i++)a.fillRect(i*71.9%135+540,i*i*2.17%102+209,1,.75)
- const lines=[
-  'M534 285 L554 282 567 273 579 274 605 251 614 258 632 242 658 257',
-  'M541 286 L563 284 574 287 590 284 605 286 621 283 661 286 M551 291 L607 292 M580 296 L646 295 M623 301 L643 301',
-  'M581 285 L581 273 590 266 598 273 598 285 M600 285 L600 275 616 275 616 285 M578 273 L616 273 609 266 590 266 M590 277 L590 284',
-  'M549 232 Q553 227 559 232 Q563 225 570 227 M562 240 Q567 236 572 240 Q576 235 581 237 M605 263 L611 257'
- ]
- a.strokeStyle='#705d4aa3';a.lineWidth=.78
- for(const d of lines)a.stroke(new Path2D(d))
- a.beginPath();a.arc(591,243,10,0,Math.PI*2);a.stroke()
  return {path,layer}
 }
 function dab(hit){
@@ -92,6 +87,8 @@ export function paper({objects,id,kind,eye,scale=1}){
  cvs.width=cvs.height=N
  const ctx=cvs.getContext('2d'),map=new T.CanvasTexture(cvs)
  const draft=study(id)
+ const sky=id==='street'?document.createElement('canvas'):null
+ if(sky)sky.width=sky.height=N
  let recolor,previous=5
  function pick(value){
   if(value===-1)return
@@ -184,9 +181,12 @@ export function paper({objects,id,kind,eye,scale=1}){
   }
   ctx.restore();map.needsUpdate=true
  }
- function refresh(){
+ function refresh(list=strokes){
   ctx.clearRect(0,0,N,N)
-  for(const s of strokes)render(s)
+  for(const s of list)render(s)
+  if(sky&&list===strokes){
+   const ink=sky.getContext('2d');ink.clearRect(0,0,N,N);ink.drawImage(cvs,0,0)
+  }
   if(draft){
    ctx.save();ctx.globalCompositeOperation='destination-over';ctx.drawImage(draft.layer,0,0);ctx.restore()
   }
@@ -223,7 +223,7 @@ export function paper({objects,id,kind,eye,scale=1}){
    return true
   }
   const radius=color<0?34:kind==='water'?(wide?34:13):kind==='marker'?(wide?19:7):(wide?9:4)
-  const r=draft?radius*(id===173?.38:.53):radius
+  const r=draft?radius*(id==='street'?.29:id===173?.38:.53):radius
   if(kind==='stamp'&&color>=0){
    if(active)return false
    active=[color,wide?42:26,x,y,shape,Math.sin(x+y)*.18]
@@ -264,7 +264,25 @@ export function paper({objects,id,kind,eye,scale=1}){
   recolor=show;show()
   return ()=>{recolor=null;el.remove()}
  }
- return {tools,paint,end,samplePage,samplePalette,pick,get color(){return color},get tint(){
+ // Reproject the player's last real brushstroke for the memory sequence.
+ // The replay never modifies the stored drawing or the theatre's sky.
+ function rehearsal(){
+  const n=strokes.findLastIndex(s=>s[0]!==-1&&s.length>=8)
+  if(n<0)return
+  const s=strokes[n],count=(s.length-2)/2
+  const samples=strokes.slice(0,n)
+  return (u,tip)=>{
+   const t=u*(count-1),k=Math.min(count-2,Math.floor(t)),j=k*2+2
+   const x=T.MathUtils.lerp(s[j],s[j+2],t-k),y=T.MathUtils.lerp(s[j+1],s[j+3],t-k)
+   ray.setFromCamera({x:(2*x/N-1)*scale,y:(1-2*y/N)*scale},eye)
+   const p=ray.intersectObjects(meshes,false)[0]
+   if(p)tip.copy(p.point)
+   if(u<1)refresh([...samples,[...s.slice(0,j+2),x,y]])
+   else refresh()
+   return palette[s[0]]||s[0]
+  }
+ }
+ return {tools,paint,end,samplePage,samplePalette,pick,sky,rehearsal,get pigment(){return palette[color]||'#efe2c9'},get color(){return color},get tint(){
   const stroke=strokes.findLast(s=>s[0]!==-1)
   return stroke&&palette[stroke[0]]
  },get made(){

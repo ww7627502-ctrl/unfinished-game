@@ -1,0 +1,421 @@
+import * as T from 'three'
+import {resident} from './residents.js?v=32'
+const V=T.Vector3,{smoothstep:ease,clamp,lerp}=T.MathUtils
+const up=new V(0,1,0)
+const title='纸影戏　·　等风的猫'
+
+// All props share the hall camera. Screen coordinates are used only for
+// grabbing a prop, then each drag is measured in its own work plane.
+function brush(world){
+ const pen=new T.Group()
+ function part(start,end,r,s,color){
+  const o=new T.Mesh(new T.CylinderGeometry(s,r,end-start,10),new T.MeshStandardMaterial({color,roughness:.71}))
+  o.position.y=(end+start)*.5;pen.add(o);return o
+ }
+ part(-.024,.0,.0011,.0017,0x663529)
+ part(0,.055,.00165,.00195,0xab452d)
+ part(.045,.047,.002,.002,0xffbd60)
+ part(.055,.065,.002,.0025,0xe2b978)
+ part(.065,.071,.0023,.0029,0x613728)
+ const tip=part(.071,.081,.0029,.00018,0x302040)
+ pen.name='长柄水彩笔';pen.visible=false;world.add(pen)
+ return {pen,point(grip,hit,pigment){
+  pen.visible=true;pen.position.copy(grip)
+  const d=hit.clone().sub(grip)
+  pen.scale.y=d.length()/.081
+  pen.quaternion.setFromUnitVectors(up,d.normalize())
+  tip.material.color.set(pigment)
+ }}
+}
+
+function timetable(world,map){
+ const g=new T.PlaneGeometry(.108,.077,28,16),v=g.attributes.position
+ for(let i=0;i<v.count;i++){
+  const x=v.getX(i),y=v.getY(i)
+  v.setZ(i,.0019*Math.sin(x*128)+.012*ease(x-y,.055,.095))
+ }
+ g.computeVertexNormals()
+ const o=new T.Mesh(g,new T.MeshStandardMaterial({color:0xc9b498,map,side:T.DoubleSide,roughness:1}))
+ o.name='那年的考试安排';o.visible=false;world.add(o)
+ return o
+}
+
+export function rehearsal(args){
+ const {props,ui,chapter,buttons,cue,button,leave,travel,world,pos,camera,avatar,shadow,
+  paintPose,paperStar,schedule,data,save,reward,tone,foley}=args
+ const {street,rig,show,lenses}=props
+ const f=data.show38,s=data.progress
+ const brushRig=brush(world),note=timetable(world,schedule)
+ const star=paperStar
+ star.visible=false;star.rotation.set(0,0,0);star.scale.setScalar(55);rig.add(star)
+ star.traverse(o=>{o.material=o.material.clone();o.material.emissive.setHex(0xd5882d);o.material.emissiveIntensity=.42})
+ const hand=avatar.getObjectByName('Right_Hand')
+ let guest
+ function firstRow(){
+  if(guest)return
+  guest=resident(world,shadow,'scrap',.029)
+  guest.move(rig.localToWorld(new V(-8.2,40.16,11.9)))
+ }
+ const clip=note.clone()
+ world.add(clip)
+ clip.position.copy(pos(145,252,.181));clip.rotation.set(-.29,-.05,.08)
+ clip.scale.set(.26,.12,.24);clip.visible=!!f.folded
+ let ticket
+ try{ticket=JSON.parse(localStorage.getItem('attic-invite-2'))}catch{}
+ const opening=ticket?.phase>=7?(ticket.leftBlank?'那晚，我让小废稿在画本里等。星星一直夹在那儿。':'门票上的星星，就是第一排的座位记号。'):'那晚，我请小废稿坐第一排。它是我唯一的观众。'
+
+ const beam=new T.PointLight(0xffbe69,0,.24)
+ world.add(beam)
+ const ray=new T.Raycaster()
+ function grab(e,o,pad=0){
+  if(!o.visible)return false
+  o.updateWorldMatrix(true,true)
+  const h=props.hit(e,[o])
+  if(h)return true
+  if(!pad)return false
+  const p=o.getWorldPosition(new V()).project(camera)
+  const r=e.target.getBoundingClientRect()
+  return Math.hypot((p.x+1)*r.width*.5-e.clientX+r.left,(1-p.y)*r.height*.5-e.clientY+r.top)<pad
+ }
+ function local(e){
+  const r=e.target.getBoundingClientRect()
+  const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+  ray.setFromCamera({x:2*x-1,y:1-2*y},camera)
+  const a=rig.worldToLocal(ray.ray.origin.clone())
+  const b=rig.worldToLocal(ray.ray.at(1,new V())).sub(a)
+  return a.addScaledVector(b,(3.85-a.z)/b.z)
+ }
+ function line(i){
+  if(f.ending==='wait')return '小废稿把星星夹在这一幕。明天，猫还是从这块瓦片起跳。'
+  if(f.ending==='across')return '那只猫过了街。屋顶右边还空着一块，正好留给下一场。'
+  if(f.stage&&f.air)return '布景和风声都找到了。小废稿在等我把星星放回戏台。'
+  if(i===1)return f.air?'风有了。还缺一条让猫走回家的街。':f.unjammed?'木翼松开了。握住它，把风送到戏台。':'石阶上那双木翼，是我给纸猫做的风箱。'
+  if(f.stage)return '布景里没有风。到机械馆看看那双只糊了一半的木翼。'
+  if(f.paint)return '屋檐画好了。去左边揭开幕布，看看猫还在不在。'
+  return f.slipped?'停笔的地方还在。再画一笔，把老街带回戏台。':'小废稿说，纸猫得趁晚风跳过两片屋顶。可我的老街还停在白天。'
+ }
+ function goal(i,fallback){
+  if(i===0&&f.air&&f.stage)return f.ending?'回到小剧场，重新排演':'回到小剧场，找回那一晚'
+  if(i===0&&f.stage)return '带上布景，去机械馆找风'
+  if(i===1&&f.air)return '把风送回画室的小剧场'
+  return fallback
+ }
+ function dialogue(i){
+  if(f.ending)return [line(i),'以前我以为，停在这里就不能展出了。','你的手离开纸面时，故事还可以继续。']
+  return i===1?['这架机器从没有飞离过桌面。','小时候，我把它的翅膀拆了一半。','你在找的也许正是它扇出来的风。']:
+  ['你带来的那颗星，背面还有字。','“第一排，留给小废稿。”我答应给它演一出戏。',line(0)]
+ }
+ function prompt(text){if(cue.textContent!==text)cue.textContent=text}
+ function begin(m){
+  ui.classList.add('rehearsing')
+  buttons.replaceChildren()
+  button('先放下',()=>leave('停在这里。回来还能继续。'))
+  m.drag=null;m.time=0;m.shift=0;m.flow=0
+  if(m.k<2||f.stage)firstRow()
+  if(m.k===0){
+   m.tip=pos(145,260,.107);m.foot=pos(139,266,.03)
+   m.mode=f.blocked?'paper':'paint'
+   tray(m)
+   prompt(f.blocked?'揭开压在画板上的考试安排。':'在画板上按住拖动，给右边的铅笔稿添一片夜色。')
+  }
+  if(m.k===1){
+   const replay=f.stage&&f.air
+   m.mode=replay?'memory':f.stage?'wind':'open'
+   if(replay){
+    chapter.textContent='记忆重现　·　考试前夜'
+    star.visible=false
+    show.jump=show.rest=0
+    data.curtains=[0,0]
+    m.k=0;m.tip=pos(145,260,.107);m.foot=pos(139,266,.03)
+    m.replay=street.rehearsal()
+    prompt(opening)
+   }else if(f.stage)prompt('猫过不去。去机械馆，把风带回来。')
+   else prompt('捏住幕布的内沿，分别向两边拉。')
+  }else if(m.k===2){
+   m.mode=f.air?'send':f.unjammed?'pump':s[1]>=3?'jam':'sew'
+   if(f.air)prompt('风吹到了下一间屋。')
+   else if(m.mode==='sew')prompt('从中间向右边的翼尖抹，把布展平。')
+   else if(m.mode==='jam')prompt('纸卡在转轴上了。压低右边木翼，松开纸角。')
+   else prompt('抓住木翼，上下扇出一阵风。')
+  }
+ }
+ function tray(m){
+  if(m.mode==='paint'&&!m.removeTools)m.removeTools=street.tools(ui,()=>{
+   if(!street.made)m.distance=0
+  })
+  if(m.mode!=='paint'&&m.removeTools){m.removeTools();m.removeTools=null}
+ }
+ function end(m){
+  ui.classList.remove('rehearsing')
+  m.removeTools?.()
+  if(m.tip){street.end();show.dry()}
+  brushRig.pen.visible=note.visible=false
+  if(guest)guest.root.visible=false
+  ui.style.removeProperty('--exposure');clip.visible=!!f.folded
+  beam.intensity=0
+  delete show.jump;delete show.rest
+  if(f.stage)data.curtains=[1,1]
+  restStar()
+  save()
+ }
+ function restStar(){
+  star.visible=!!f.ending
+  star.position.set(f.ending==='across'?5:-5.3,f.ending==='across'?59.7:44,2.12)
+  star.rotation.z=-.15
+ }
+ restStar()
+ function paintPoseAt(m,dt,down){
+  const goal=m.tip.clone()
+  const speed=1-Math.exp(-dt*11)
+  m.lift=down?0:lerp(m.lift??1,1,speed)
+  goal.z+=m.lift*.02
+  goal.y+=.002*Math.sin(m.t*3)*m.lift
+  const x=clamp(goal.x-.047,pos(137,260,0).x,pos(155,260,0).x)
+  const step=clamp(x-m.foot.x,-dt*.075,dt*.075)
+  m.foot.x+=step
+  const heading=Math.atan2(goal.x-m.foot.x,goal.z-m.foot.z)
+  if(m.face!=null)m.face=heading+Math.atan2(Math.sin(m.face-heading),Math.cos(m.face-heading))
+  m.face=lerp(m.face??heading,heading,speed)
+  paintPose(dt,m.foot,m.face,goal,.09+.35*(1-ease(goal.y,.085,.158)),Math.abs(step)>.0007)
+  const grip=hand.getWorldPosition(new V())
+  brushRig.point(grip,goal,m.ink||street.pigment)
+ }
+ function deskPaper(m,u){
+  const fold=clamp(-m.shift,0,1),drop=Math.max(m.shift,0)
+  note.visible=true;note.scale.set(.94-.63*fold,.94-.8*fold,.94)
+  note.rotation.set(-.12,-.08,-.16+.18*u+.06*fold)
+  note.position.copy(pos(151-6*fold,264-12*fold,.141+.171*(1-u)-.113*drop+.04*fold))
+  note.position.z+=.038*drop
+ }
+ function change(m,mode,text){
+  m.mode=mode;m.time=0;m.drag=null;m.pressed=false
+  if(text)prompt(text)
+ }
+ function painted(m){
+  f.paint=true;s[0]=2;f.blocked=false
+  data.notes.marks[104]=3;data.notes.found[104]=true
+  show.dry();foley('leaf');save()
+  const line=f.stage?'再去戏台看看。新颜色已经晾干了。':f.folded?'纸角折在这里。把这一版搬上戏台吧。':'去左边，把幕布拉开吧。'
+  change(m,'dry',line);tray(m)
+ }
+ function paintDrag(m,e,y,first){
+  if(first){m.prev=null;m.pressed=false}
+  const drawn=street.paint(e,camera,p=>{
+   if(m.prev)m.distance=(m.distance||0)+Math.min(.025,p.distanceTo(m.prev))
+   m.prev=p.clone();m.tip.copy(p);m.pressed=true
+  })
+  if(drawn&&m.distance>.036&&street.made&&!f.slipped){
+   street.end();m.prev=null;f.blocked=true;save()
+   change(m,'paper','“别画了，明早第一场考数学。”');tray(m);foley('leaf')
+  }else if(m.pressed&&street.made&&f.slipped){
+   prompt('再添几笔也行。画好了，把笔往下带出画板。')
+   if(!drawn&&y>.085&&m.distance>.012)painted(m)
+  }
+ }
+ function tugWing(m,x,y,first){
+  if(first){
+   if(x<-.12||x>.74||y<-.32||y>.23){m.drag=null;return}
+   m.lastX=x;m.lastY=y
+   return
+  }
+  const dx=x-m.lastX,dy=y-m.lastY
+  m.lastX=x;m.lastY=y
+  if(m.mode==='sew'){
+   s[1]=clamp(s[1]+dx*7.3,0,3)
+   f.linen=true
+   if(s[1]>=2.94){
+    s[1]=3;save()
+    change(m,'jam','转轴卡住了。按住右边木翼，往下压。');foley('leaf')
+   }
+  }else if(m.mode==='jam'){
+   m.flap=clamp(m.flap-dy*2.2,-.33,.03)
+   if(m.flap<-.245){
+    f.loose=true;save()
+    change(m,'pull','露出来了！捏住纸角，往上抽。');foley('click')
+   }
+  }else if(m.mode==='pump'){
+   m.flap=clamp(m.flap-dy*2.6,-.36,.36)
+   if(!m.direction&&Math.abs(m.flap)>.19)m.direction=Math.sign(m.flap)
+   if(m.flap*m.direction<-.17){
+    m.direction*=-1
+    m.flow+=1;foley('leaf')
+    if(m.flow===1)prompt('听，纸响了。再来一阵，让风穿过屋脊。')
+    if(m.flow===3){
+     f.air=data.done[1]=true;reward();save();tone(420)
+     change(m,'send',f.stage?'风声和布景合在了一起。那一晚，回来了。':'有风了。去画室，把猫要走的街找回来。')
+    }
+   }
+  }
+ }
+ function stageDrag(m,e,first){
+  const p=local(e)
+  if(m.mode==='open'){
+   const a=data.curtains
+   if(first){
+    if(Math.abs(p.x)>18||p.y<39||p.y>66){m.drag=null;return}
+    m.side=+(p.x>0);m.anchor=p.x;m.orig=a[m.side]
+   }
+   const j=m.side
+   a[j]=clamp(m.orig+(j?1:-1)*(p.x-m.anchor)/11,0,1)
+   if(a[j]>.86)a[j]=1
+   data.open=Math.min(...a)
+   if(data.open===1){
+    f.stage=data.done[0]=true;reward();save()
+    change(m,'wind',f.air?'布景和风声都齐了。':'它跑到屋檐边，停住了。');foley('leaf')
+   }else if(a[j]===1)prompt(j?'还有左边的红幕布。':'再把右边的白幕拉开。')
+  }else if(m.mode==='star'){
+   if(first&&!grab(e,star,26)){m.drag=null;return}
+   star.position.set(clamp(p.x,-12,12),clamp(p.y,41,62),3.85)
+   if(p.y>56||p.y<45){
+    const fly=p.y>56
+    f.ending=fly?'across':'wait'
+    m.from=star.position.clone()
+    f.endings=[...new Set([...(f.endings||[]),f.ending])]
+    save();tone(fly?550:320)
+    change(m,'last',fly?'小废稿　快看，它跳起来了！':'我把星星夹在这一页。明天，就从这里演。')
+   }
+  }
+ }
+ function pointer(m,e){
+  if(m.t<.59)return true
+  const first=e.type==='pointerdown',r=e.target.getBoundingClientRect()
+  const span=Math.min(r.height,r.width/1.55)
+  const x=(e.clientX-r.left-r.width/2)/span,y=(e.clientY-r.top-r.height/2)/span
+  if(first){
+   if(m.drag!==null)return true
+   m.drag=e.pointerId;m.anchorY=y;m.startShift=m.shift
+   e.target.setPointerCapture(e.pointerId)
+  }
+  if(m.drag!==e.pointerId)return true
+  if(e.type==='pointerup'||e.type==='pointercancel'){
+   m.drag=null
+   if(m.mode==='paint'){
+    street.end()
+    if(m.pressed&&street.made&&f.slipped&&m.distance>.012)prompt('继续画，或从画板往下拖到托板，收笔。')
+    m.pressed=false
+   }
+   save();return true
+  }
+  if(m.mode==='paper'||m.mode==='pull'){
+   if(first&&!grab(e,note,26)){m.drag=null;return true}
+   const paint=m.mode==='paper'
+   m.shift=clamp(m.startShift+(y-m.anchorY)*(paint?3.85:-5),paint?-1:0,1)
+   if(m.shift<-.72){
+    f.slipped=f.folded=clip.visible=true;f.blocked=false
+    m.shift=0;note.visible=false;painted(m)
+   }else if(m.shift>.78){
+    m.shift=0;note.visible=false;foley('leaf')
+    if(paint){
+     f.slipped=true;f.blocked=false;m.distance=0
+     change(m,'paint','那晚停在了这里。再添一笔，然后把笔向下带出画板。');tray(m)
+    }else{
+     f.unjammed=true;m.direction=0
+     change(m,'pump','纸背写着“考完再演”。抓住木翼，来回扇几下。')
+    }
+    save()
+   }
+  }else if(m.mode==='paint'){
+   paintDrag(m,e,y,first)
+  }else if(m.k===2)tugWing(m,x,y,first)
+  else if(m.k===1)stageDrag(m,e,first)
+  return true
+ }
+ function tick(m,dt){
+  m.t+=dt;m.time+=dt
+  const t=m.time
+  note.visible=brushRig.pen.visible=avatar.visible=shadow.visible=false
+  const dim=m.mode==='memory'?Math.max(1-ease(t,.08,.8),1-ease(Math.abs(t-4.9),0,.52)):
+   m.mode==='send'?ease(t,2.18,2.64):m.mode==='wind'?ease(t,4.45,4.9):0
+  ui.style.setProperty('--exposure',String(dim))
+  if(m.mode==='memory'){
+   const cut=t>=4.9
+   m.k=cut?1:0
+   m.t=cut?Math.max(.7,t-4.9):t
+   if(cut){
+    clip.visible=!!f.folded
+    const amount=ease(t,5.1,6.85)
+    data.curtains=[amount,amount]
+    prompt(t<7.35?'我说，考完就接着演。':'考完了，又要搬家。纸箱一合，它就等到了今天。')
+    if(t>9.3){
+     chapter.textContent=title+'　·　今夜'
+     star.visible=true;star.position.set(.1,52,3.85)
+     change(m,'star','拖起纸星星。举到夜空送它过街，或夹在台沿，明晚再演。')
+    }
+   }else{
+    if(t<2.1&&m.replay)m.ink=m.replay(ease(t,.46,1.88),m.tip)
+    else if(!m.replay)m.tip.copy(pos(149+Math.sin(t*3.5)*4,256,.132+.009*Math.cos(t*6)))
+    if(t>=1.94){
+     m.shift=f.folded?-ease(t,2.6,3.6):0;clip.visible=false;deskPaper(m,ease(t,1.94,2.48))
+     prompt(f.folded?'灯灭了。我折了个角，怕明天找不到停笔的地方。':'有人喊我去复习。我拿考试表盖住了没干的画。')
+    }
+   }
+  }
+  if(m.mode==='paper'){
+   deskPaper(m,ease(t,0,.5))
+   if(t>.96)prompt('拖下考试表继续画，或向上折起，保留这一版。')
+  }
+  if(m.mode==='dry'&&t>1.9)return leave(f.stage?'布景换好了。回左边的戏台看看。':'布景已收好。左手边的戏台上，猫还在等。')
+  if(m.mode==='wind'){
+   if(t>2.6)prompt(f.air?'那晚的风，终于吹进了戏台。':'小废稿　“它要借一阵风才跳得过去。”')
+   if(t>4.9)return f.air?travel(0,true):travel(1)
+  }
+  if(m.k===2){
+   if(m.mode==='jam'&&f.loose)change(m,'pull','捏住卡在轴里的纸角，往上抽。')
+   if(m.mode==='pull'||m.mode==='jam'){
+    const u=m.mode==='pull'?1:clamp(-m.flap*3,0,.74)
+    note.visible=true;note.scale.setScalar(.5+.34*u)
+    note.position.copy(lenses[2].target).addScaledVector(lenses[2].dir,.065)
+    note.position.x-=.023
+    note.position.y+=.02+.048*u+.12*m.shift
+    note.quaternion.copy(lenses[2].cam.quaternion);note.rotateZ(-.39+.3*m.shift)
+   }
+   if(m.mode==='send'){
+    m.flap=.28*Math.sin(t*7)*Math.max(0,1-t*.38)
+    if(t>2.65)return travel(0,!!f.stage)
+   }
+  }
+  if(m.mode==='star'&&m.drag===null){
+   star.position.lerp(new V(0,52+.45*Math.sin(t*3),3.85),1-Math.exp(-dt*7))
+   star.rotation.z=.14*Math.sin(t*2)
+  }
+  if(m.mode==='last'){
+   const fly=f.ending==='across'
+   const u=ease(t,0,1.3)
+   star.position.lerpVectors(m.from,new V(fly?5:-5.3,fly?59.7:44,2.12),u)
+   if(t>1.12&&!m.cheer){m.cheer=true;guest?.greet()}
+   if(t>1.7&&!m.keepsake){
+    m.keepsake=true
+    const ending=f.ending
+    args.capture(canvas=>{
+     const out=document.createElement('canvas'),g=out.getContext('2d')
+     out.width=480;out.height=340
+     const h=Math.min(canvas.height,canvas.width/1.55),w=h*480/340
+     g.drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,0,0,480,340)
+     try{localStorage.setItem('unfinished.matinee.'+ending,out.toDataURL('image/jpeg',.85))}catch{}
+    })
+   }
+   star.rotation.z=lerp(-.55,-.15,u)
+   show.jump=fly?ease(t,.2,1.48):0
+   show.rest=fly?0:ease(t,.5,1.8)
+   if(t>2)prompt(fly?'街还没画完。可小废稿跳起来的那一刻，我知道，戏已经演了。':'小废稿　“那我还坐第一排。你给我留着。”')
+   if(t>5.5)return leave(fly?'《等风的猫》　第一幕。下一幕，留白。':'《等风的猫》　未完待续。')
+  }
+  props.update(dt,m)
+  if(m.k===0){
+   paintPoseAt(m,dt,m.mode==='memory'?t<2:m.mode==='paint'&&m.pressed)
+   if(m.mode==='memory'){
+    const d=ease(t,0,4.9)
+    camera.position.lerp(lenses[0].target,d*.22)
+    camera.updateMatrixWorld()
+   }
+  }
+  if(guest){
+   const watch=rig.localToWorld(new V(0,50,0))
+   guest.update(dt,m.mode==='last'&&t>1.5?camera.position:watch,m.k===1)
+  }
+  if(m.k===1&&star.visible){
+   star.getWorldPosition(beam.position);beam.position.z+=.02;beam.intensity=.003
+  }else beam.intensity=0
+ }
+ return {begin,tick,pointer,end,goal,line,dialogue}
+}

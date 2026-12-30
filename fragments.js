@@ -1,18 +1,18 @@
 import * as T from 'three'
-import {collection} from './collection.js?v=37'
-import {paper} from './ink.js?v=37'
+import {collection} from './collection.js?v=38'
+import {paper} from './ink.js?v=38'
 import {mechanism} from './motion.js?v=37'
 import {machinery} from './mechanics.js?v=37'
 const V=T.Vector3,clamp=T.MathUtils.clamp
 // Tighter lenses where a stair soffit or another shelf sits in front of the piece.
-const angles={161:[-.36,0,-1,.55],23:[-.57,.25,1,.85],180:[-.75,.24,-.7,.85],25:[.1,1,.4,.74],
+const angles={23:[-.57,.25,1,.85],180:[-.75,.24,-.7,.85],25:[.1,1,.4,.74],
  187:[.35,.04,1,.72],100:[-1,.65,.24,.71],95:[-1,.01,.05,.56],97:[-1,.35,-.7,.75],
  181:[1,.06,.5,.7],157:[-1,.1,-.1,.70]}
-export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,interruption,finish}){
+export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,interruption,finish,easel}){
  const nodes=new Map()
  world.traverse(o=>{if(o.userData.sourceId!=null)nodes.set(o.userData.sourceId,o)})
  const exhibits=collection.map(item=>{
-  const objects=item.ids.map(id=>nodes.get(id)).filter(Boolean)
+  const objects=(item.id===104?[176]:item.id===161?[173]:item.ids).map(id=>nodes.get(id)).filter(Boolean)
   if(!objects.length)throw Error('找不到展品 '+item.name)
   const box=new T.Box3()
   const train=[14,18].includes(item.id)
@@ -41,20 +41,13 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   const ink=['pen','water','marker','stamp','stickers'].includes(item.kind)
   const setup=()=>paper({objects:displayed,eye,id:item.id,kind:item.kind,scale:Math.max(w,h)*1.07})
   const result={...item,objects,center,size,goal,eye,span,w,h,dir,train,ink,setup}
-  if([104,161,147].includes(item.id)){
+  if(item.id===147){
    const lens=result.lens=eye.clone()
-   if(item.id===147){
-    const at=new V((104.2-360)/200,24/200,(256.1-220)/200)
-    lens.position.copy(at).addScaledVector(new V(.08,1,.38).normalize(),.105)
-    lens.lookAt(at)
-   }else{
-    const offset=item.id===104?[.227,.161]:[.046,-.232]
-    lens.lookAt(new V(...offset,-1).applyMatrix4(eye.matrixWorld))
-   }
-   lens.updateMatrixWorld()
+   const at=new V((104.2-360)/200,24/200,(256.1-220)/200)
+   lens.position.copy(at).addScaledVector(new V(.08,1,.38).normalize(),.105)
+   lens.lookAt(at);lens.updateMatrixWorld()
   }
-  if(item.id===104||item.id===161)result.sheet=setup()
-  try{if(ink&&!result.sheet&&localStorage.getItem('unfinished.ink36.'+item.id))result.sheet=setup()}catch{}
+  try{if(ink&&item.id!==161&&!result.sheet&&localStorage.getItem('unfinished.ink36.'+item.id))result.sheet=setup()}catch{}
   return result
  })
  // The facing page of the open comic and the test card share one pen.
@@ -62,9 +55,9 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
  bookEye.lookAt(new V(.189,.334,-1).applyMatrix4(testCard.eye.matrixWorld))
  bookEye.rotateZ(Math.PI)
  bookEye.updateMatrixWorld()
- const comic={...testCard,book:true,lens:bookEye,name:'最后一格',hint:'屋顶的小猫等到天黑。用这支马克笔，画出它等来的人或月色。',
-  sheet:paper({objects:[nodes.get(173)],id:173,kind:'marker',eye:testCard.eye,scale:.57})}
- const house=exhibits.find(i=>i.id===161)
+  const comic=exhibits.find(i=>i.id===161)
+  Object.assign(comic,{book:true,lens:bookEye,dir:testCard.dir,span:testCard.span,center:testCard.center,
+   sheet:paper({objects:comic.objects,id:173,kind:'marker',eye:testCard.eye,scale:.57})})
  const machines=machinery({world,nodes,camera,foley,progress,cue,notes})
  const light=new T.PointLight(0xffdfab,0,1)
  world.add(light)
@@ -166,10 +159,10 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   buttons.replaceChildren()
   cue.textContent=complete?item.memory:item.hint
   if(complete&&item.id===14)nameStop()
-  if(item.id===156){
+  if(item.id===156||item===comic){
    if(!item.book)button('补画小册',()=>changePage(comic),true)
    else button('回到色卡',()=>changePage(testCard))
-   button('画墙上的小屋',()=>changePage(house))
+   button('带颜色去画架',()=>{const color=item.sheet.color;leave();easel(color)})
   }
   if(complete||item.sheet?.made)button('收进随身本',collect,true)
   if(!item.ink)button(complete?'再玩一次':'重置',()=>{
@@ -229,7 +222,7 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   const u=T.MathUtils.smoothstep(m.t,0,.55)
   if(m.t<.28)gesture(dt,item.center,u,.25)
   else avatar.visible=shadow.visible=false
-  const framing=item.book?[.224,.212]:{104:[.145,.184],161:[.395,.376],147:[.492,.587],23:[.54,.61],180:[.524,.54]}[item.id]
+  const framing=item.book?[.224,.212]:{147:[.492,.587],23:[.54,.61],180:[.524,.54]}[item.id]
   const field=framing?Math.max(framing[0],framing[1]/camera.aspect):Math.max(h/(item.ink?.58:.63),w/camera.aspect/(item.ink?.8:.88),item.train?.61:0,item.kind==='throw'?.93:0)
   camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(2*Math.atan(field)),u)
   camera.position.lerpVectors(m.from,eye.position,u)

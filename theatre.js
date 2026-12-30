@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // The shelf is rotated with the north wall. All moving parts share its rail.
-export function theatre(world,frame,red,cream,street){
+export function theatre(world,frame,red,cream,street,data){
  const rig=new T.Group()
  rig.position.set((75-360)/200,0,(260-220)/200)
  rig.scale.setScalar(.005);rig.rotation.y=.34
@@ -46,13 +46,16 @@ export function theatre(world,frame,red,cream,street){
   return [a,o]
  }
  const [sky,screen]=panel(33,23,.23,52.52,.83)
- const [cat,puppet]=panel(4.6,3.3,0,48.95,1.48,true)
+ const [cat,puppet]=panel(6.1,4.65,0,48.95,1.48,true)
  cat.fillStyle=cat.strokeStyle='#261c2a'
+ cat.shadowColor='#ffce7e';cat.shadowBlur=5
  cat.lineWidth=44;cat.lineCap='round'
  cat.stroke(new Path2D('M390 509 Q200 499 212 300 T94 170'))
  cat.fill(new Path2D('M245 651 L287 456 Q305 350 530 386 L579 293 L542 113 L667 207 L764 197 L845 74 L850 324 Q810 386 733 398 L701 651 L656 651 L622 505 L415 512 L310 651Z'))
- cat.fillStyle='#ffe199';cat.fillRect(760,272,36,18)
- let hue,clock=0
+ cat.fillStyle='#ffe199';cat.fillRect(760,272,47,30)
+ cat.strokeStyle='#da582e';cat.lineWidth=37
+ cat.stroke(new Path2D('M559 360 L743 399 M586 368 Q528 252 413 292'))
+ let hue,clock=0,dirty=true
  function paint(color){
   hue=color
   const a=sky,gradient=a.createLinearGradient(0,0,0,536)
@@ -61,6 +64,10 @@ export function theatre(world,frame,red,cream,street){
   a.fillStyle='#fff2bb'
   for(let i=1;i<78;i++)a.fillRect(i*139.5%960,i*i*54.71%342,1+i%4,2+i%3)
   a.shadowBlur=35;a.shadowColor='#ffe298'
+  a.save()
+  a.globalAlpha=.65;a.translate(480,257);a.rotate(-.23)
+  a.drawImage(street.sky,283,220,215,330,-478,-244,956,348)
+  a.restore()
   a.beginPath();a.arc(562,171,68,0,Math.PI*2);a.fill();a.shadowBlur=0
   for(let i=0;i<2;i++){
    a.fillStyle=['#63657a','#48495c'][i]
@@ -77,13 +84,18 @@ export function theatre(world,frame,red,cream,street){
    a.restore()
   }
   house(128,338,221);house(345,422,170);house(803,347,247);house(645,435,124)
-  a.fillStyle='#9c664b';a.fillRect(0,475,960,185);a.fillStyle='#2e2432';a.fillRect(0,491,960,169)
+  a.fillStyle='#282137';a.fillRect(377,476,206,190)
+  for(const x of [-40,581]){
+   a.fillStyle='#9c664b';a.fillRect(x,475,420,185);a.fillStyle='#2e2432';a.fillRect(x,491,420,169)
+  }
   // Rows of tiles and backlit latticework under the puppet's feet.
   for(let x=0;x<960;x+=31){
+   if(x>=359&&x<575)continue
    a.fillStyle='#714444';a.fillRect(x,484,27,9)
    a.fillStyle='#473043';a.beginPath();a.arc(x+13,493,14,0,Math.PI);a.fill()
   }
   for(let x=62;x<940;x+=183){
+   if(x>350&&x<570)continue
    a.fillStyle='#583744';a.fillRect(x,525,113,132)
    for(let i=0;i<5;i++)for(let j=0;j<3;j++){
     a.fillStyle=['#c27b55','#e69e59','#f4bb77'][j]
@@ -102,14 +114,22 @@ export function theatre(world,frame,red,cream,street){
   }
   screen.material.map.needsUpdate=true
  }
- return (dt,l,r)=>{
+ function update(dt,l,r){
   left(l);right(r)
   const tint=street.tint||'#ff7533'
-  if(tint!==hue)paint(tint)
+  if(dirty||tint!==hue){paint(tint);dirty=false}
   const lit=Math.min(l,r)
   screen.material.color.setScalar(.22+.69*lit)
   clock=lit>.76?clock+dt:0
-  puppet.position.x=-9+14*T.MathUtils.smoothstep(clock,0,5.5)
-  puppet.position.y=48.75+.18*Math.abs(Math.sin(clock*6))*(clock<5.5?1:0)
+  const step=T.MathUtils.smoothstep(clock,0,2.35)
+  const jump=update.jump??(data.show38.ending==='across'?1:0)
+  const leap=Math.sin(jump*Math.PI)
+  const rest=(update.rest??(data.show38.ending==='wait'?1:0))
+  puppet.position.x=-10.3+5.1*step+11.9*jump
+  puppet.scale.y=1-.24*rest
+  puppet.position.y=49.66+leap*6.2+.2*Math.abs(Math.sin(clock*8))*(step<1?1:0)-.39*rest
+  puppet.rotation.z=.48*Math.sin(jump*2*Math.PI)+.035*Math.sin(clock*2)
  }
+ update.rig=rig;update.dry=()=>{dirty=true}
+ return update
 }

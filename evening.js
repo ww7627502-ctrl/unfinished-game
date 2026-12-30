@@ -1,5 +1,5 @@
-import {visits} from './visits.js?v=37'
-import {collection} from './collection.js?v=37'
+import {visits} from './visits.js?v=38'
+import {collection} from './collection.js?v=38'
 import {looseThread} from './thread.js?v=34'
 
 const calls=[
@@ -32,6 +32,7 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
  const count=()=>Object.keys(notes.found).length
  const thread=looseThread(ui,foley,tone,camera,world)
  function interruption(i,type,name,putDown,objects){
+  if(i<2)return // The schedule physically interrupts these two exhibits.
   const key=type+i
   if(notes.calls[key])return
   clear()
@@ -59,6 +60,10 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   const marks=notes.marks,entries=collection.filter(o=>o.room===i)
   section.innerHTML='<header></header><div></div><p></p>'
   section.querySelector('header').textContent='拾到的记忆 '+count()+'　 灵感 '+notes.spark+'　 压力 '+notes.stress
+  if(i<2){
+   const f=data.show38
+   section.querySelector('header').textContent='《等风的猫》　'+(f.stage?'◆':'◇')+' 布景　'+(f.air?'◆':'◇')+' 风声　'+(f.ending==='across'?'星星过了街':f.ending==='wait'?'留到明天':'')
+  }
   const list=section.querySelector('div'),text=section.querySelector('p')
   text.textContent=notes.kept?'我想留下「'+notes.kept+'」现在的样子。':'轻点展品名，小人会走到它身边。'
   for(const item of entries){
