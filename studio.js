@@ -3,9 +3,9 @@ import {workshop} from './craft.js?v=31'
 import {fragments} from './fragments.js?v=38'
 import {evening} from './evening.js?v=38'
 import {conversation} from './dialogue.js?v=34'
-import {visits,key as slot,read,pick} from './visits.js?v=38'
-import {pieces} from './pieces.js?v=39'
-import {rehearsal} from './rehearsal.js?v=39'
+import {visits,key as slot,read,pick} from './visits.js?v=41'
+import {pieces} from './pieces.js?v=41'
+import {rehearsal} from './rehearsal.js?v=41'
 
 // Main stories. The two positions describe the standing spot and the prop.
 const stops=[

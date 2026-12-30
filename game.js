@@ -1,8 +1,8 @@
-import {mountHud} from './hud.js?v=34'
+import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick,read as readMuseum} from './visits.js?v=38'
+import {pick,read as readMuseum} from './visits.js?v=41'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
 import {GLTFLoader} from './assets/GLTFLoader.js';
@@ -621,7 +621,7 @@ function tone(n){
  ac??=new AudioContext();ac.resume();
  const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=n;
  g.gain.setValueAtTime(.055,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+1.3);
- o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+1.4);
+ o.connect(g).connect(mix(ac,'fx'));o.start();o.stop(ac.currentTime+1.4);
 }
 function say(text){
  clearTimeout(say.timer);$('intro').textContent=text;say.timer=setTimeout(()=>$('intro').textContent='',3800);
@@ -658,7 +658,7 @@ function talk(i){
   for(let k=0;k<out.length;k++)out[k]=((raw.charCodeAt(2*k)|(raw.charCodeAt(2*k+1)<<8))<<16)/2147483648;
   const node=ac.createBufferSource();node.buffer=buf;
   const gain=ac.createGain();gain.gain.value=1.15;
-  node.connect(gain);gain.connect(ac.destination);
+  node.connect(gain);gain.connect(mix(ac,'voice'));
   voiceNode=node;node.onended=()=>{if(voiceNode===node)voiceNode=null};node.start()
  }catch{voiceNode=null}
 }
@@ -961,7 +961,7 @@ function pencilSound(value){
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
   pencilNoise=ac.createBufferSource();pencilNoise.buffer=b;pencilNoise.loop=true;
   const filter=ac.createBiquadFilter();filter.type='bandpass';filter.frequency.value=2500;filter.Q.value=.8;
-  rubGain=ac.createGain();rubGain.gain.value=0;pencilNoise.connect(filter).connect(rubGain).connect(ac.destination);pencilNoise.start()
+  rubGain=ac.createGain();rubGain.gain.value=0;pencilNoise.connect(filter).connect(rubGain).connect(mix(ac,'fx'));pencilNoise.start()
  }
  if(rubGain){const t=ac.currentTime;rubGain.gain.cancelScheduledValues(t);rubGain.gain.setTargetAtTime(value*.045,t,.018);rubGain.gain.setTargetAtTime(0,t+.07,.026)}
 }
@@ -1448,7 +1448,7 @@ function note(freq,gain=.035,len=.61,delay=0,type='sine',drop=1){
  const at=ac.currentTime+delay,osc=ac.createOscillator(),g=ac.createGain();
  osc.type=type;osc.frequency.setValueAtTime(freq,at);osc.frequency.exponentialRampToValueAtTime(freq*drop,at+len);
  g.gain.setValueAtTime(.00001,at);g.gain.exponentialRampToValueAtTime(gain,at+Math.min(.03,len*.18));g.gain.exponentialRampToValueAtTime(.00001,at+len);
- osc.connect(g).connect(ac.destination);osc.start(at);osc.stop(at+len+.03)
+ osc.connect(g).connect(mix(ac,'fx'));osc.start(at);osc.stop(at+len+.03)
 }
 function foley(kind){
  if(!ac||muted)return;
@@ -1460,7 +1460,7 @@ function foley(kind){
  node.buffer=buffer;f.type='bandpass';f.frequency.setValueAtTime(page?1900:stamp?840:440,ac.currentTime);
  f.frequency.exponentialRampToValueAtTime(page?6400:165,ac.currentTime+len);
  g.gain.value=page?.125:isStep?.075:.18;
- node.connect(f).connect(g).connect(ac.destination);node.start();
+ node.connect(f).connect(g).connect(mix(ac,'fx'));node.start();
  if(!page)note(isStep?128:stamp?190:232,isStep?.022:.055,len*1.4,0,'sine',.43)
 }
 function sparkle(base){
@@ -1857,7 +1857,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=39'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=41'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

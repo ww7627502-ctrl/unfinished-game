@@ -1,0 +1,110 @@
+:root{
+ --stock:var(--fiber,none),linear-gradient(117deg,#c7b699,#f4e9cf 38%,#e4d5b9 94%,#bfa889);
+ --seal:#84372c;--lead:#37322b;
+ --binding:0 0 0 1px #716452,3px 4px #bdae91,6px 7px #5b3025,8px 9px #281e19,0 15px 42px #110c09ad;
+}
+body :is(#hud,#gallery) .inkTools button{
+ border-radius:2px;background:#2b2725d9;border:1px solid #bdac89;
+ box-shadow:inset 0 0 0 3px #332922, inset 0 0 0 4px #99816580,2px 3px 4px #100a0866
+}
+body :is(#hud,#gallery) .inkTools button:first-child{transform:rotate(-4deg);background:#632d26de}
+body :is(#hud,#gallery) .inkTools button:hover{color:#fff6de;background:#873d2d}
+body #visits{
+ color:#eee2c8;background:var(--fiber,none),radial-gradient(ellipse at 40% 0,#4d4841,#222121 78%);border:5px solid #594333;outline:1px solid #967753;outline-offset:-6px;
+ box-shadow:inset 0 0 46px #100b09,0 12px 58px #090504a0;text-align:left;padding:clamp(24px,3.4vw,51px)
+}
+body #visits small,body :is(#hud,#gallery) .inkHead:before,body #gallery .booklet h2:before{
+ display:inline-block;background:var(--seal);color:#fff2d6;font:14px/1.5 var(--ink-type);letter-spacing:.14em;padding:3px 11px;transform:rotate(-3deg);box-shadow:1px 2px 3px #311b1644
+}
+body #visits h2{margin:.62em 0 1.15em;letter-spacing:.09em}
+body #visits div{gap:clamp(14px,1.55vw,22px)}
+body #visits div button{
+ position:relative;background:var(--stock);box-shadow:1px 5px 10px #100b09b0;transform:rotate(-1.8deg);border-radius:1px
+}
+body #visits div button:nth-child(even){transform:rotate(2deg)}
+body #visits div button:before{content:"";position:absolute;top:-8px;left:36%;width:31%;height:21px;background:#e7d6b4bc;transform:rotate(-7deg);z-index:1;box-shadow:0 1px 1px #26181842}
+body #visits div button:nth-child(even):before{transform:rotate(9deg)}
+body #visits div button:is(:hover,:focus-visible){transform:translateY(-6px);outline:2px solid #d7b77d}
+body #visits div img{filter:saturate(.73) contrast(1.08);border:1px solid #776b55}
+body #visits div span{color:var(--seal);letter-spacing:.08em}
+body #visits div p{border-top:1px dashed #60503d77;padding-top:5px}
+body #visits :is(footer,button.shut){color:#ddceb1}
+body #visits footer{margin:26px 0 6px}
+body #visits>button:last-child{color:#ffe2a5}
+body :is(#hud,#gallery) dialog.inkMenu,body #gallery .booklet section,#dialog.spread article{
+ background:var(--stock);box-shadow:var(--binding);outline:1px solid #67513755;outline-offset:-8px;border:0;border-radius:1px;color:var(--lead)
+}
+body #gallery .booklet section{padding:clamp(19px,3.8vh,38px);width:min(790px,91vw)}
+body #gallery .booklet img{border:7px solid #fff9e8;border-bottom-width:19px;filter:saturate(.79);margin-right:13px}
+body #gallery .booklet h2{font-size:clamp(17px,2.2vw,26px);color:#412a23;margin:3px 22px 13px 0}
+body #gallery .booklet h2:before{content:"馆藏";margin-right:12px}
+body #gallery .booklet section button:not(.close){color:#43362e;border-color:#79634b77}
+body #gallery .booklet section button:not(.close):hover{color:var(--seal);background:#fffae496}
+body #gallery .booklet .close{right:4px;top:11px;color:var(--seal)}
+#dialog.spread #leaf{background:var(--fiber,none),linear-gradient(92deg,#907e69,#e6d8ba 9%,#f2e8d3 87%,#d1bfa1)}
+body :is(#hud,#gallery) dialog.inkMenu{width:min(438px,92vw);padding:19px 26px;max-height:92dvh}
+body :is(#hud,#gallery) .inkHead{font-size:21px;justify-content:flex-start;border-bottom:1px dashed #56403388;padding-bottom:7px;margin-bottom:11px}
+body :is(#hud,#gallery) .inkHead:before{content:"馆务";margin-right:12px}
+body :is(#hud,#gallery) dialog.inkMenu .inkHead button{margin-left:auto}
+body :is(#hud,#gallery) dialog.inkMenu button{border-radius:0;border-color:#66594363;background:#fff9e338;color:#423529}
+body :is(#hud,#gallery) dialog.inkMenu button[aria-pressed=true]{background:#5a635a;color:#fff3d9}
+body :is(#hud,#gallery) dialog.inkMenu button:is(.resumeGame,:hover){background:var(--seal);color:#fff6dd}
+.mixer{
+ margin:14px 0 9px;padding:10px 18px;background:radial-gradient(circle,#e9ce8a 1px,#987948 3px,#292521 4px,transparent 5px) 0 0/16px 16px no-repeat,
+ radial-gradient(circle,#e9ce8a 1px,#987948 3px,#292521 4px,transparent 5px) 100% 100%/16px 16px no-repeat,linear-gradient(120deg,#545c53,#373d38);
+ border:3px double #25211e;box-shadow:1px 3px 0 #29211b;color:#f5e8cd
+}
+.mixer label{display:grid;grid-template-columns:4.7em 1fr 38px;gap:9px;align-items:center;font:15px var(--ink-type);min-height:37px}
+.mixer output{padding:3px;text-align:center;color:#fac47a;background:#252925;font:14px monospace;box-shadow:inset 1px 2px 4px #161310}
+body .inkMenu .mixer input{appearance:none;width:100%;min-width:0;margin:0;background:repeating-linear-gradient(to right,#eee2bb99 0 1px,transparent 1px 10%) center 2px/98% 5px no-repeat;height:34px;touch-action:none;cursor:ew-resize}
+.mixer input::-webkit-slider-runnable-track{background:#211e1b;box-shadow:0 1px #978772;height:7px;border-radius:2px}
+.mixer input::-webkit-slider-thumb{appearance:none;width:19px;height:24px;margin-top:-9px;border:1px solid #352620;box-shadow:1px 2px 3px #160f0c;background:linear-gradient(#f7eccf,#ae8554 43%,#792c23 44% 56%,#deb777 57%,#866748);border-radius:3px}
+.mixer input::-moz-range-thumb{width:19px;height:24px;background:#cba56c}
+.mixer input::-moz-range-track{background:#211e1b;height:7px}
+body #gallery.rehearsing.duet:has(.inkTray) .chapter{display:block;font-size:clamp(14px,2vw,20px);pointer-events:none}
+body #gallery.rehearsing .inkTray{border-radius:4px;background:var(--stock);border:4px double #6c503a;box-shadow:2px 4px 8px #1e161498}
+body #gallery.rehearsing .inkTray button{color:#37271d;text-shadow:none}
+body #gallery.rehearsing .inkTray button[aria-pressed=true]{background:#88613e55}
+body #gallery.rehearsing .inkTray button.pigment:before{transform:none;border-radius:4px;box-shadow:inset 1px 2px 4px #180b0b75,0 1px #fff8de}
+body #gallery.rehearsing .inkTray button.pigment[aria-pressed=true]:before{outline:2px solid #78271a}
+#gallery .bellows{
+ pointer-events:none;position:absolute;bottom:13%;left:4%;width:clamp(76px,17vh,141px);padding:7px 10px 10px;text-align:center;
+ background:linear-gradient(125deg,#667065,#333a34);border:4px ridge #915e3b;border-radius:11px;box-shadow:0 4px 0 #372519,1px 6px 10px #1f140d88;color:#ffebbe;font:14px var(--ink-type)
+}
+.bellows i{position:relative;display:block;margin:5px 0 8px;aspect-ratio:2;overflow:hidden;border-radius:100px 100px 0 0;background:radial-gradient(ellipse 76% 152% at bottom,#eeddb6 49%,transparent 50%),repeating-conic-gradient(from -90deg at bottom,#493826 0 2deg,transparent 2deg 12deg),linear-gradient(90deg,#dfc491 80%,#b95740 80%);box-shadow:0 0 0 3px #27241f}
+.bellows i:before{content:"";position:absolute;bottom:-3px;left:calc(50% - 2px);height:100%;width:4px;background:#982e25;transform-origin:50% 100%;transform:rotate(var(--turn));transition:transform .08s}
+.bellows span{display:block;height:7px;background:repeating-linear-gradient(90deg,transparent 0 14%,#292621 14% 16.66%),linear-gradient(90deg,#f7bd62 var(--load),#23241f var(--load))}
+@media(max-width:800px){
+ body #visits div button:nth-child(n){transform:none}
+ body #visits div button:before{left:4%;width:19%;height:14px}
+ body #gallery .booklet h2:before{display:none}
+}
+@media(max-height:520px){
+ body :is(#hud,#gallery) dialog.inkMenu{padding:14px 18px}
+ .mixer{margin:7px 0;padding:3px 14px}
+ #gallery .bellows{bottom:18%}
+}
+@media(min-width:801px) and (max-width:1120px){
+ body #visits div :is(b,span,p){letter-spacing:0;margin-inline:0;font-size:13px}
+ body #visits div b{text-wrap:balance}
+ body #visits div button{padding:6px}
+}
+@media(max-height:630px){
+ body :is(#hud,#gallery) dialog.inkMenu{padding:12px 18px}
+ body :is(#hud,#gallery) dialog.inkMenu button{padding-block:4px}
+ body :is(#hud,#gallery) dialog.inkMenu .inkHead{padding-bottom:0;margin:0}
+ body .inkMenu details{margin:6px 0}
+ body .inkMenu summary{padding:6px 0}
+ .mixer{margin:6px 0;padding:4px 12px}
+ .mixer label{min-height:32px}
+ body #gallery .booklet img{max-width:190px}
+}
+@media(max-height:480px) and (min-width:680px){
+ body :is(#hud,#gallery) dialog.inkMenu[open]{display:grid;width:min(700px,94vw);grid-template-columns:1fr 1fr;column-gap:16px;align-items:start}
+ body .inkMenu .inkHead{grid-column:1/-1}
+ body .inkMenu .inkActions{grid-column:1;grid-row:2}
+ body .inkMenu .inkSettings{grid-column:1;grid-row:3/6;margin:0}
+ body .inkMenu :is(.mixer,details,.resumeGame){grid-column:2}
+ body .inkMenu .resumeGame{margin-top:0}
+
+}

@@ -31,9 +31,9 @@ export function pieces({world,pos,camera,data}){
  }
  const art=model('ancient_village_street_3d_model')
  const street=paper({objects:[art],id:'street',kind:'water',eye:lenses[0].cam,scale:1.1})
- // Keep the ink projector fixed to its authored UVs. The player sees the
- // painter over the shoulder from a separate lens.
- lenses[0]=view(148,257,.102,-.26,.12,1,.247)
+ // Keep the original projector for saved strokes, and a wider lens for the replay.
+ const overShoulder=view(148,257,.102,-.26,.12,1,.247)
+ lenses[0]=view(151,254,.135,.1,.4,1,.136)
  const red=model('red_curtain_3d_model'),cream=model('beige_curtain_3d_model')
  const frame=model('wooden_shelf_3d_model')
  const show=theatre(world,frame,red,cream,street,data)
@@ -161,7 +161,7 @@ export function pieces({world,pos,camera,data}){
    lamp.position.copy(pos(710,554,.48));lamp.intensity=stage[3]===1?.38:0;lamp.distance=1.2
    return
   }
-  const {cam:eye,target,dir,d}=lenses[k]
+  const {cam:eye,target,dir,d}=k===0&&m.mode==='memory'?overShoulder:lenses[k]
   const u=T.MathUtils.smoothstep(at,.08,.68)
   const dist=k===4&&slide>.05?.31:d
   const aim=target.clone()

@@ -4,6 +4,36 @@ const book = glyph('M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20M17 4V
 const menu = glyph('M4 6H20M4 12H20M4 18H16')
 const cross = glyph('M6 6L18 18M6 18L18 6')
 const common = [['移动','W A S D / 方向键'],['环顾','拖动画面'],['跳跃 / 攀爬','空格'],['互动','E'],['随身本','J'],['选展馆','M']]
+const buses={}
+function level(key){
+ try{return Math.max(0,Math.min(100,Number(localStorage.getItem('mix.'+key)??100)))}catch{return 100}
+}
+export function mix(ac,key){
+ if(buses[key]?.context!==ac){
+  const gain=buses[key]=ac.createGain()
+  gain.gain.value=level(key)/100
+  gain.connect(ac.destination)
+ }
+ return buses[key]
+}
+function mixer(panel){
+ const rack=document.createElement('div')
+ rack.className='mixer'
+ for(const [id,title] of [['fx','音效'],['voice','阁楼对白']]){
+  const row=document.createElement('label')
+  row.innerHTML='<span>'+title+'</span><input type="range" min="0" max="100"><output></output>'
+  const slider=row.querySelector('input'),num=row.lastChild
+  slider.oninput=()=>{
+   num.value=slider.value
+   try{localStorage.setItem('mix.'+id,slider.value)}catch{}
+   const bus=buses[id]
+   if(bus)bus.gain.setTargetAtTime(slider.value/100,bus.context.currentTime,.015)
+  }
+  panel.addEventListener('showSettings',()=>{slider.value=num.value=level(id)})
+  rack.append(row)
+ }
+ panel.querySelector('details').before(rack)
+}
 export function mountHud(root,{onOpen,choose,exit,attic,voice,sound,graphics,recover}){
  const gallery=root.id==='gallery', get=s=>root.querySelector(s)
  const objective=get(gallery?'.thread':'#quest')
@@ -30,6 +60,7 @@ export function mountHud(root,{onOpen,choose,exit,attic,voice,sound,graphics,rec
  '<div class="inkSettings"></div><details><summary>操作与快捷键</summary><dl>'+keys.map(([name,key])=>'<div><dt>'+name+'</dt><dd>'+key+'</dd></div>').join('')+'</dl></details>'+
  '<button class="resumeGame">继续探索</button>'
  root.append(panel)
+ mixer(panel)
  const settings=panel.querySelector('.inkSettings')
  if(gallery){
   const bar=get('.clockbar')

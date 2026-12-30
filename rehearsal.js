@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {resident} from './residents.js?v=32'
 import {exam} from './exam.js?v=39'
+import {grip} from './grip.js?v=41'
 const V=T.Vector3,{smoothstep:ease,clamp,lerp}=T.MathUtils
 const up=new V(0,1,0)
 const title='纸影戏　·　等风的猫'
@@ -48,6 +49,11 @@ export function rehearsal(args){
  const f=data.show38,s=data.progress
  const brushRig=brush(world),note=timetable(world,schedule)
  const quiz=exam(args,f,prompt,painted,tray)
+ const hands=grip(world,camera)
+ const effort=()=>({art:5,late:6}[f.outcome]??3)
+ const meter=document.createElement('div')
+ meter.className='bellows'
+ meter.innerHTML='<b></b><i></i><span></span>'
  const paths={
   both:['两边都赶上了。三颗红勾，我把它们画成了星星。','我把卷子推到一边，趁墨没干，又算完了最后一题。','那晚，三颗星和三盏灯，一起亮了。','两件都做完了。可那只猫，还是想等一阵自己的风。'],
   art:['三盏灯都亮了。卷子没答完，放学后要留下来补考。','卷子还空着。可我舍不得让第一排一直等。','我把灯都点亮了，却在补考时错过了开场。','小废稿把第一排留给了我。原来我也能做一回观众。'],
@@ -147,6 +153,7 @@ export function rehearsal(args){
    }else if(f.stage)prompt('猫过不去。去机械馆，把风带回来。')
    else prompt('捏住幕布的内沿，分别向两边拉。')
   }else if(m.k===2){
+   ui.append(meter)
    m.mode=f.air?'send':f.unjammed?'pump':s[1]>=3?'jam':'sew'
    if(f.air)prompt('风吹到了下一间屋。')
    else if(m.mode==='sew')prompt('从中间向右边的翼尖抹，把布展平。')
@@ -166,6 +173,8 @@ export function rehearsal(args){
  }
  function end(m){
   quiz.hide()
+  hands(null)
+  meter.remove()
   ui.classList.remove('rehearsing')
   m.removeTools?.()
   if(m.tip){street.end();show.dry()}
@@ -265,9 +274,9 @@ export function rehearsal(args){
     m.direction*=-1
     m.flow+=1;foley('leaf')
     if(m.flow===1)prompt('听，纸响了。再来一阵，让风穿过屋脊。')
-    const effort={art:5,late:6}[f.outcome]??3
-    if(m.flow===3&&effort>3)prompt(f.outcome==='art'?'补考耽误了开场，再扇一阵，把迟到的风送过去。':'天黑了，再多扇几下。让它听着风声过街。')
-    if(m.flow>=effort){
+    const needed=effort()
+    if(m.flow===3&&needed>3)prompt(f.outcome==='art'?'补考耽误了开场，再扇一阵，把迟到的风送过去。':'天黑了，再多扇几下。让它听着风声过街。')
+    if(m.flow>=needed){
      f.air=data.done[1]=true;reward();save();tone(420)
      change(m,'send',f.stage?'风声和布景合在了一起。那一晚，回来了。':'有风了。去画室，把猫要走的街找回来。')
     }
@@ -309,6 +318,7 @@ export function rehearsal(args){
   const span=Math.min(r.height,r.width/1.55)
   const x=(e.clientX-r.left-r.width/2)/span,y=(e.clientY-r.top-r.height/2)/span
   if(m.k===0&&quiz.pointer(m,e,x,y))return true
+  if(m.k===0&&m.mode==='paint'&&(m.drag===null||m.drag===e.pointerId))m.cursor=e.pointerType==='touch'&&/up|cancel/.test(e.type)?null:[x,-y]
   if(first){
    if(m.drag!==null)return true
    m.drag=e.pointerId;m.anchorY=y;m.startShift=m.shift
@@ -416,8 +426,20 @@ export function rehearsal(args){
    if(t>5.5)return leave(fly?'《等风的猫》　第一幕。下一幕，留白。':'《等风的猫》　未完待续。')
   }
   props.update(dt,m)
+  if(m.mode==='test')m.cursor=null
+  hands(m,dt,street.pigment)
+  if(m.k===2){
+   const stage=m.mode
+   const v=stage==='sew'?s[1]/3:stage==='jam'?-m.flap/.245:stage==='pull'?m.shift/.78:stage==='pump'?m.flow/effort():1
+   meter.style.setProperty('--turn',clamp(stage==='pump'?.5+m.flap*1.38:v,0,1)*144-72+'deg')
+   meter.style.setProperty('--load',clamp(v,0,1)*100+'%')
+   if(meter.dataset.step!==stage){
+    meter.dataset.step=stage
+    meter.firstChild.textContent=({sew:'张 布',jam:'压 轴',pull:'抽 纸',pump:'风 量',send:'满 风'})[stage]||'风 箱'
+   }
+  }
   if(m.k===0){
-   paintPoseAt(m,dt,m.mode==='memory'?t<2:m.mode==='paint'&&m.pressed)
+   if(m.mode==='memory')paintPoseAt(m,dt,t<2)
    quiz.tick(m,dt)
    if(m.mode==='memory'){
     const d=ease(t,0,4.9)
