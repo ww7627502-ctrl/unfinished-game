@@ -2,7 +2,8 @@ import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick,read as readMuseum} from './visits.js?v=41'
+import {pick,read as readMuseum} from './visits.js?v=43'
+import {soundscape} from './soundscape.js?v=43'
 import {drawing as toyPlan} from './scraps.js?v=studio26'
 import * as T from 'three';
 import {GLTFLoader} from './assets/GLTFLoader.js';
@@ -616,6 +617,13 @@ function returnFoot(){
  yaw=topFloor?-.74:1.55;pitch=topFloor?.5:.285
  save();say(topFloor?'回到了书桌上的梯口。':'回到了阁楼入口。')
 }
+const fx=soundscape(()=>muted?null:ac,ctx=>mix(ctx,'fx'))
+function unlockFx(){
+ if(!window.AudioContext||muted)return
+ ac??=new AudioContext()
+ if(ac.state==='suspended')ac.resume().catch(()=>{})
+}
+for(const event of ['pointerdown','keydown','touchend'])window.addEventListener(event,unlockFx,{capture:true,passive:true})
 function tone(n){
  if(muted||!window.AudioContext)return;
  ac??=new AudioContext();ac.resume();
@@ -729,8 +737,10 @@ function start(resume){
  say('');
  reach=.72;paperState();bag();save();if(!resume)beginFilm();else {tone(330);if(phase===1&&!perched)talk(14)}
  if(resume&&location.search.includes('attic')){
-  const ending=readMuseum().show38?.ending
-  if(ending){
+  const record=readMuseum(),ending=record.show38?.ending
+  if(record.final.ending){
+   stopTalk();fx('fold');say('小废稿　“'+record.final.ending+'，我把它放回了第一个纸箱。”')
+  }else if(ending){
    stopTalk()
    say(ending==='across'?'小废稿　“明天，给我讲讲屋顶另一边吧。”':'小废稿　“今天就到这儿。下次，还从那块瓦片开始。”')
   }
@@ -741,7 +751,7 @@ function pause(){if(action||art)return;auto=false;
  stopTalk();save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
  $('replayIntro').hidden=$('continue').hidden=false;$('start').textContent='重新开始';
 }
-function advance(i){stopTalk();chosen='';phase=i;paperState();bag();save();guide=true}
+function advance(i){stopTalk();chosen='';phase=i;if(i===9){fx('home');try{localStorage.setItem('unfinished.intro','1')}catch{}}paperState();bag();save();guide=true}
 function ladder(){auto=false;
  clearKeys();guide=false;velocity=jump=buffer=grace=0;
  climb={from:p.clone(),time:0,yaw,pitch};talk(topFloor?7:15);
@@ -797,7 +807,7 @@ function box(){
  if(!perched||looking)return;
  boxOpen=true;save();stopTalk();say('');clearKeys();modal=true;drag=null;auto=false;
  const ui=document.createElement('section');
- ui.id='inside';ui.innerHTML='<header>阁楼　/　旧纸箱</header><button class="back">返回　×</button><footer aria-live="polite">点一下箱里的东西，看看还留着什么。</footer>';
+ ui.id='inside';ui.innerHTML='<header>阁楼　/　旧纸箱</header><button class="back">返回　×</button><footer aria-live="polite">纸箱内侧写着「收留所有未完成的事」。</footer>';
  document.body.append(ui);ui.querySelector('.back').onclick=leaveBox;
  $('hud').style.display='none';avatar.visible=shadow.visible=false;fadeDepth.value=0;
  const contents=[
@@ -1267,7 +1277,7 @@ function interact(handled=false){if(action||art)return;
  case 5:if(phase===5)return rub();
  return message('短铅笔','上面两排小牙印。小时候一想不出来画什么，我就咬笔头。');
  case 6:return ladder();
- case 7:if(phase<8)return message('门上的小缝','缝刚好能塞进一张纸。旁边写着“凭票入场”。','继续找',()=>guide=true);
+ case 7:if(phase<8)return message('门上的小缝','缝刚好能塞进一张纸。旁边写着“收留所有未完成的事”。','继续找',()=>guide=true);
  if(phase===9)return finish();
  if(chosen!=='门票')return say('先选中物品栏里的门票。');
  return perform('send',1.03,()=>advance(9));
@@ -1275,7 +1285,7 @@ function interact(handled=false){if(action||art)return;
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
  case 10:return message('纸箱里的半只恐龙','尾巴没装，肚子上还露着一块旧报纸。尾巴那截我一直没粘上去。');
  case 11:return message('蓝颜料','颜料已经干了，盖子还是没拧紧。');
- case 12:return message('几张草稿','没开演的小剧场、只包了一半的木翼、忘了送的生日礼物。原来那时我想做这么多事。');
+ case 12:return message('几张草稿','没开演的小剧场、只包了一半的木翼、忘了送的生日礼物。还有一张去小宇家的车票。我怎么把它们都忘了？');
  }
 }
 function finish(){
@@ -1597,7 +1607,7 @@ function update(dt){
  token.visible=phase<2;dino.visible=snap.visible=print.visible=paperNote.visible=!topFloor;
  glow.intensity+=((active&&phase<5?.061:.237)-glow.intensity)*(1-Math.exp(-dt*7));
  if(phase===9&&opening<1&&active&&!modal){
-  if(!opening){note(128,.049,1.23,0,'triangle',.68);scatter(new V(-.256,.215,.598),1.62)}opening=Math.min(1,opening+dt*.48);if(opening===1)finish()
+  if(!opening){say("门后有人说：「四件旧物，等你带回工作台。」");note(128,.049,1.23,0,'triangle',.68);scatter(new V(-.256,.215,.598),1.62)}opening=Math.min(1,opening+dt*.48);if(opening===1)finish()
  }
  hinge.rotation.y=-ease(opening)*1.50;portal.intensity=.002+ease(opening)*.111;
  const moved=Math.hypot(p.x-before.x,p.z-before.z)>.00001;
@@ -1857,7 +1867,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=42'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=43'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1866,7 +1876,7 @@ if(galleryMode){
    inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull,rise:motion.climbing}:null
    elapsed+=dt;p.copy(point);yaw=face;if(motion.painting)restTime=0;follow(dt,moving);galleryHands(motion)
-  },{tone,foley,graphics,schedule:paperNote.material.map,paperStar:token.clone(),capture:fn=>shutter=fn});
+  },{tone,fx,foley,graphics,schedule:paperNote.material.map,paperStar:token.clone(),capture:fn=>shutter=fn});
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);if(shutter){const take=shutter;shutter=null;take(canvas)}requestAnimationFrame(draw)}
   draw()
  }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点下方重试　'+e.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {remember} from './keepsakes.js?v=43'
 import {resident} from './residents.js?v=32'
 import {exam} from './exam.js?v=39'
 import {grip} from './grip.js?v=42'
@@ -230,6 +231,9 @@ export function rehearsal(args){
   delete f.round
   f.folded=clip.visible=art<100
   f.paint=f.slipped=true;s[0]=2;f.blocked=false
+  f.pigment=m.lastPaint||f.pigment||street.pigment
+  if(f.stage)remember(data,'paint',{color:f.pigment,outcome:f.outcome})
+  args.fx('bell')
   data.notes.marks[104]=3;data.notes.found[104]=true
   quiz.hide()
   chapter.textContent='数学 '+math+'/3　·　布景 '+art+'%'
@@ -241,9 +245,10 @@ export function rehearsal(args){
   const drawn=street.paint(e,camera,p=>{
    if(m.prev)m.distance=(m.distance||0)+Math.min(.025,p.distanceTo(m.prev))
    m.prev=p.clone();m.tip.copy(p);m.pressed=true
+   m.lastPaint=street.pigment;args.fx('brush')
   })
   if(drawn&&m.distance>.036&&street.made&&!f.round){
-   street.end();m.prev=null;m.pressed=false;quiz.begin(m)
+   street.end();m.prev=null;m.pressed=false;quiz.begin(m);args.fx('bell',-.4)
   }
  }
  function tugWing(m,x,y,first){
@@ -259,7 +264,7 @@ export function rehearsal(args){
    f.linen=true
    if(s[1]>=2.94){
     s[1]=3;save()
-    change(m,'jam','转轴卡住了。按住右边木翼，往下压。');foley('leaf')
+    args.fx('jam');    change(m,'jam','转轴卡住了。按住右边木翼，往下压。');foley('leaf')
    }
   }else if(m.mode==='jam'){
    m.flap=clamp(m.flap-dy*2.2,-.33,.03)
@@ -273,10 +278,14 @@ export function rehearsal(args){
    if(m.flap*m.direction<-.17){
     m.direction*=-1
     m.flow+=1;foley('leaf')
+    m.firstFlap??=m.t;args.fx('cog',m.direction*.35)
     if(m.flow===1)prompt('听，纸响了。再来一阵，让风穿过屋脊。')
     const needed=effort()
     if(m.flow===3&&needed>3)prompt(f.outcome==='art'?'补考耽误了开场，再扇一阵，把迟到的风送过去。':'天黑了，再多扇几下。让它听着风声过街。')
     if(m.flow>=needed){
+     const interval=(m.t-m.firstFlap)/Math.max(1,m.flow-1)
+     remember(data,'machine',{motion:interval<.38?'fast':interval<.86?'steady':'gentle',beats:m.flow})
+     args.fx('wind')
      f.air=data.done[1]=true;reward();save();tone(420)
      change(m,'send',f.stage?'风声和布景合在了一起。那一晚，回来了。':'有风了。去画室，把猫要走的街找回来。')
     }
@@ -296,6 +305,8 @@ export function rehearsal(args){
    if(a[j]>.86)a[j]=1
    data.open=Math.min(...a)
    if(data.open===1){
+    remember(data,'paint',{color:f.pigment||street.pigment,outcome:f.outcome||'old'})
+    args.fx('fold')
     f.stage=data.done[0]=true;reward();save()
     change(m,'wind',f.air?'布景和风声都齐了。':'它跑到屋檐边，停住了。');foley('leaf')
    }else if(a[j]===1)prompt(j?'还有左边的红幕布。':'再把右边的白幕拉开。')
@@ -423,7 +434,7 @@ export function rehearsal(args){
    show.jump=fly?ease(t,.2,1.48):0
    show.rest=fly?0:ease(t,.5,1.8)
    if(t>2)prompt(memory(3)??(fly?'街还没画完。可小废稿跳起来的那一刻，我知道，戏已经演了。':'小废稿　“那我还坐第一排。你给我留着。”'))
-   if(t>5.5)return leave(fly?'《等风的猫》　第一幕。下一幕，留白。':'《等风的猫》　未完待续。')
+   if(t>5.5)return leave(fly?'第一排旁边还空着。信件馆里，有张写给小宇的卡。':'《等风的猫》　未完待续。')
   }
   props.update(dt,m)
   if(m.mode==='test')m.cursor=null

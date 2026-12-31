@@ -78,6 +78,39 @@ export function pieces({world,pos,camera,data}){
  }
  const card=model('生日快乐_3d模型'),lid=model('给小宇_3d模型'),box=model('cardboard_box_3d_model001')
  const gift=pivot(lid,pos(748,179,.115)),greeting=pivot(card,pos(607,240,.25235))
+ // A writing surface on the reverse of Xiaoyu's card, in the card close-up.
+ const reverse=document.createElement('canvas');reverse.width=864;reverse.height=540
+ const pen=reverse.getContext('2d'),backMap=new T.CanvasTexture(reverse)
+ backMap.colorSpace=T.SRGBColorSpace
+ const back=new T.Mesh(new T.BoxGeometry(.156,.0975,.001),new T.MeshBasicMaterial({map:backMap}))
+ back.visible=false;world.add(back)
+ function letterhead(){
+  pen.fillStyle='#f6e4bb';pen.fillRect(0,0,864,540)
+  pen.strokeStyle='#b46544';pen.lineWidth=3;pen.strokeRect(15,15,834,510)
+  pen.fillStyle='#934b34';pen.font='38px KaiTi,serif';pen.fillText('小宇，',55,80)
+  pen.font='25px KaiTi,serif';pen.fillText('翻回正面　↶',635,489)
+  pen.fillStyle='#90705255'
+  for(let y=161;y<446;y+=69)pen.fillRect(54,y,755,2)
+  pen.lineCap='round';pen.strokeStyle='#3c4c59';pen.lineWidth=4
+  backMap.needsUpdate=true
+ }
+ letterhead()
+ if(data.handwriting){
+  const old=new Image()
+  old.onload=()=>{pen.drawImage(old,0,0);backMap.needsUpdate=true}
+  old.src=data.handwriting
+ }
+ function write(e,m){
+  back.updateWorldMatrix(true,false)
+  const uv=hit(e,[back])?.uv
+  if(!uv){m.prev=null;return}
+  const x=uv.x*864,y=(1-uv.y)*540
+  if(x>580&&y>440){m.prev=null;return 'turn'}
+  const [a,b]=m.prev||[x-.1,y]
+  pen.beginPath();pen.moveTo(a,b);pen.lineTo(x,y);pen.stroke();backMap.needsUpdate=true
+  m.prev=[x,y]
+  return 'ink'
+ }
  const star=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,toneMapped:false,depthWrite:false}))
  const canvas=document.createElement('canvas');canvas.width=canvas.height=384
  const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
@@ -149,13 +182,33 @@ export function pieces({world,pos,camera,data}){
   wings.forEach((w,i)=>w.quaternion.setFromAxisAngle(new V(.65,0,1).normalize(),(i?1:-1)*flap))
   slide+=((stage[2]>=3?1:0)-slide)*factor
   gift.position.copy(pos(748,179,.115)).add(new V(-.098*slide,.032*slide,.006*slide))
-  greeting.visible=stage[2]===0||stage[2]===3&&slide>.5
+  greeting.visible=stage[2]===0||stage[2]===3&&slide>.5&&(data.choices.letter?.action==='keep'||k===4)
   greeting.position.copy(stage[2]>=3?pos(748,168,.115+.17*(1-slide)):pos(607,240,.25235))
   greeting.rotation.set(stage[2]>=3?-1.19:0,stage[2]>=3?-.26:0,0);greeting.scale.setScalar(stage[2]>=3?.62:1)
+  back.visible=k===3&&!!m.writing
+  if(back.visible){
+   const {target,dir,cam:eye}=lenses[3]
+   const u=T.MathUtils.smoothstep(m.t-m.flipped,0,.4)
+   back.position.copy(target).addScaledVector(dir,.044+.018*Math.sin(u*Math.PI))
+   back.quaternion.copy(eye.quaternion);back.rotateY((1-u)*Math.PI/2)
+   greeting.visible=false
+  }
+  if(k===3&&m.grab){
+   greeting.position.x+=m.shiftX*.11;greeting.position.y-=m.shiftY*.1
+   greeting.rotation.z=-m.shiftX*.7
+  }
+  if(k===4&&m.grab&&!m.grab.ink)gift.position.y+=Math.max(0,-m.shiftY)*.07
+  if(k===4&&m.end&&data.choices.letter.action!=='keep'){
+   const t=1-m.end/3.5
+   greeting.position.y+=t*t*.26;greeting.position.x+=(data.choices.letter.action==='fly'?-1:1)*t*.19
+   greeting.rotation.z=t*1.8
+  }
   raise+=((stage[3]?1:0)-raise)*factor
   cam.position.lerpVectors(original,away,raise)
   cam.visible=stage[3]!==1
-  photo.visible=stage[3]===3&&!!data.photo
+  if(k===5&&m.grab&&stage[3]===0){cam.position.x+=m.shiftX*.035;cam.position.y+=Math.abs(m.shiftY)*.06}
+  photo.visible=(stage[3]===3||k===5&&stage[3]===2)&&!!data.photo
+  photo.position.x=k===5&&stage[3]===2?-.032+Math.min(.032,Math.max(0,m.shiftX||0)*.32):0
   if(photo.visible)loadPhoto()
   if(!m){
    lamp.position.copy(pos(710,554,.48));lamp.intensity=stage[3]===1?.38:0;lamp.distance=1.2
@@ -172,7 +225,9 @@ export function pieces({world,pos,camera,data}){
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   lamp.position.copy(aim).addScaledVector(dir,dist*.72);lamp.position.y+=dist*.22
   lamp.intensity=dist*dist*(k===0?1.26:k===2?1.65:2.28)*u;lamp.distance=dist*2.1
+  const palette={sea:0x8cdaff,city:0xffad72,forest:0xb8efa0,home:0xffd398}
+  lamp.color.set(k===5?palette[m.destination||data.trip?.destination]||0xffe1ae:k===0&&m.mode==='dry'?data.show38.pigment||0xffe1ae:k===4&&m.end?ink[data.choices.letter.color]||0xffe1ae:0xffe1ae)
  }
  update(0)
- return {update,objects,lenses,hit,brush,street,paint,rig:show.rig,wing:panels,show}
+ return {write,reverse,letterhead,update,objects,lenses,hit,brush,street,paint,rig:show.rig,wing:panels,show}
 }
