@@ -1,8 +1,9 @@
+import {stock} from './patina.js?v=45'
 import * as T from 'three'
 import {remember} from './keepsakes.js?v=44'
 import {resident} from './residents.js?v=32'
 import {exam} from './exam.js?v=39'
-import {grip} from './grip.js?v=42'
+import {grip} from './grip.js?v=45'
 const V=T.Vector3,{smoothstep:ease,clamp,lerp}=T.MathUtils
 const up=new V(0,1,0)
 const title='纸影戏　·　等风的猫'
@@ -75,13 +76,13 @@ export function rehearsal(args){
   const clip=note.clone()
   const paper=document.createElement('canvas');paper.width=512;paper.height=366
   const pencil=paper.getContext('2d')
-  pencil.fillStyle='#e7d5af';pencil.fillRect(0,0,512,366)
-  pencil.fillStyle='#675044';pencil.font='46px KaiTi,serif';pencil.fillText('第七次试飞',52,78)
+  stock(pencil,48)
+  pencil.fillStyle='#503624';pencil.font='bold 55px KaiTi,serif';pencil.fillText('第七次试飞',52,97)
   pencil.strokeStyle='#866443';pencil.lineWidth=3
   for(let j=0;j<3;j++){
    pencil.beginPath();pencil.moveTo(46,132+j*78);pencil.lineTo(468,129+j*78);pencil.stroke()
   }
-  pencil.font='32px KaiTi,serif';pencil.fillText('松手之后，',52,193);pencil.fillText('它还能动几下？',52,270)
+  pencil.font='bold 42px KaiTi,serif';pencil.fillText('松手之后，',52,197);pencil.fillText('它还能动几下？',52,277)
   const slip=new T.CanvasTexture(paper);slip.colorSpace=T.SRGBColorSpace
   note.material=note.material.clone();note.name='试飞记录'
  world.add(clip)
@@ -408,7 +409,7 @@ export function rehearsal(args){
    if(m.mode==='jam'&&f.loose)change(m,'pull','捏住卡在轴里的纸角，往上抽。')
    if(m.mode==='pull'||m.mode==='jam'){
     const u=m.mode==='pull'?1:clamp(-m.flap*3,0,.74)
-    note.visible=true;note.scale.setScalar(.5+.34*u)
+    note.visible=true;note.scale.setScalar(.5+.5*u)
     note.position.copy(lenses[2].target).addScaledVector(lenses[2].dir,.065)
     note.position.x-=.023
     note.position.y+=.02+.048*u+.12*m.shift

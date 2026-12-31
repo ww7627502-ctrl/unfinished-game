@@ -40,7 +40,7 @@ export function grip(world,camera,avatar){
    p.fromBufferAttribute(position,i).applyMatrix4(local)
    if(p.y<-.172||Math.abs(p.x)>.072||Math.abs(p.z)>.079)continue
    const {y,z}=p
-   if(y<-.078)p.y-=(Math.abs(y)-.078)*4
+   if(y<-.078)p.y-=(Math.abs(y)-.078)*10
    if(side==='Right'&&y>.038){
     const a=(y-.038)*33
     p.y=.038+Math.sin(a)/33-z*Math.sin(a)
@@ -83,7 +83,7 @@ export function grip(world,camera,avatar){
   right.position.set(x,y+lift-intro,0)
   right.rotation.z=.14*x-.16*y+lift*3
   left.position.set(-.35,-.271-intro-.008*press,.001)
-  left.rotation.z=.14+Math.sin(m.t*2)*.013
+  left.rotation.z=.23+Math.sin(m.t*2)*.013
   left.scale.setScalar(.89);right.scale.setScalar(.91)
   nib.material.color.set(pigment)
  }

@@ -2,9 +2,10 @@ import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick} from './visits.js?v=44'
+import {pick} from './visits.js?v=45'
 import {soundscape} from './soundscape.js?v=43'
-import {drawing as toyPlan} from './scraps.js?v=studio26'
+import {stock,palettePaper} from './patina.js?v=45'
+palettePaper()
 import * as T from 'three';
 import {GLTFLoader} from './assets/GLTFLoader.js';
 const $=s=>document.querySelector('#'+s), V=T.Vector3, clamp=T.MathUtils.clamp;
@@ -36,6 +37,8 @@ const glow=new T.PointLight(0xffbe68,.23,1.15);
 glow.position.set(-.45,.57,.36);scene.add(glow);
 const portal=new T.PointLight(0xffc471,0,.42);
 portal.position.set(-.256,.22,.54);scene.add(portal);
+const reflected=new T.PointLight(0xffb565,.083,.92,1.75)
+reflected.position.set(.425,.482,.455);scene.add(reflected)
 function solid(x,y,z,w,h,d,c){
  const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));
  m.position.set(x,y,z);scene.add(m);return m;
@@ -326,9 +329,36 @@ function star(x,y,z,size){
 const token=star(.508,.286,.473,.035);
 const paperNote=solid(.514,.276,.488,.109,.003,.078,0xf1dcb2);paperNote.rotation.y=.28;
 const snap=solid(.466,.281,.492,.074,.003,.058,0xfff2dc);snap.rotation.y=-.16;
-const sketch=toyPlan()
-const sketchURL=sketch.toDataURL();
-$('firstSketch').src=sketchURL;
+const sketch=document.createElement('canvas');sketch.width=900;sketch.height=552
+const sketchPen=sketch.getContext('2d')
+stock(sketchPen)
+let sketchURL=sketch.toDataURL()
+const reference=new Image()
+reference.onload=()=>{
+ const g=sketchPen
+ const src=document.createElement('canvas');src.width=660;src.height=418
+ const c=src.getContext('2d')
+ c.drawImage(reference,185,63,550,390,0,0,660,418)
+ const pixels=c.getImageData(0,0,660,418).data
+ g.save();g.translate(16,12);g.lineCap='round'
+ for(let y=4;y<410;y+=2)for(let x=5;x<656;x+=2){
+  const n=4*(660*y+x)
+  const edge=Math.max(...[0,1,2].map(i=>Math.abs(pixels[n+i-8]-pixels[n+i+8])+Math.abs(pixels[n+i-5280]-pixels[n+i+5280])))
+  const chroma=pixels[n+2]-pixels[n]
+  if(edge<21&&chroma<12)continue
+  g.globalAlpha=Math.min(.79,edge/280+.04)
+  g.strokeStyle=edge>55?'#39291d':chroma>12?'#23496b':'#895e39'
+  g.lineWidth=1.55;g.beginPath();g.moveTo(x,y);g.lineTo(x-2,y+3);g.stroke()
+ }
+ g.restore()
+ g.fillStyle='#68492f';g.font='40px KaiTi,serif';g.fillText('时间存钱罐',625,99)
+ g.font='28px KaiTi,serif';g.fillText('这里要能塞进',609,174);g.fillText('一颗纸星星。',627,210)
+ g.strokeStyle='#925737';g.lineWidth=2;g.beginPath();g.moveTo(603,195);g.quadraticCurveTo(475,154,389,209);g.stroke()
+ g.beginPath();g.ellipse(371,217,62,19,-.04,0,Math.PI*2);g.stroke()
+ g.font='35px KaiTi,serif';g.fillText('存一颗星星，再玩五分钟。',218,502)
+ sketchURL=sketch.toDataURL();$('firstSketch').src=sketchURL;memory.needsUpdate=true
+}
+reference.src='./assets/after-school44.jpg'
 function showSketch(){
  $('picture').src=sketchURL;$('picture').hidden=false
 }
@@ -338,7 +368,7 @@ const memory=new T.CanvasTexture(sketch);memory.colorSpace=T.SRGBColorSpace;
 paperNote.material.map=snap.material.map=timber;
 function stationery(){
  const c=document.createElement('canvas');c.width=384;c.height=256;
- const g=c.getContext('2d');g.fillStyle='#ffedca';g.fillRect(0,0,384,256);
+ const g=c.getContext('2d');stock(g,31,'#ffedca')
  for(let i=0;i<14000;i++){g.fillStyle=i%2?'#8d5a3423':'#fff9de80';g.fillRect(Math.random()*384,Math.random()*256,Math.random()*4,1)}
  g.strokeStyle='#aa644980';g.lineWidth=2;g.strokeRect(10,10,364,236);
  for(let i=45;i<235;i+=27){g.fillStyle='#81939766';g.fillRect(15,i,350,2)}
@@ -1686,7 +1716,7 @@ const washMaterial=new T.ShaderMaterial({
   line=max(line,e.z*.99);
   vec3 col=mid.rgb;
   float L=dot(col,vec3(.299,.587,.114));
-  col=mix(vec3(L),col,1.06);
+  col=mix(vec3(L),col,1.015);
   col=col*vec3(1.02,1.01,.99)+vec3(.009,.005,.007);
   vec3 ink=mix(vec3(.044,.017,.012),vec3(.028,.009,.007),max(lead,e.z));
   col=mix(col,min(col*.52,ink),line);
@@ -1700,13 +1730,23 @@ const washMaterial=new T.ShaderMaterial({
   }
   col+=halo*(.073+.1*mood.x);
   float border=dot((st-.5)*vec2(1.,1.1),(st-.5)*vec2(1.,1.1));
-  col*=1.-.49*border;
+  col*=1.-.61*border;
+  // Printed grain and a cool underpainting in the unlit corners.
+  vec2 fibre=floor(gl_FragCoord.xy);
+  float tooth=fract(52.982*fract(dot(fibre,vec2(.06711056,.00583715))))-.5;
+  col*=1.+tooth*.052;
+  if(mood.y<.5){
+   float dark=1.-smoothstep(.024,.245,L);
+   col*=mix(vec3(1.018,1.013,.992),vec3(.81,.895,1.125),dark);
+   col+=dark*vec3(.003,.006,.013);
+   col=mix(col,vec3(.265,.224,.255),.135*smoothstep(.42,1.82,z));
+  }
   if(mood.y>.5){
    // Cool shadows, warm lamplight. Distance modulates the haze behind the player.
    float fog=smoothstep(.23,1.58,z);
    col*=mix(vec3(.81,.89,1.085),vec3(1.046,1.016,.946),smoothstep(.055,.37,L));
    col+=vec3(.007,.014,.032)*(1.-smoothstep(.05,.27,L));
-   col=mix(col,vec3(.27,.40,.53),fog*(.24+.15*mood.x));
+   col=mix(col,vec3(.27,.40,.53),fog*(.185+.15*mood.x));
    col+=vec3(.82,.51,.19)*mood.z*smoothstep(.28,.75,L)*.24;
   }
   gl_FragColor=vec4(clamp(col,0.,1.),1.);
@@ -1832,7 +1872,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=44'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=45'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

@@ -1,11 +1,12 @@
+import {walnut} from './patina.js?v=45'
 import {mountHud} from './hud.js?v=41'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=44'
+import {story} from './studio.js?v=45'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {daylight} from './daylight.js?v=30'
+import {daylight} from './daylight.js?v=45'
 import {GLTFLoader} from './assets/GLTFLoader.js'
 import {MeshoptDecoder} from './assets/meshopt_decoder.mjs'
 
@@ -75,7 +76,10 @@ function fitArchitecture(scene){
  const ctx=shade.getContext('2d'),halo=ctx.createRadialGradient(32,86,0,32,84,70)
  halo.addColorStop(0,'#fff5d6');halo.addColorStop(.45,'#efbd83');halo.addColorStop(1,'#885441')
  ctx.fillStyle=halo;ctx.fillRect(0,0,64,128)
- const trim=mat(0x502b1d),planks=[wood,mat(0x75442a),mat(0x703f25)]
+ const grain=walnut(),trim=mat(0x563126)
+ const leaf=new T.MeshStandardMaterial({map:grain,color:0xbb8664,bumpMap:grain,bumpScale:.00032,roughness:.81})
+ wood.map=grain;gold.metalness=.23;gold.roughness=.46
+ trim.map=grain;trim.color.setHex(0x774635)
  const doors=portals.map(([from,to,x,z,dx,dz,y,r,s,round=r])=>{
   const {group,box}=frame(scene,[x,z,x+dx,z+dz],y)
   function shape(half,margin=0){
@@ -107,7 +111,10 @@ function fitArchitecture(scene){
    group.add(hinge);hinge.position.set(side*r,0,-.009);hinge.scale.x=side
    hinge.add(panel);panel.position.x=-r
    hinges.push(hinge)
-   panel.add(new T.Mesh(new T.ExtrudeGeometry(shape(true),{depth:.007,bevelEnabled:false}),planks[1]))
+   const panelGeo=new T.ExtrudeGeometry(shape(true),{depth:.007,bevelEnabled:false})
+   const uv=panelGeo.attributes.uv,pt=panelGeo.attributes.position
+   for(let p=0;p<pt.count;p++)uv.setXY(p,pt.getX(p)/r,1-pt.getY(p)/(s+round))
+   panel.add(new T.Mesh(panelGeo,leaf))
    function detail(...args){panel.add(box(...args))}
    for(let j=0;j<4;j++){
     const a=j*r/4,h=s+Math.sqrt(Math.max(0,round*round-Math.max(0,a-r+round)**2))
@@ -115,9 +122,12 @@ function fitArchitecture(scene){
    }
    for(const h of [.023,s-.018]){
     detail(r*.5,h,-.002,r*.96,.009,.004,trim)
+    detail(r*.5,h+.003,-.0041,r*.92,.00065,.0006,wood)
     for(const a of [.18,.84])detail(r*a,h,-.0045,.003,.003,.002,gold)
    }
-   const ring=new T.Mesh(new T.TorusGeometry(.007,.00155,8,18),gold)
+   const boss=new T.Mesh(new T.CylinderGeometry(.006,.007,.002,12),gold)
+   boss.rotation.x=Math.PI/2;boss.position.set(.23*r,s*.5+.007,-.005);panel.add(boss)
+   const ring=new T.Mesh(new T.TorusGeometry(.007,.00165,10,24),gold)
    ring.position.set(.23*r,s*.5,-.007);panel.add(ring)
    detail(.23*r,s*.5+.007,-.005,.007,.009,.005,gold)
   }

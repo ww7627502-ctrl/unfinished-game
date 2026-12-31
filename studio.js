@@ -1,13 +1,15 @@
+import {stock} from './patina.js?v=45'
+import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
-import {workshop} from './craft.js?v=44'
+import {workshop} from './craft.js?v=45'
 import {fragments} from './fragments.js?v=38'
 import {evening} from './evening.js?v=44'
 import {conversation} from './dialogue.js?v=34'
 import {visits,key as slot,read,pick} from './visits.js?v=44'
 import {diary} from './keepsakes.js?v=44'
 import {passage} from './passage.js?v=44'
-import {pieces} from './pieces.js?v=43'
-import {rehearsal} from './rehearsal.js?v=44'
+import {pieces} from './pieces.js?v=45'
+import {rehearsal} from './rehearsal.js?v=45'
 import {roofs} from './roofs.js?v=42'
 
 // Main stories. The two positions describe the standing spot and the prop.
@@ -198,10 +200,12 @@ export function story(args){
   if(!shot||m||!book.hidden)return
   capture(canvas=>{
    if(!shot||room!==3)return
-   const c=document.createElement('canvas');c.width=550;c.height=380
-   const g=c.getContext('2d');g.fillStyle='#fff2d1';g.fillRect(0,0,550,380)
-   const w=Math.min(canvas.width*.74,canvas.height*.85),h=w/1.48
-   g.drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,10,10,530,358)
+   const c=document.createElement('canvas');c.width=620;c.height=466
+   const g=c.getContext('2d');stock(g,82,'#f3e5c9')
+   const w=Math.min(canvas.width*.74,canvas.height*.85),h=w*385/594
+   g.drawImage(canvas,(canvas.width-w)/2,(canvas.height-h)/2,w,h,13,13,594,385)
+   g.fillStyle='#664938';g.font='28px KaiTi,serif';g.fillText('末班车前　·　'+(places[data.trip?.destination]||'站台'),34,442)
+   g.fillStyle='#a74a32';g.font='22px Georgia,serif';g.fillText('№  01',509,440)
    data.photo=c.toDataURL('image/jpeg',.9);s[3]=2;fx('shutter');save();refresh();say('拍到了。可以重拍，也可以夹进相册。')
    if(!data.trip)pauseStory()
   })

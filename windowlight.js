@@ -14,7 +14,7 @@ float pane(vec3 p, vec4 axis){
  float u=dot(p.xz,right)-axis.z*d;
  float v=p.y+axis.w*d;
  float w=apertureWidth;
- float blur=.0018+.006*max(d,0.);
+ float blur=.0028+.009*max(d,0.);
  float edge=length(vec2(u,max(v-w,0.)))-w;
  float frame=min(abs(u)-.0032,abs(v)-.004);
  if(skylight>.5){
@@ -23,7 +23,7 @@ float pane(vec3 p, vec4 axis){
    edge=max(abs(u)-w,abs(v)-.26);
    frame=min(abs(u)-.013,abs(mod(v+.065,.13)-.065)-.01);
    d=-p.y;
-   blur=.007;
+   blur=.011;
  }
  float outline=max(edge,-v-2.*w);
  return smoothstep(.055,.128,d)*(1.-smoothstep(-blur,blur,outline))
@@ -51,7 +51,7 @@ export function windowlight(world,avatar,sun,openings,pos){
     .replace('#include <opaque_fragment>',`
      if(apertureWidth>0.){
       float patchLight=max(pane(museumPoint-aperture[0],bearing[0]),pane(museumPoint-aperture[1],bearing[1]));
-      outgoingLight+=sunlight*patchLight*getShadowMask()*(.11+sqrt(max(diffuseColor.rgb,vec3(0.))));
+      outgoingLight+=sunlight*patchLight*getShadowMask()*(.045+mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.62));
      }
      #include <opaque_fragment>`)
   }
@@ -84,7 +84,7 @@ export function windowlight(world,avatar,sun,openings,pos){
   params.skylight.value=room===1?1:0
   params.apertureWidth.value=[.054,.23,.092,0,0][room]
   params.sunlight.value.setRGB(.085,.16,.4).lerp(new T.Color(1.76,1.05+.35*high,.38+.41*high),day)
-  if(room===1)params.sunlight.value.multiplyScalar(.65)
+  params.sunlight.value.multiplyScalar(room===1?.58:.86)
   glows.forEach((sprite,i)=>{
    const o=openings[room][i];sprite.visible=!!o
    if(!o)return

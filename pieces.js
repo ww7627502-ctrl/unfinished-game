@@ -1,3 +1,5 @@
+import {stock} from './patina.js?v=45'
+import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
 import {fitPage} from './exhibits.js?v=26'
 import {paper} from './ink.js?v=39'
@@ -85,8 +87,13 @@ export function pieces({world,pos,camera,data}){
  const back=new T.Mesh(new T.BoxGeometry(.156,.0975,.001),new T.MeshBasicMaterial({map:backMap}))
  back.visible=false;world.add(back)
  function letterhead(){
-  pen.fillStyle='#f6e4bb';pen.fillRect(0,0,864,540)
-  pen.strokeStyle='#b46544';pen.lineWidth=3;pen.strokeRect(15,15,834,510)
+  stock(pen,17)
+  pen.strokeStyle='#8f513a81';pen.lineWidth=2;pen.strokeRect(16,16,832,508)
+  pen.save();pen.translate(755,88);pen.rotate(-.19);pen.strokeStyle='#964538ae'
+  for(const r of [46,40]){pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.stroke()}
+  pen.fillStyle='#964538c9';pen.font='21px KaiTi,serif';pen.fillText('生 日',-27,5)
+  for(let i=0;i<3;i++){pen.beginPath();pen.moveTo(-125,14*i);pen.bezierCurveTo(-94,14*i-20,-69,14*i+12,-37,14*i);pen.stroke()}
+  pen.restore()
   pen.fillStyle='#934b34';pen.font='38px KaiTi,serif';pen.fillText('小宇，',55,80)
   pen.font='25px KaiTi,serif';pen.fillText('翻回正面　↶',635,489)
   pen.fillStyle='#90705255'
@@ -151,7 +158,26 @@ export function pieces({world,pos,camera,data}){
  world.add(photo)
  photo.visible=false
  if(!fitPage(photo,album,lenses[5].cam,[[356,159],[449,162],[359,219],[468,217]]))throw Error('相册定位失败')
- let source
+ const stub=photo.clone()
+ const stubCanvas=document.createElement('canvas');stubCanvas.width=560;stubCanvas.height=320
+ const cardInk=stubCanvas.getContext('2d'),ticketMap=new T.CanvasTexture(stubCanvas)
+ ticketMap.colorSpace=T.SRGBColorSpace
+ stub.material=new T.MeshBasicMaterial({map:ticketMap,side:T.DoubleSide})
+ stub.visible=false;world.add(stub)
+ let route,source
+ function stamp(place){
+  if(place===route)return
+  route=place
+  const g=cardInk
+  stock(g,37,'#e0c696')
+  g.strokeStyle='#815139';g.lineWidth=3;g.strokeRect(14,14,532,292)
+  g.fillStyle='#884330';g.font='bold 40px KaiTi,serif';g.fillText('单 程 客 票',51,72)
+  g.fillStyle='#46332d';g.font='bold 58px KaiTi,serif';g.fillText('本站 → '+places[place],44,177)
+  g.font='36px KaiTi,serif';g.fillText('末班车　当日有效',49,264)
+  g.setLineDash([7,8]);g.beginPath();g.moveTo(430,0);g.lineTo(430,320);g.stroke();g.setLineDash([])
+  g.save();g.translate(503,52);g.rotate(Math.PI/2);g.font='bold 31px Georgia';g.fillStyle='#a54833';g.fillText('Nº  071925',0,0);g.restore()
+  ticketMap.needsUpdate=true
+ }
  function loadPhoto(){
   if(!data.photo||data.photo===source)return
   source=data.photo
@@ -203,10 +229,13 @@ export function pieces({world,pos,camera,data}){
    greeting.position.y+=t*t*.26;greeting.position.x+=(data.choices.letter.action==='fly'?-1:1)*t*.19
    greeting.rotation.z=t*1.8
   }
-  raise+=((stage[3]?1:0)-raise)*factor
+  const choosing=k===5&&m.destination&&stage[3]===0
+  stub.visible=!!choosing
+  if(choosing)stamp(m.destination)
+  raise+=((stage[3]||choosing?1:0)-raise)*factor
   cam.position.lerpVectors(original,away,raise)
   cam.visible=stage[3]!==1
-  if(k===5&&m.grab&&stage[3]===0){cam.position.x+=m.shiftX*.035;cam.position.y+=Math.abs(m.shiftY)*.06}
+  if(!choosing&&k===5&&m.grab&&stage[3]===0){cam.position.x+=m.shiftX*.035;cam.position.y+=Math.abs(m.shiftY)*.06}
   photo.visible=(stage[3]===3||k===5&&stage[3]===2)&&!!data.photo
   photo.position.x=k===5&&stage[3]===2?-.032+Math.min(.032,Math.max(0,m.shiftX||0)*.32):0
   if(photo.visible)loadPhoto()
@@ -224,7 +253,7 @@ export function pieces({world,pos,camera,data}){
   camera.fov=T.MathUtils.lerp(m.fov,T.MathUtils.radToDeg(2*Math.atan(Math.tan(26*Math.PI/180)*Math.max(1,1.55/camera.aspect))),u)
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   lamp.position.copy(aim).addScaledVector(dir,dist*.72);lamp.position.y+=dist*.22
-  lamp.intensity=dist*dist*(k===0?1.26:k===2?1.65:2.28)*u;lamp.distance=dist*2.1
+  lamp.intensity=dist*dist*(k===0?1.14:k===2?1.39:k===3?.68:k===5?1.13:1.48)*u;lamp.distance=dist*2.1
   const palette={sea:0x8cdaff,city:0xffad72,forest:0xb8efa0,home:0xffd398}
   lamp.color.set(k===5?palette[m.destination||data.trip?.destination]||0xffe1ae:k===0&&m.mode==='dry'?data.show38.pigment||0xffe1ae:k===4&&m.end?ink[data.choices.letter.color]||0xffe1ae:0xffe1ae)
  }

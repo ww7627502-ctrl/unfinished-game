@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {windowlight} from './windowlight.js?v=30'
+import {windowlight} from './windowlight.js?v=45'
 
 // Inward normals of the paired studio windows, skylight and green arches.
 const openings=[
@@ -119,6 +119,9 @@ export function daylight(world,ui,pos){
  const dome=new T.Mesh(new T.SphereGeometry(1,32,16),atmosphere)
  dome.frustumCulled=false;dome.renderOrder=-1;world.add(dome)
  let previous=''
+ // Warm pools at the album and workbench. Keep both mounted through camera cuts.
+ const task=new T.PointLight(0xffce87,0,.88,1.7)
+ world.add(task)
  let swing=0,weight=0
  function update(room,point,yaw,tilt,camera,first,climbing,moving,run,dt){
   const now=new Date(),hour=manual??(now.getHours()+now.getMinutes()/60+now.getSeconds()/3600)
@@ -128,8 +131,10 @@ export function daylight(world,ui,pos){
   atmosphere.uniforms.noon.value=T.MathUtils.smoothstep(solar,0,.77)
   const tint=warm.clone().lerp(sky,T.MathUtils.smoothstep(solar,0,.65))
   world.background.copy(night).lerp(tint,day)
-  hemi.color.copy(moon).lerp(sky,day);hemi.groundColor.copy(C(0x887daa)).lerp(C(0xffd7bb),day)
-  hemi.intensity=.54+day*.82
+  hemi.color.copy(moon).lerp(C(0xfff4e0),day);hemi.groundColor.copy(C(0x887daa)).lerp(C(0xe6c6b5),day)
+  hemi.intensity=.51+day*.71
+  task.intensity=room>=3?.122+.04*(1-day):0
+  if(room>=3)task.position.copy(room===3?pos(708,527,.49):pos(695,473,-.052))
   sun.color.copy(moon).lerp(tint,day);sun.intensity=.25+day*.98
   const offset=Math.cos((hour-6)*Math.PI/12)
   project(room,point,day,solar,offset)
@@ -139,7 +144,7 @@ export function daylight(world,ui,pos){
    const [x,z,h,nx,nz]=o
    spot.position.copy(pos(x,z,h))
    spot.target.position.copy(spot.position).add(new T.Vector3(nx*.52+nz*offset*.24,-h*.91,nz*.52-nx*offset*.24))
-   spot.color.copy(moon).lerp(tint,day);spot.intensity=(room===1?.8:.28)*(.25+day)
+   spot.color.copy(moon).lerp(tint,day);spot.intensity=(room===1?.59:.24)*(.25+day)
   })
   const label=(manual===null?'当地 ':'')+String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour*60)%60).padStart(2,'0')
   if(previous!==label){clock.textContent=(day>.5?'☀ ':'☾ ')+label;previous=label}

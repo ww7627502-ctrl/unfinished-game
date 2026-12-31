@@ -1,3 +1,4 @@
+import {stock} from './patina.js?v=45'
 import * as T from 'three'
 import {fitPage,lens} from './exhibits.js?v=26'
 import {symbols,puzzle} from './scraps.js?v=44'
@@ -41,13 +42,16 @@ export function workshop({ui,world,camera,avatar,shadow,pos,tone,fx,foley,gestur
  art.width=1200;art.height=720
  const g=art.getContext('2d')
  function print(){
-  g.fillStyle='#ead5ac';g.fillRect(0,0,1200,720)
+  stock(g,52)
   if(photo.naturalWidth){
    g.save();g.filter='sepia(24%) brightness(118%)'
-   g.drawImage(photo,145,67,650,390,22,22,1156,676);g.restore()
+   g.drawImage(photo,145,67,650,390,31,28,1138,654);g.restore()
   }
   g.font='34px KaiTi,serif';g.fillStyle='#f6dfb6'
   g.fillText('放学后',70,106);g.fillText('再玩五分钟',940,655)
+  for(const [x,y,t] of [[88,53,-.41],[1110,655,-.48]]){
+   g.save();g.translate(x,y);g.rotate(t);g.fillStyle='#cab17aaf';g.fillRect(-80,-24,160,48);g.restore()
+  }
   if(board){tiles.paint(order,-1,-1,false,stage>2);board.material.map.needsUpdate=true}
  }
  print();photo.onload=print;photo.src='./assets/after-school44.jpg'
