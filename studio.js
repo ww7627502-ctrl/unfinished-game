@@ -1,11 +1,11 @@
 import {stock} from './patina.js?v=45'
 import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
-import {workshop} from './workbench.js?v=47'
+import {workshop} from './workbench.js?v=48'
 import {fragments} from './fragments.js?v=46'
 import {evening} from './evening.js?v=46'
 import {conversation} from './dialogue.js?v=34'
-import {visits,finished,key as slot,read,pick} from './visits.js?v=47'
+import {workshopPreview,visits,finished,key as slot,read,pick} from './visits.js?v=48'
 import {diary} from './keepsakes.js?v=44'
 import {passage} from './passage.js?v=44'
 import {pieces} from './pieces.js?v=45'
@@ -140,6 +140,7 @@ export function story(args){
  function enter(i){
   clocks(i);if(show.round||data.trip)save()
   selected=null;room=i;ttl=0;cue.textContent='';refresh()
+  if(workshopPreview&&i===4){craft.start();return}
   if(i===4)say(craft.done?'画本里收着上次的作品。今天想再做点什么？':craft.station[5])
   if(i===2||i===3)say(data.done[i]?diary(data)[i]:s[i]?goal[5]:i===2?'礼物做好那天，我忘了把卡片放进去。':'那年第一天实习，我退掉了攒了整个暑假的车票。')
   if(i<2&&ttl<=0)say(play.line(i))

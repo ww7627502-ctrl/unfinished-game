@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {collection} from './collection.js?v=38'
-import {read,finished} from './visits.js?v=47'
+import {workshopPreview,previewDesk,read,finished} from './visits.js?v=48'
 import {diary} from './keepsakes.js?v=44'
 import {dress} from './art-attack.js?v=46'
 import {relief} from './papier.js?v=47'
@@ -12,7 +12,7 @@ const spots=[[-.077,.029,.10],[.015,.033,0],[-.079,-.025,-.08],[-.006,-.026,.11]
 const labels=['第一排的猫','第七次试飞','给小宇','末班车前','放学以后']
 export function homecoming({scene,camera,loader,shadow,hud,fx,open,close}){
  const d=read(),flags=finished(d)
- flags.push(flags.every(Boolean)&&(!!d.paperStudio?.piece||d.paperDino?.stage===3))
+ flags.push((workshopPreview||flags.every(Boolean))&&(!!d.paperStudio?.piece||d.paperDino?.stage===3))
  const ids=flags.flatMap((yes,i)=>yes?[i]:[])
  const extras=collection.filter(o=>d.notes?.found?.[o.id])
  if(!ids.length&&!extras.length)return
@@ -34,6 +34,11 @@ export function homecoming({scene,camera,loader,shadow,hud,fx,open,close}){
  pages.textContent='散页 '+extras.length
  const [prev,all,next,leave]=tray.querySelectorAll('button'),text=tray.querySelector('p')
  pages.hidden=!extras.length||!ids.length;leave.before(pages)
+ if(workshopPreview){
+  tray.querySelector('h2').textContent='阁楼　 /　 试玩收藏'
+  prev.hidden=next.hidden=true
+  leave.textContent='回工作桌'
+ }
  const ray=new T.Raycaster(),aim=new V(),eye=new V()
  let selected=-1,old,twist=0,hold,leaf=-1
  function photo(i,parent,url){
@@ -120,16 +125,19 @@ export function homecoming({scene,camera,loader,shadow,hud,fx,open,close}){
  pages.onclick=()=>flip(leaf<0?0:-1)
  function select(i){
   selected=i;twist=0
-  text.textContent=i<0?(flags[4]?'五件东西，都带回来了。画本还剩好多页。':'点一件收藏，看看我停在了哪一步。'):stories[i]||labels[i]
+  text.textContent=i<0&&workshopPreview?'这件作品只留在试玩画本里。':i<0?(flags[4]?'五件东西，都带回来了。画本还剩好多页。':'点一件收藏，看看我停在了哪一步。'):stories[i]||labels[i]
   all.disabled=i<0;fx('fold')
  }
  function enter(){
   if(root.visible||!open())return
   old={pos:camera.position.clone(),q:camera.quaternion.clone(),lens:camera.fov}
-  root.visible=true;tray.hidden=false;flip(ids.length?-1:0);tick(0,true)
+  root.visible=true;tray.hidden=false;flip(ids.length?-1:0)
+  if(workshopPreview&&flags[4])select(4)
+  tick(0,true)
   fx('chime')
  }
  function exit(){
+  if(workshopPreview)return location.replace(previewDesk)
   root.visible=false;tray.hidden=true
   camera.position.copy(old.pos);camera.quaternion.copy(old.q);camera.fov=old.lens;camera.updateProjectionMatrix()
   close()

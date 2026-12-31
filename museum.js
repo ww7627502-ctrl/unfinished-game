@@ -3,7 +3,8 @@ import {mountHud} from './hud.js?v=41'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=47'
+import {story} from './studio.js?v=48'
+import {workshopPreview} from './visits.js?v=48'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=45'
@@ -295,7 +296,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i,atStage=false){
-  if(i===4&&chapter.missing!==-1)i=chapter.missing
+  if(i===4&&!workshopPreview&&chapter.missing!==-1)i=chapter.missing
   stick.reset()
   crossing=null;path=[];eyeHeight=undefined;boom=.206;zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
@@ -311,7 +312,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   trail.length=0;rememberFoot();blocked=0;back.hidden=true
  }
  let doorTime=0,lastDoor=-1,arrival=0
- enter(/^#[0-4]$/.test(location.hash)?Number(location.hash.slice(1)):0)
+ enter(workshopPreview?4:/^#[0-4]$/.test(location.hash)?Number(location.hash.slice(1)):0)
  function home(){
   if(chapter.busy||chapter.paused)chapter.key({code:'Escape'})
   if(chapter.busy)return

@@ -6,7 +6,10 @@ export const visits=[
  ['旅行馆','没能出发的远行','翻开相册，选一个方向。末班车开走前，留一张自己的照片。','那张车票上，终于有了一个地名。'],
  ['手工馆','放学后的《艺术创想》','那天刚找齐材料就该写作业了。今天，工作桌留给你。','我把旧报纸做成了自己的作品，收在阁楼的画本里。']
 ]
-export const key='unfinished.studio.1'
+const query=new URLSearchParams(location.search)
+export const workshopPreview=query.get('preview')==='workshop'&&(query.has('museum')||query.has('attic')&&query.has('homecoming'))
+export const previewDesk='?museum&preview=workshop&v=hands48#4'
+export const key=workshopPreview?'unfinished.preview.studio.1':'unfinished.studio.1'
 export function read(){
  try{return restore(JSON.parse(localStorage.getItem(key))||{})}catch{return restore({})}
 }

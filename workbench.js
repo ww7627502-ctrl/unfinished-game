@@ -2,6 +2,7 @@ import * as T from 'three'
 import {grip} from './grip.js?v=47'
 import {relief,inks,supplies} from './papier.js?v=47'
 import {narration,cues} from './workshop-voice.js?v=47'
+import {workshopPreview} from './visits.js?v=48'
 
 const V=T.Vector3
 const labels={build:'揉报纸',cut:'压低',glue:'白乳胶',paint:'上色'}
@@ -86,7 +87,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
     const previous=record.piece
     record.piece=work.slice()
     if(!save()){record.piece=previous;return hint('没有足够的本地空间，请先保留这个页面。')}
-    voice.stop();fx('fold');location.assign('?attic&homecoming')
+    voice.stop();fx('fold');location.assign(workshopPreview?'?attic&homecoming&preview=workshop&v=hands48':'?attic&homecoming')
    },true)
    return
   }
@@ -103,7 +104,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   },'clear')
   cue.textContent=help[mode.tool]
   button(cues[repeat||mode.tool].file?'重听提示':'重看提示',()=>say(repeat||mode.tool))
-  button('先放下',exit)
+  button(workshopPreview?'退出试玩':'先放下',exit)
   button('欣赏作品',()=>{
    if(stroke)endStroke()
    if(!model.built)return hint('先在纸面上揉出一个形状。')
@@ -117,7 +118,8 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   prepare()
   mode={k:0,mode:'paint',work:true,pressed:false,t:0,from:camera.position.clone(),q:camera.quaternion.clone(),lens:camera.fov}
   record.color??=0
-  root.visible=true;chapter.hidden=false;chapter.textContent='《艺术创想》　·　放学后的工作桌'
+  root.visible=true;chapter.hidden=false;chapter.textContent='《艺术创想》　·　放学后的工作桌'+(workshopPreview?'　·　试玩':'')
+  if(workshopPreview)mode.t=.63
   ui.classList.add('reading','working47')
   if(work.length)tool(model.built?(record.tool==='paint'&&!model.glued?'glue':record.tool||'build'):'build')
   else{mode.tool='build';mode.width=record.build??2;mode.pinching=true;draw()}
@@ -132,6 +134,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
  }
  function exit(){
   endStroke();save();clearTimeout(warning);voice.stop()
+  if(workshopPreview)return location.replace('?v=hands48')
   unfold();mode=null;hands(null);tools.hidden=true;root.visible=false;light.intensity=0
   ui.classList.remove('working47')
   finish(work.length?'纸塑留在桌上了。下次接着做。':'报纸还在，等我想好了再来。')

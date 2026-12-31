@@ -2,8 +2,8 @@ import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick,read as stories} from './visits.js?v=47'
-import {homecoming} from './homecoming.js?v=47'
+import {workshopPreview,pick,read as stories} from './visits.js?v=48'
+import {homecoming} from './homecoming.js?v=48'
 import {soundscape} from './soundscape.js?v=43'
 import {stock,palettePaper} from './patina.js?v=45'
 palettePaper()
@@ -405,7 +405,7 @@ const dust=new T.BufferGeometry(),dots=[];
 for(let i=0;i<280;i++)dots.push(Math.random()*1.3-.65,Math.random()*.8+.15,Math.random()*.95-.25);
 dust.setAttribute('position',new T.Float32BufferAttribute(dots,3));
 const dusts=new T.Points(dust,new T.PointsMaterial({color:0xffdf9e,size:.0016,transparent:true,opacity:.45,depthWrite:false}));scene.add(dusts);
-const p=new V(),keys={},slot='attic-invite-2';
+const p=new V(),keys={},slot=workshopPreview?'unfinished.preview.attic':'attic-invite-2';
 let stamped=0,leftBlank=false,perched=false,haul=null,chosen="",yaw,pitch,phase,active=false,modal=false,ready=false,near,step=0,reach=0,guide=false,saveData,door,hinge,opening=0,muted=false,ac,topFloor,climb,jump,velocity,elapsed=0,seen,boxOpen;
 const pts=[
  [bx,.30,bz,'看恐龙草图',.235],
@@ -1876,7 +1876,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=47'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=48'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
