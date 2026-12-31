@@ -8,7 +8,7 @@ const V=T.Vector3,clamp=T.MathUtils.clamp
 const angles={23:[-.57,.25,1,.85],180:[-.75,.24,-.7,.85],25:[.1,1,.4,.74],
  187:[.35,.04,1,.72],100:[-1,.65,.24,.71],95:[-1,.01,.05,.56],97:[-1,.35,-.7,.75],
  181:[1,.06,.5,.7],157:[-1,.1,-.1,.70]}
-export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,interruption,finish,easel}){
+export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,finish,easel}){
  const nodes=new Map()
  world.traverse(o=>{if(o.userData.sourceId!=null)nodes.set(o.userData.sourceId,o)})
  const exhibits=collection.map(item=>{
@@ -148,11 +148,24 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   next.sheet.pick(ink);start(next)
  }
  function collect(){
-  if(!m||!m.complete&&!m.item.sheet?.made)return
+  if(!m||m.packing||!m.complete&&!m.item.sheet?.made)return
   const {item}=m
   if(!notes.found[item.id]){notes.found[item.id]=true;notes.spark++;tone(625)}
   notes.marks[item.id]=3
-  save();leave(item.memory)
+  save()
+  const session=m
+  m.packing=true
+  capture(c=>{
+   if(m!==session)return
+   try{
+    const frame=document.createElement('canvas')
+    frame.width=320;frame.height=200
+    const h=Math.min(c.height,c.width/1.6),w=h*1.6
+    frame.getContext('2d').drawImage(c,(c.width-w)/2,(c.height-h)/2,w,h,0,0,320,200)
+    localStorage.setItem('unfinished.print.'+item.id,frame.toDataURL('image/jpeg',.75))
+   }catch{} // The item and its story were saved before this best-effort photograph.
+   leave(item.memory)
+  })
  }
  function draw(){
   const {item,complete}=m
@@ -176,10 +189,6 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
   if(!notes.found[item.id])notes.marks[item.id]=done?2:1
   if(done){m.pulse=.4;m.complete=true;foley('leaf')}
   save();draw()
-  if(!m.interrupted){
-   m.interrupted=true
-   interruption(item.room,'side',item.name,()=>leave(),item.objects)
-  }
  }
  function key(e){
   if(e.code==='Escape')leave()

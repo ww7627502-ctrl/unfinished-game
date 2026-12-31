@@ -1,21 +1,5 @@
-import {visits} from './visits.js?v=44'
+import {visits} from './visits.js?v=46'
 import {collection} from './collection.js?v=38'
-import {looseThread} from './thread.js?v=34'
-
-const calls=[
- ['班群 · 催交作业','「今晚十点前交稿，画到哪儿就交到哪儿。」','那天我关掉了台灯。后来，老街就再也没亮过。'],
- ['教务处 · 考试安排','「明早八点半开考，请带好证件。」','工具放回去，书摊开来。桌子就这么大。'],
- ['家里 · 语音留言','「饭热好了。信的事，等你有空再说吧。」','我把要说的话在心里念了一遍。'],
- ['实习群 · 临时通知','「明早提前到岗。上周的材料也带来一下。」','我刚把明天的路线画到了第二站。'],
- ['门外 · 敲了两声','「说好了就玩五分钟。该收书包啦。」','我把手缩回来，指头上还粘着一点胶。']
-]
-const echoes=[
- ['寝室 · 熄灯提醒','「今晚十一点断电。记得保存文件。」','我下意识去按保存。手里握着的却是一支铅笔。'],
- ['同学 · 借工具','「锉刀还在你那儿吗？我现在过去拿。」','上一次收起工具，已经是半年前了。'],
- ['快递点 · 即将打烊','「还有十分钟，今天寄件的请抓紧。」','信封上印着去年的日期。该按今天的日子重写吗？'],
- ['车站 · 改签提醒','「你选的那趟车，发车时间提前了。」','我还没想好要带什么，就先算起了赶路的时间。'],
- ['门外 · 有人在等','「剪刀借我一下，包完书皮就还你。」','桌上的边角料铺了一地。我把最大的一片攥在手里。']
-]
 const endings={
  quiet:['在馆里走了一圈','什么也没带走。出门时，我又回头看了一眼那张桌子。原来我还记得从哪里开始。'],
  blank:['给空白装了框','我没有补上最后一笔。灯光落在空着的那一块，照出了纸上反复擦过的痕迹。'],
@@ -31,28 +15,6 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
  const close=()=>{book.hidden=true}
  const local=i=>collection.filter(o=>o.room===i)
  const count=i=>local(i).filter(o=>notes.found[o.id]).length
- const thread=looseThread(ui,foley,tone,camera,world)
- function interruption(i,type,name,putDown,objects){
-  if(i<2)return // The schedule physically interrupts these two exhibits.
-  const key=type+i
-  if(notes.calls[key])return
-  clear()
-  const [from,msg,thought]=(type==='side'?echoes:calls)[i]
-  tone(412)
-  thread.start(from,msg,thought,k=>{
-   notes.calls[key]=k
-   if(k==='stay'){
-    const spare=notes.spark>0
-    if(spare)notes.spark--
-    notes.stress=Math.min(9,notes.stress+(spare?1:3))
-   }else{
-    if(k==='keep'){notes.kept=name;notes.stress=Math.min(9,notes.stress+2)}
-    putDown()
-    say(k==='pause'?'「'+name+'」夹好了书签。下次从这里接着做。':'「'+name+'」留下了此刻的样子。')
-   }
-   save()
-  },type==='side',objects)
- }
  function link(root,title,fn,css=''){
   const b=document.createElement('button');b.className=css;b.textContent=title;b.onclick=fn;root.append(b);return b
  }
@@ -60,18 +22,17 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   const section=document.createElement('div');section.className='folio31'
   const marks=notes.marks,entries=collection.filter(o=>o.room===i)
   section.innerHTML='<header></header><div></div><p></p>'
-  section.querySelector('header').textContent='拾到的记忆 '+count(i)+'　 灵感 '+notes.spark+'　 压力 '+notes.stress
+  section.querySelector('header').textContent='本馆小展品　'+count(i)+' / '+entries.length+'　·　自由探索'
   if(i<2){
    const f=data.show38
    section.querySelector('header').textContent=i===0?'《等风的猫》　'+(f.ending==='across'?'星星过了街':f.ending==='wait'?'留到明天':f.stage?'幕布已拉开':'等待开场'):'《第七次试飞》　'+(f.air?'木翼动了':f.unjammed?'转轴松了':'待试飞')
   }
   const list=section.querySelector('div'),text=section.querySelector('p')
-  text.textContent=notes.kept?'我想留下「'+notes.kept+'」现在的样子。':'轻点展品名，小人会走到它身边。'
+  text.textContent='轻点名字，小人会走到展品旁。小展品不影响彩蛋开放。'
   for(const item of entries){
    const n=marks[item.id]||0,found=notes.found[item.id]
    const b=link(list,(found?'✦ ':n?'◐ ':'')+item.name,()=>{close();follow(item.id)},'object31')
    if(found)b.onfocus=b.onmouseenter=()=>text.textContent=item.memory
-   if(notes.kept===item.name)b.classList.add('kept31')
   }
   section.append(text)
   link(section,'回到本馆故事',()=>{close();follow(null)})
@@ -83,7 +44,6 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   const found=count(i),main=i===4?craft.done:i===0?!!data.show38.ending:data.done[i]
   const unfinished=local(i).some(o=>[1,2].includes(notes.marks[o.id]))||!main&&(i===4?craft.stage:data.progress[i]||i===0&&data.show38.round)
   const some=found||main||unfinished
-  const states=['main','side'].map(type=>notes.calls[type+i]).filter(Boolean)
   const tail=notes.last||visits[i][1]
   panel.innerHTML='<button class="close" aria-label="关闭">×</button><h2>灯熄以前</h2><p></p><div class="routes31"></div><hr><small></small>'
   panel.querySelector('.close').onclick=close
@@ -93,12 +53,10 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   if(!some)add('quiet','轻轻带上门')
   else{
    add('return','把这一页折个角，改天再来')
-   if(notes.kept||unfinished)add('blank','把没做完的样子也展出来')
-   if(notes.stress>=3)add('tired','把手机关掉，早点回家')
-   if(states.includes('stay'))add('five','留一盏灯，等五分钟再走')
+   if(unfinished)add('blank','把没做完的样子也展出来')
    if(main)add('mend','把接好的作品放到窗边')
    if(found>=3)add('archive','给拾回的记忆办一次小展')
-   if(i===4&&craft.done&&craft.deposited)add('star','把时间交给纸恐龙')
+   if(i===4&&craft.done)link(routes,'把纸恐龙带回阁楼',()=>location.assign('?attic&homecoming'))
   }
   panel.querySelector('small').textContent='已写下的夜晚　'+(notes.ends.map(k=>endings[k][0]).join(' · ')||'还没有')+'。收馆会保留进度。'
   function end(k){
@@ -109,13 +67,13 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
    panel.innerHTML='<div class="last31"><small>未完成博物馆　 /　 今夜的尾声</small><h2></h2><p></p><hr></div>'
    panel.querySelector('h2').textContent=title
    const names=local(i).filter(o=>notes.found[o.id]).slice(-3).map(o=>'「'+o.name+'」')
-   const line=k==='archive'?names.join('、')+'。':k==='blank'?'「'+(notes.kept||tail)+'」就停在这里。':
-    k==='return'?'翻到「'+tail+'」那一页。':k==='tired'?'今天有 '+states.length+' 次，我不得不停下手里的事。':''
+   const line=k==='archive'?names.join('、')+'。':k==='blank'?'「'+tail+'」就停在这里。':
+    k==='return'?'翻到「'+tail+'」那一页。':''
    panel.querySelector('p').textContent=line+body
    link(panel,'回到阁楼',()=>location.assign('?attic'))
    link(panel,'再逛一会儿',close)
    panel.scrollTop=0
   }
  }
- return {interruption,addJournal,wrap,thread}
+ return {addJournal,wrap}
 }

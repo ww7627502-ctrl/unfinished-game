@@ -1,0 +1,46 @@
+#gallery .routes46,#hud .attic46{
+ position:absolute;left:var(--gutter);top:calc(var(--rim) + 58px);
+ display:flex;gap:12px;align-items:center;pointer-events:auto;
+}
+#gallery .routes46 button,#hud .attic46,#returns46 button{
+ border:0;border-bottom:1px solid #ffdc955c;padding:5px 3px;cursor:pointer;
+ background:linear-gradient(90deg,transparent,#210e0a5c,transparent);
+ text-shadow:var(--shadow);color:var(--cream);letter-spacing:.06em;
+ font:normal 15px/1.4 var(--ink-type);pointer-events:auto;border-radius:0;
+}
+#gallery .routes46 button:hover,#hud .attic46:hover,#returns46 button:hover{color:var(--amber)}
+#gallery:is(.reading,.taking,.handling,.rehearsing,:has(.booklet:not([hidden]))) .routes46{display:none}
+#visits div button:disabled{opacity:1;background:var(--stock);transform:none;cursor:default}
+#visits button:disabled img{filter:sepia(.7) brightness(.69);opacity:.7}
+#visits button:disabled p{color:#803829}
+#returns46{
+ position:fixed;inset:0;z-index:100;touch-action:none;
+ background:linear-gradient(#160d0ab3,transparent 22%,transparent 72%,#180d09e8);
+ display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+ color:var(--cream);font:normal 18px/1.55 var(--ink-type);text-align:center;
+ padding:var(--rim) var(--gutter);text-shadow:var(--shadow)
+}
+#returns46[hidden]{display:none}
+#returns46 h2{font:inherit;letter-spacing:.22em;color:var(--amber);margin:0}
+#returns46 button{margin:0 12px;font-size:17px}
+#returns46 p{margin:0 0 6px}
+#returns46 button[hidden]{display:none}
+#returns46 p{max-width:min(92vw,780px);text-wrap:balance}
+#gallery footer button:disabled{opacity:1}
+@media(max-width:720px),(max-height:490px){
+ #gallery .routes46,#hud .attic46{top:calc(var(--rim) + 45px);gap:6px}
+ #gallery .routes46 button,#hud .attic46{font-size:13px}
+ #returns46,#returns46 button{font-size:14px}
+ #returns46 button{margin:0 3px;font-size:13px}
+}
+@media(min-width:650px) and (max-height:470px){
+ body #visits{padding:14px 22px;max-height:96dvh}
+ body #visits small{font-size:12px}
+ body #visits h2{margin:3px 0 12px;font-size:18px}
+ body #visits div{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+ body #visits div button{padding:6px}
+ body #visits div :is(b,span,p){letter-spacing:0;margin-inline:0;font-size:12px;line-height:1.35}
+ body #visits div span{margin:4px 0 2px}
+ body #visits div img{height:19vh;object-fit:cover}
+ body #visits footer{margin-top:9px;font-size:13px}
+}

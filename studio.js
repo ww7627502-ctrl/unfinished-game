@@ -1,11 +1,11 @@
 import {stock} from './patina.js?v=45'
 import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
-import {workshop} from './craft.js?v=45'
-import {fragments} from './fragments.js?v=38'
-import {evening} from './evening.js?v=44'
+import {workshop} from './art-attack.js?v=46'
+import {fragments} from './fragments.js?v=46'
+import {evening} from './evening.js?v=46'
 import {conversation} from './dialogue.js?v=34'
-import {visits,key as slot,read,pick} from './visits.js?v=44'
+import {visits,finished,key as slot,read,pick} from './visits.js?v=46'
 import {diary} from './keepsakes.js?v=44'
 import {passage} from './passage.js?v=44'
 import {pieces} from './pieces.js?v=45'
@@ -26,7 +26,7 @@ export function story(args){
  const data={progress:[0,0,0,0],done:[],open:0,dots:[],photo:'',...read()}
  const notes=data.notes??={marks:{},found:{},spark:0,stress:0,calls:{},ends:[]}
  const s=data.progress
- // Room-specific reactions. Keep old exhibit ids and interruption flags intact.
+ // Side memories and endings stay in the room where they were made.
  const journals=data.journals??={}
  for(const key of ['spark','stress','ends','kept','last']){
   const page=()=>journals[room]??={spark:0,stress:0,ends:[]}
@@ -42,19 +42,20 @@ export function story(args){
   null,null,
   '每年我都替你把这张卡翻一面，免得那句生日快乐晒褪了色。',
   '实习那年，你退掉了车票。可你在地图上走过的路，我都留着。',
-  '小时候你说要把五分钟存起来。我找了很久，才在纸恐龙背上找到那个小口。'
+  '还记得放学后看的《艺术创想》吗？那一摞报纸，我替你留着呢。'
  ]
  let room=0,near=false,m=null,notice='',ttl=0,last='',goal=null,aim=null,menu=false,shot=false
  const $=q=>ui.querySelector(q)
  ui.insertAdjacentHTML('beforeend',`
  <button class="thread"><img alt=""><span><b></b><em></em><i>点击带路</i></span></button>
  <button class="journal">随身本</button>
+ <nav class="routes46"><button class="toStories"></button><button class="toThings"></button></nav>
  <button class="bearing" aria-label="带路"><svg viewBox="0 0 32 38" fill="#ffe69c" stroke="#683914"><path d="M16 1Q18 14 29 16Q18 18 16 31Q14 18 3 16Q14 14 16 1Z"/></svg></button>
  <div class="chapter" hidden></div><div class="photoFrame" hidden></div>
  <div class="cue"><p aria-live="polite"></p><div></div></div>
  <div class="booklet" hidden><section role="dialog" aria-label="随身本"></section></div>`)
  const tag=$('.thread'),book=$('.booklet'),chapter=$('.chapter'),pin=$('.bearing'),cue=$('.cue p'),buttons=$('.cue div')
- const after=fragments({...args,chapter,cue,buttons,button,notes,save,easel:c=>{props.street.pick(c);follow(104)},interruption:(...a)=>night.interruption(...a),finish:close})
+ const after=fragments({...args,chapter,cue,buttons,button,notes,save,easel:c=>{props.street.pick(c);follow(104)},finish:close})
  const props=pieces({...args,data})
  const trip=passage({...args,data,props,chapter,cue,buttons,button,save,reward,close,reshoot})
  function log(p){
@@ -64,24 +65,22 @@ export function story(args){
   if(!line.textContent)return
   p.append(line)
  }
- const craft=workshop({...args,paperStar:args.paperStar.clone(),button,cue,buttons,chapter,finish:msg=>{
+ const craft=workshop({...args,data,save,button,cue,buttons,chapter,finish:msg=>{
   close(msg)
-  if(craft.stage===1)pauseStory()
   if(craft.done)reward()
  }})
  const night=evening({...args,notes,save,book,craft,data,follow,say})
  const play=rehearsal({...args,data,props,chapter,cue,buttons,button,save,reward,
+  capture(fn){
+   const session=m
+   capture(canvas=>{if(room===0&&session===m)fn(canvas)})
+  },
   leave:close,replay(){close();focus(1)}
  })
  const run=roofs({...args,sky:props.street.sky,chapter,cue,buttons,button,
   finish(){show.roofs=true;save();focus(1)},
   cancel(){close('小废稿把纸收好了。下次从第一片屋檐起跳。')}
  })
- function pauseStory(){
-  notes.last=visits[room][1]
-  const focus=room===4?null:props.objects[[0,2,3,5][room]]
-  night.interruption(room,'main',notes.last,()=>{if(m)close()},focus)
- }
  function reward(){
   if((notes.completed??=[])[room])return
   notes.completed[room]=true;notes.spark++;save()
@@ -103,6 +102,10 @@ export function story(args){
  const index=()=>[show.paint&&!show.round?1:0,2,s[2]?4:3,5][room]
  function refresh(){
   inReach=chatting=near=false;nearby=null;last='';buttons.replaceChildren();pin.hidden=true;aim=null
+  const marks=finished(data),n=marks.filter(Boolean).length
+  const items=after.exhibits.filter(o=>o.room===room)
+  $('.toStories').textContent=n===4?'手工馆已开放　›':'展馆故事　'+n+'/4　›'
+  $('.toThings').textContent='本馆展品　'+items.filter(o=>notes.found[o.id]).length+'/'+items.length+'　›'
   goal=selected?.goal??(room===4?craft.station:stops[index()])
   shot=room===3&&s[3]===1;ui.classList.toggle('taking',shot)
   $('.photoFrame').hidden=!shot
@@ -118,7 +121,7 @@ export function story(args){
   const img=$('.thread img')
   img.hidden=false;img.src=room===3&&s[3]===2?data.photo:'./assets/visit'+room+'.jpg'
   $('.thread b').textContent=visits[room][0]+'　·　'+visits[room][1]
-  $('.thread em').textContent=data.done[room]?'翻随身本，探索或收馆':shot?'拖动取景，拍下照片':room===3&&s[3]===2?'回到相册，放入照片':goal[5]
+  $('.thread em').textContent=data.done[room]?'故事已收好，看看其他展馆':shot?'拖动取景，拍下照片':room===3&&s[3]===2?'回到相册，放入照片':goal[5]
   $('.thread i').textContent=data.done[room]?'点击选展馆':shot?'点击拍照':'点击带路'
   if(room<2){
    $('.thread em').textContent=play.goal(room,goal[5])
@@ -137,7 +140,7 @@ export function story(args){
  function enter(i){
   clocks(i);if(show.round||data.trip)save()
   selected=null;room=i;ttl=0;cue.textContent='';refresh()
-  if(i===4)say(craft.done?'那只纸恐龙，还替我存着放学后的五分钟。':craft.stage?craft.station[5]:'放学铃一响，我就跑回家糊恐龙。只有尾巴，第二天才来得及粘。')
+  if(i===4)say(craft.done?'我认得它身上那片报纸。':craft.station[5])
   if(i===2||i===3)say(data.done[i]?diary(data)[i]:s[i]?goal[5]:i===2?'礼物做好那天，我忘了把卡片放进去。':'那年第一天实习，我退掉了攒了整个暑假的车票。')
   if(i<2&&ttl<=0)say(play.line(i))
  }
@@ -186,6 +189,8 @@ export function story(args){
   selected=null;props.update(.05);refresh();if(msg)say(msg)
  }
  $('.journal').onclick=journal;book.onclick=e=>{if(e.target===book)book.hidden=true}
+ $('.toStories').onclick=choose
+ $('.toThings').onclick=journal
  function guideMe(){
   if(chatting)refresh()
   if(!goal)return journal()
@@ -194,7 +199,8 @@ export function story(args){
   if(near)return inspect()
   if(!lead(goal,room===1&&goal[2]<190?.32:-2))say('这边走不过去。可以退一步，或从菜单回到入口。')
  }
- tag.onclick=()=>room>1&&!selected&&(room===4?craft.done:data.done[room])?journal():guideMe()
+ tag.onclick=()=>room===4&&craft.done&&!selected?location.assign('?attic&homecoming'):
+  room>1&&!selected&&data.done[room]?choose():guideMe()
  pin.onclick=guideMe
  function snap(){
   if(!shot||m||!book.hidden)return
@@ -207,7 +213,6 @@ export function story(args){
    g.fillStyle='#664938';g.font='28px KaiTi,serif';g.fillText('末班车前　·　'+(places[data.trip?.destination]||'站台'),34,442)
    g.fillStyle='#a74a32';g.font='22px Georgia,serif';g.fillText('№  01',509,440)
    data.photo=c.toDataURL('image/jpeg',.9);s[3]=2;fx('shutter');save();refresh();say('拍到了。可以重拍，也可以夹进相册。')
-   if(!data.trip)pauseStory()
   })
  }
  function inspectSide(item){
@@ -278,19 +283,14 @@ export function story(args){
   clear();ttl=0;chatting=true;keeper.greet();foley('leaf')
   if(ui.querySelector('.view')?.textContent.includes('正面'))ui.querySelector('.view').click()
   const complete=room===4?craft.done:data.done[room]
-  const memory={
-   stay:['那天的声音又响了。这一次，你接住了线头。','我还以为，一停下来就得从头再做。','你看，手还记得刚才停在了哪儿。'],
-   keep:['你留的那一处空白，我没有替你填。','以前我总把没做完的那一面藏起来。','今晚展出的，就是你决定停手的那一刻。'],
-   pause:['我看见你折的那个小角了。','原来上次放下的东西，还能接着做。','顺着书签找吧。手里的那一步还在。']
-  }[notes.calls['main'+room]]
   const replies=[
    null,null,
    ['现在才送，会不会太晚了？','翻开那张卡吧。写下今天的日期就好。'],
    ['可我一张照片也没带回来。','那就从这张地图出发，看看你最想在哪儿停下。'],
-   ['五分钟也能存吗？','你翻翻恐龙的背面。上面还有你拿铅笔记的暗号。']
+   ['那天节目结束，我就得去写作业了。','现在有时间了。试试把旧报纸糊在恐龙身上。']
   ]
   const [line,reply,hint]=room<2?play.dialogue(room):complete?['你回来了。要把今天的故事收起来吗？','要是明天还有没做完的呢？','那就留到明天。馆里的灯，我替你关。']:
-   memory||[words[room],...replies[room]]
+   [words[room],...replies[room]]
   cue.textContent='';buttons.replaceChildren()
   const choices=[['翻随身本',journal],['今夜收馆',()=>{book.hidden=false;night.wrap(room)}],['再逛逛']]
   if(!complete||room<2)choices.unshift(['去看看',()=>follow(null)])
@@ -324,7 +324,7 @@ export function story(args){
   if(last!==label){
    buttons.replaceChildren();if(label)button(label,shot?snap:near?inspect:nearby?()=>inspectSide(nearby):greet,true)
    if(near&&!selected&&goal===stops[1]&&show.roofs)button('再跳一次',climbStage)
-   if(shot)button('放回相机',()=>{s[3]=data.photo?3:0;data.done[3]=!!data.photo;save();refresh()})
+   if(shot)button('放回相机',()=>{s[3]=data.photo?2:0;data.done[3]=!!data.choices.travel&&!data.photo;save();refresh()})
    last=label
   }
   let text=!door&&ttl>0&&!shot?notice:''
@@ -337,7 +337,7 @@ export function story(args){
   return !!(label||cue.textContent)
  }
  function pointer(e){
-  if(!book.hidden||menu||night.thread.active)return true
+  if(!book.hidden||menu)return true
   if(after.busy)return after.pointer(e)
   if(craft.busy)return craft.pointer(e)
   if(!m)return false
@@ -345,7 +345,7 @@ export function story(args){
   if(m.k<3)return play.pointer(m,e)
   return trip.pointer(m,e)
  }
- return {release(e){if(m?.roofs)run.key(e)},enter,choose,key,cinema,guide,pointer,thread:night.thread,get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
+ return {release(e){if(m?.roofs)run.key(e)},enter,choose,key,cinema,guide,pointer,get missing(){return finished(data).indexOf(false)},get left(){return finished(data).filter(v=>!v).length},get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
   get conversation(){return chatting},
   touchExhibit(e){
    if(inReach&&keeper.hit(e,camera))return greet()

@@ -3,7 +3,7 @@ import {mountHud} from './hud.js?v=41'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=45'
+import {story} from './studio.js?v=46'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=45'
@@ -295,6 +295,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i,atStage=false){
+  if(i===4&&chapter.missing!==-1)i=chapter.missing
   stick.reset()
   crossing=null;path=[];eyeHeight=undefined;boom=.206;zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
@@ -321,10 +322,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   onOpen(){freeControls()},
   choose:chapter.choose,exit:home,attic:()=>location.assign('?attic'),graphics:artwork.graphics
  })
- go.onclick=()=>{if(!go.hidden&&!crossing)crossing={to:destination,time:Math.min(.37,doorTime)}}
+ go.onclick=()=>{if(!go.hidden&&!go.disabled&&!crossing)crossing={to:destination,time:Math.min(.37,doorTime)}}
  hint.textContent=''
  window.onkeydown=e=>{
-  if(chapter.thread.active){e.preventDefault();if(!e.repeat)chapter.thread.key(e);return}
   if(menuPanel.open||document.getElementById('visits'))return
   if(e.code==='KeyR'&&!e.repeat){home();return}
   if(e.code==='Space'||e.code==='F5')e.preventDefault()
@@ -528,10 +528,6 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   return world
  }
  if(chapter.paused)return world
- if(chapter.thread.active){
-  chapter.thread.tick(dt)
-  return world
- }
  if(crossing){
   keys.clear();path=[]
   animateDoors(room,crossing.to,true,dt)
@@ -656,13 +652,14 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(hint.textContent!==message)hint.textContent=message
  const [gx,gz,next]=passages[room].reduce((a,b)=>Math.hypot(a[0]-x,a[1]-z)<Math.hypot(b[0]-x,b[1]-z)?a:b);destination=next;go.hidden=Math.hypot(gx-x,gz-z)>32;
  if(air||mantle||room===4&&(floor<-.395||z<441)||room===3&&next===4&&floor<.28)go.hidden=true
- doorTime=go.hidden||lastDoor!==next?0:Math.min(.54,doorTime+dt)
+  const locked=next===4&&chapter.missing!==-1
+ doorTime=locked||go.hidden||lastDoor!==next?0:Math.min(.54,doorTime+dt)
  lastDoor=next
- animateDoors(room,next,!go.hidden,dt)
- if(!go.hidden&&doorTime>=.53&&!path.length&&Math.hypot(gx-x,gz-z)<12&&dx*(gx-x)+dz*(gz-z)>1)
+ animateDoors(room,next,!locked&&!go.hidden,dt)
+ if(!locked&&!go.hidden&&doorTime>=.53&&!path.length&&Math.hypot(gx-x,gz-z)<12&&dx*(gx-x)+dz*(gz-z)>1)
   crossing={to:destination,time:.37}
-  const label='前往'+rooms[next][0]
-  go.disabled=false
+  const label=locked?'手工馆未开放 · 还差'+chapter.left+'段故事':'前往'+rooms[next][0]
+  go.disabled=locked
  if(go.textContent!==label)go.textContent=label
  const baseY=point.y+.052+air
  eyeHeight=eyeHeight==null||air||mantle||Math.abs(baseY-eyeHeight)>.045?baseY:T.MathUtils.damp(eyeHeight,baseY,17,dt)

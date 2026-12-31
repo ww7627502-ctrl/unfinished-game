@@ -2,7 +2,8 @@ import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick} from './visits.js?v=45'
+import {pick,read as stories} from './visits.js?v=46'
+import {homecoming} from './homecoming.js?v=46'
 import {soundscape} from './soundscape.js?v=43'
 import {stock,palettePaper} from './patina.js?v=45'
 palettePaper()
@@ -749,6 +750,7 @@ function sequence(dt){
  }
  if(t>=12.5)endFilm(false);
 }
+let memories
 function start(resume){
  if(!ready)return;reset();
  if(resume&&saveData){
@@ -760,6 +762,7 @@ function start(resume){
  say('');
  reach=.72;paperState();bag();save();if(!resume)beginFilm();else {tone(330);if(phase===1&&!perched)talk(14)}
  if(resume&&location.search.includes('attic')){stopTalk();fx('fold');say('纸箱还开着。今天想从哪一页开始？')}
+ if(resume&&new URLSearchParams(location.search).has('homecoming'))memories?.enter()
 }
 function pause(){if(action||art)return;auto=false;
  if(!active||modal||haul||climb||film)return;
@@ -826,7 +829,7 @@ function box(){
  document.body.append(ui);ui.querySelector('.back').onclick=leaveBox;
  $('hud').style.display='none';avatar.visible=shadow.visible=false;fadeDepth.value=0;
  const contents=[
-  [10,'纸恐龙','尾巴还没粘好呢。上次找了半天，也没找到那截报纸。',[[dino,.54,.288,.51]],.032],
+  [10,'纸恐龙','当年跟着电视做的第一只。报纸只糊到一半，就该写作业了。',[[dino,.54,.288,.51]],.032],
   [13,'恐龙草图','它原本是个存钱罐。我想把每天放学后的五分钟都存起来。',[[snap,.465,.294,.506],[print,.465,.296,.506]],0],
   [14,'考试安排表','周一数学，周二英语。背面是随堂卷。我在卷角写着“铃响前，画完《等风的猫》”。',[[paperNote,.532,.292,.458]],0],
  ];
@@ -1286,9 +1289,9 @@ function interact(handled=false){if(action||art)return;
  if(phase===9)return finish();
  if(chosen!=='门票')return say('先选中物品栏里的门票。');
  return perform('send',1.03,()=>advance(9));
- case 8:return message('揉皱的纸团','“今天做恐龙。胶水挤多了，报纸一直粘手。尾巴明天再做。”');
+ case 8:return message('揉皱的纸团','“《艺术创想》播完了。胶水挤多了，报纸一直粘手。明天再做。”');
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
- case 10:return message('纸箱里的半只恐龙','尾巴没装，肚子上还露着一块旧报纸。尾巴那截我一直没粘上去。');
+ case 10:return message('纸箱里的半只恐龙',stories().paperDino?.stage===3?'这是我第一次做的那只。后来做好的那只，和它的草图收在了一起。':'我以为只差一截尾巴。翻过来一看，肚皮上的广告颜料也只涂了一半。');
  case 11:return message('蓝颜料','颜料已经干了，盖子还是没拧紧。');
  case 12:return message('几张草稿','没开演的小剧场、只包了一半的木翼、忘了送的生日礼物。还有一张没用过的车票。我怎么把它们都忘了？');
  }
@@ -1359,7 +1362,7 @@ function journal(){if(action||art)return;
   $('choices').replaceChildren();
   const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
   add(i===current?(phase===9?'走进博物馆':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
-  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末','草图上写着：存一颗星星，再玩五分钟。后来我把它做成了一只纸恐龙。','收好');showSketch()});
+  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末',stories().paperDino?.stage===3?'我把做好的纸恐龙放回了画本。小时候想存下的五分钟，今天终于花掉了。':'草图上写着“存一颗星星，再玩五分钟”。那天我抄下了材料，连广告颜料的价钱也算好了。','收好');showSketch()});
   if(i===6&&phase>=7)add('看门票',()=>{$('next').click();message('未完成博物馆',leftBlank?'星星留在画本里了。':'那颗纸星星，现在是票上的最后一枚印章。','收好');showTicket(leftBlank?2:3)});
  }
  objects.forEach(([name],i)=>{
@@ -1558,6 +1561,7 @@ function addSlot(){
 
 let scrap=null
 function update(dt){
+ if(memories?.active)return memories.tick(dt)
  if(menuPanel?.open)return;
  scrap?.update(dt,p,active&&!film&&!looking&&!art&&!action&&!topFloor&&!haul&&!perched)
  if(looking){lookTick(dt);return}
@@ -1872,7 +1876,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=45'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=46'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1900,6 +1904,18 @@ if(galleryMode){
  scrap=resident(scene,shadow,'scrap',.087)
  scrap.move(new V(pts[13].x,height(pts[13].x,pts[13].z),pts[13].z))
 
+ memories=homecoming({scene,camera,shadow,hud:$('hud'),loader,fx,
+  open(){
+   if(!active||modal||action||art||haul||looking||film||climb||menuPanel?.open)return false
+   clearKeys();auto=false;modal=true;stopTalk();say('')
+   $('hud').style.display='none';page.visible=cutStar.visible=avatar.visible=shadow.visible=false
+   return true
+  },
+  close(){
+   modal=false;clearKeys();paperState();avatar.visible=shadow.visible=true;$('hud').style.display='block'
+   if(location.search.includes('homecoming'))history.replaceState(null,'','?attic')
+  }
+ })
  $('start').disabled=false;$('start').textContent=saveData?'重新开始':'进入阁楼';$('status').textContent='';
  $('replayIntro').hidden=$('continue').hidden=!saveData;placeLight();brushMaterials();ready=true;loop();if(location.search.includes('attic'))start(true);
 }).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
