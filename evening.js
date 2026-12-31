@@ -1,4 +1,4 @@
-import {visits} from './visits.js?v=38'
+import {visits} from './visits.js?v=44'
 import {collection} from './collection.js?v=38'
 import {looseThread} from './thread.js?v=34'
 
@@ -29,7 +29,8 @@ const endings={
 export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,say,camera,world}){
  const panel=book.querySelector('section')
  const close=()=>{book.hidden=true}
- const count=()=>Object.keys(notes.found).length
+ const local=i=>collection.filter(o=>o.room===i)
+ const count=i=>local(i).filter(o=>notes.found[o.id]).length
  const thread=looseThread(ui,foley,tone,camera,world)
  function interruption(i,type,name,putDown,objects){
   if(i<2)return // The schedule physically interrupts these two exhibits.
@@ -59,10 +60,10 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   const section=document.createElement('div');section.className='folio31'
   const marks=notes.marks,entries=collection.filter(o=>o.room===i)
   section.innerHTML='<header></header><div></div><p></p>'
-  section.querySelector('header').textContent='拾到的记忆 '+count()+'　 灵感 '+notes.spark+'　 压力 '+notes.stress
+  section.querySelector('header').textContent='拾到的记忆 '+count(i)+'　 灵感 '+notes.spark+'　 压力 '+notes.stress
   if(i<2){
    const f=data.show38
-   section.querySelector('header').textContent='《等风的猫》　'+(f.stage?'◆':'◇')+' 布景　'+(f.air?'◆':'◇')+' 风声　'+(f.ending==='across'?'星星过了街':f.ending==='wait'?'留到明天':'')
+   section.querySelector('header').textContent=i===0?'《等风的猫》　'+(f.ending==='across'?'星星过了街':f.ending==='wait'?'留到明天':f.stage?'幕布已拉开':'等待开场'):'《第七次试飞》　'+(f.air?'木翼动了':f.unjammed?'转轴松了':'待试飞')
   }
   const list=section.querySelector('div'),text=section.querySelector('p')
   text.textContent=notes.kept?'我想留下「'+notes.kept+'」现在的样子。':'轻点展品名，小人会走到它身边。'
@@ -79,9 +80,10 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   panel.scrollTop=0
  }
  function wrap(i){
-  const found=count(),main=data.done.filter(Boolean).length+Number(craft.done)
-  const some=found||main||Object.values(notes.marks).some(Boolean)||data.progress.some(Boolean)||craft.stage
-  const states=Object.values(notes.calls)
+  const found=count(i),main=i===4?craft.done:i===0?!!data.show38.ending:data.done[i]
+  const unfinished=local(i).some(o=>[1,2].includes(notes.marks[o.id]))||!main&&(i===4?craft.stage:data.progress[i]||i===0&&data.show38.round)
+  const some=found||main||unfinished
+  const states=['main','side'].map(type=>notes.calls[type+i]).filter(Boolean)
   const tail=notes.last||visits[i][1]
   panel.innerHTML='<button class="close" aria-label="关闭">×</button><h2>灯熄以前</h2><p></p><div class="routes31"></div><hr><small></small>'
   panel.querySelector('.close').onclick=close
@@ -91,12 +93,12 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   if(!some)add('quiet','轻轻带上门')
   else{
    add('return','把这一页折个角，改天再来')
-   if(notes.kept||Object.values(notes.marks).some(n=>n===1||n===2)||data.progress.some((n,j)=>n&&!data.done[j])||craft.stage&&!craft.done)add('blank','把没做完的样子也展出来')
+   if(notes.kept||unfinished)add('blank','把没做完的样子也展出来')
    if(notes.stress>=3)add('tired','把手机关掉，早点回家')
    if(states.includes('stay'))add('five','留一盏灯，等五分钟再走')
    if(main)add('mend','把接好的作品放到窗边')
    if(found>=3)add('archive','给拾回的记忆办一次小展')
-   if(craft.done&&craft.deposited)add('star','把时间交给纸恐龙')
+   if(i===4&&craft.done&&craft.deposited)add('star','把时间交给纸恐龙')
   }
   panel.querySelector('small').textContent='已写下的夜晚　'+(notes.ends.map(k=>endings[k][0]).join(' · ')||'还没有')+'。收馆会保留进度。'
   function end(k){
@@ -106,7 +108,7 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
    save();foley('leaf')
    panel.innerHTML='<div class="last31"><small>未完成博物馆　 /　 今夜的尾声</small><h2></h2><p></p><hr></div>'
    panel.querySelector('h2').textContent=title
-   const names=collection.filter(o=>notes.found[o.id]).slice(-3).map(o=>'「'+o.name+'」')
+   const names=local(i).filter(o=>notes.found[o.id]).slice(-3).map(o=>'「'+o.name+'」')
    const line=k==='archive'?names.join('、')+'。':k==='blank'?'「'+(notes.kept||tail)+'」就停在这里。':
     k==='return'?'翻到「'+tail+'」那一页。':k==='tired'?'今天有 '+states.length+' 次，我不得不停下手里的事。':''
    panel.querySelector('p').textContent=line+body

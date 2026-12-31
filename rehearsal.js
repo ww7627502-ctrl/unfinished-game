@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {remember} from './keepsakes.js?v=43'
+import {remember} from './keepsakes.js?v=44'
 import {resident} from './residents.js?v=32'
 import {exam} from './exam.js?v=39'
 import {grip} from './grip.js?v=42'
@@ -44,14 +44,14 @@ function timetable(world,map){
 }
 
 export function rehearsal(args){
- const {props,ui,chapter,buttons,cue,button,leave,travel,world,pos,camera,avatar,shadow,
+ const {props,ui,chapter,buttons,cue,button,leave,replay,world,pos,camera,avatar,shadow,
   paintPose,paperStar,schedule,data,save,reward,tone,foley}=args
  const {street,rig,show,lenses}=props
  const f=data.show38,s=data.progress
  const brushRig=brush(world),note=timetable(world,schedule)
  const quiz=exam(args,f,prompt,painted,tray)
  const hands=grip(world,camera,avatar)
- const effort=()=>({art:5,late:6}[f.outcome]??3)
+ const effort=()=>4
  const meter=document.createElement('div')
  meter.className='bellows'
  meter.innerHTML='<b></b><i></i><span></span>'
@@ -72,13 +72,22 @@ export function rehearsal(args){
   guest=resident(world,shadow,'scrap',.029)
   guest.move(rig.localToWorld(new V(-8.2,40.16,11.9)))
  }
- const clip=note.clone()
+  const clip=note.clone()
+  const paper=document.createElement('canvas');paper.width=512;paper.height=366
+  const pencil=paper.getContext('2d')
+  pencil.fillStyle='#e7d5af';pencil.fillRect(0,0,512,366)
+  pencil.fillStyle='#675044';pencil.font='46px KaiTi,serif';pencil.fillText('第七次试飞',52,78)
+  pencil.strokeStyle='#866443';pencil.lineWidth=3
+  for(let j=0;j<3;j++){
+   pencil.beginPath();pencil.moveTo(46,132+j*78);pencil.lineTo(468,129+j*78);pencil.stroke()
+  }
+  pencil.font='32px KaiTi,serif';pencil.fillText('松手之后，',52,193);pencil.fillText('它还能动几下？',52,270)
+  const slip=new T.CanvasTexture(paper);slip.colorSpace=T.SRGBColorSpace
+  note.material=note.material.clone();note.name='试飞记录'
  world.add(clip)
  clip.position.copy(pos(145,252,.181));clip.rotation.set(-.29,-.05,.08)
  clip.scale.set(.26,.12,.24);clip.visible=!!f.folded
- let ticket
- try{ticket=JSON.parse(localStorage.getItem('attic-invite-2'))}catch{}
- const opening=ticket?.phase>=7?(ticket.leftBlank?'那晚，我让小废稿在画本里等。星星一直夹在那儿。':'门票上的星星，就是第一排的座位记号。'):'那晚，我请小废稿坐第一排。它是我唯一的观众。'
+ const opening='那晚，我请小废稿坐第一排。它是我唯一的观众。'
 
  const beam=new T.PointLight(0xffbe69,0,.24)
  world.add(beam)
@@ -102,24 +111,23 @@ export function rehearsal(args){
   return a.addScaledVector(b,(3.85-a.z)/b.z)
  }
  function line(i){
+  if(i===1)return f.air?'松开手，它自己又扇了两下。我把第七次试飞的日期写了上去。':f.unjammed?'纸条上写着「第七次」。这回我想听听它自己能响几下。':'六次试飞，六次都摔在地上。第七次，我连转轴里的纸都忘了抽。'
   if(!i&&f.round)return Date.now()>=f.round.due?'铃响了。回到画架，看看刚才留下的两张纸。':'试卷还摊在画架上，铃声可不会等我。'
   if(!i&&f.outcome&&!f.stage)return memory(0)+' 沿纸屋檐跳上左边的小剧场。'
   if(f.ending==='wait')return '小废稿把星星夹在这一幕。明天，猫还是从这块瓦片起跳。'
   if(f.ending==='across')return '那只猫过了街。屋顶右边还空着一块，正好留给下一场。'
-  if(f.stage&&f.air)return '布景和风声都找到了。小废稿在等我把星星放回戏台。'
-  if(i===1)return f.air?'风有了。还缺一条让猫走回家的街。':f.unjammed?'木翼松开了。握住它，把风送到戏台。':'石阶上那双木翼，是我给纸猫做的风箱。'
-  if(f.stage)return '布景里没有风。到机械馆看看那双只糊了一半的木翼。'
+  if(f.stage)return '小废稿把第一排留给了我。回到戏台，看看那天没演完的结尾。'
   if(f.paint)return '屋檐画好了。去左边揭开幕布，看看猫还在不在。'
   return f.slipped?'停笔的地方还在。再画一笔，把老街带回戏台。':'小废稿说，纸猫得趁晚风跳过两片屋顶。可我的老街还停在白天。'
  }
  function goal(i,fallback){
   if(!i&&f.round)return '回画架，看看随堂卷'
-  if(i===0&&f.air&&f.stage)return f.ending?'回到小剧场，重新排演':'回到小剧场，找回那一晚'
-  if(i===0&&f.stage)return '带上布景，去机械馆找风'
-  if(i===1&&f.air)return '把风送回画室的小剧场'
+  if(i===0&&f.stage)return f.ending?'回到小剧场，重新排演':'回到小剧场，找回那一晚'
+  if(i===1&&f.air)return '再试飞一次，听木翼的节奏'
   return fallback
  }
  function dialogue(i){
+  if(i===1&&f.air)return [line(i),"可是它一次都没飞起来。","松手以后那两下，你也听见了吧？"]
   if(f.ending)return [line(i),'以前我以为，停在这里就不能展出了。','你的手离开纸面时，故事还可以继续。']
   return i===1?['这架机器从没有飞离过桌面。','小时候，我把它的翅膀拆了一半。','你在找的也许正是它扇出来的风。']:
   ['你带来的那颗星，背面还有字。','“第一排，留给小废稿。”我答应给它演一出戏。',line(0)]
@@ -128,9 +136,10 @@ export function rehearsal(args){
  function begin(m){
   ui.classList.add('rehearsing')
   buttons.replaceChildren()
-  button('先放下',()=>leave(f.round?'铃声不会等人。回画架还能接着做。':'停在这里。回来还能继续。'))
+  note.material.map=m.k===2?slip:schedule
+  button('先放下',()=>leave(m.k<2&&f.round?'铃声不会等人。回画架还能接着做。':'停在这里。回来还能继续。'))
   m.drag=null;m.time=0;m.shift=0;m.flow=0
-  if(m.k<2||f.stage)firstRow()
+  if(m.k<2)firstRow()
   if(m.k===0){
    m.tip=pos(145,260,.107);m.foot=pos(139,266,.03)
    m.mode='paint'
@@ -141,8 +150,8 @@ export function rehearsal(args){
    }
   }
   if(m.k===1){
-   const replay=f.stage&&f.air
-   m.mode=replay?'memory':f.stage?'wind':'open'
+   const replay=f.stage
+   m.mode=replay?'memory':'open'
    if(replay){
     chapter.textContent='记忆重现　·　周一的铃声'
     star.visible=false
@@ -151,13 +160,12 @@ export function rehearsal(args){
     m.k=0;m.tip=pos(145,260,.107);m.foot=pos(139,266,.03)
     m.replay=street.rehearsal()
     prompt(opening)
-   }else if(f.stage)prompt('猫过不去。去机械馆，把风带回来。')
+   }
    else prompt('捏住幕布的内沿，分别向两边拉。')
   }else if(m.k===2){
    ui.append(meter)
-   m.mode=f.air?'send':f.unjammed?'pump':s[1]>=3?'jam':'sew'
-   if(f.air)prompt('风吹到了下一间屋。')
-   else if(m.mode==='sew')prompt('从中间向右边的翼尖抹，把布展平。')
+   m.mode=f.unjammed?'pump':s[1]>=3?'jam':'sew'
+   if(m.mode==='sew')prompt('从中间向右边的翼尖抹，把布展平。')
    else if(m.mode==='jam')prompt('纸卡在转轴上了。压低右边木翼，松开纸角。')
    else prompt('抓住木翼，上下扇出一阵风。')
   }
@@ -279,15 +287,15 @@ export function rehearsal(args){
     m.direction*=-1
     m.flow+=1;foley('leaf')
     m.firstFlap??=m.t;args.fx('cog',m.direction*.35)
-    if(m.flow===1)prompt('听，纸响了。再来一阵，让风穿过屋脊。')
+    if(m.flow===1)prompt('转轴动了。再扇几下，让它自己转。')
     const needed=effort()
-    if(m.flow===3&&needed>3)prompt(f.outcome==='art'?'补考耽误了开场，再扇一阵，把迟到的风送过去。':'天黑了，再多扇几下。让它听着风声过街。')
+    if(m.flow===3)prompt('最后一下，然后松手。')
     if(m.flow>=needed){
      const interval=(m.t-m.firstFlap)/Math.max(1,m.flow-1)
      remember(data,'machine',{motion:interval<.38?'fast':interval<.86?'steady':'gentle',beats:m.flow})
      args.fx('wind')
      f.air=data.done[1]=true;reward();save();tone(420)
-     change(m,'send',f.stage?'风声和布景合在了一起。那一晚，回来了。':'有风了。去画室，把猫要走的街找回来。')
+     change(m,'send','松手。听……它自己又扇了两下。')
     }
    }
   }
@@ -307,8 +315,8 @@ export function rehearsal(args){
    if(data.open===1){
     remember(data,'paint',{color:f.pigment||street.pigment,outcome:f.outcome||'old'})
     args.fx('fold')
-    f.stage=data.done[0]=true;reward();save()
-    change(m,'wind',f.air?'布景和风声都齐了。':'它跑到屋檐边，停住了。');foley('leaf')
+    f.stage=true;save()
+    change(m,'wind','它跑到屋檐边，停住了。');foley('leaf')
    }else if(a[j]===1)prompt(j?'还有左边的红幕布。':'再把右边的白幕拉开。')
   }else if(m.mode==='star'){
    if(first&&!grab(e,star,26)){m.drag=null;return}
@@ -316,6 +324,7 @@ export function rehearsal(args){
    if(p.y>56||p.y<45){
     const fly=p.y>56
     f.ending=fly?'across':'wait'
+    data.done[0]=true;reward()
     m.from=star.position.clone()
     f.endings=[...new Set([...(f.endings||[]),f.ending])]
     save();tone(fly?550:320)
@@ -351,7 +360,7 @@ export function rehearsal(args){
    if(m.shift>.78){
     m.shift=0;note.visible=false;foley('leaf')
     f.unjammed=true;m.direction=0
-    change(m,'pump','上面写着“第一排，留给小废稿”。抓住木翼，来回扇几下。')
+    change(m,'pump','上面写着“第七次试飞”。抓住木翼，来回扇几下。')
     save()
    }
   }else if(m.mode==='paint'){
@@ -365,7 +374,7 @@ export function rehearsal(args){
   const t=m.time
   note.visible=brushRig.pen.visible=avatar.visible=shadow.visible=false
   const dim=m.mode==='memory'?Math.max(1-ease(t,.08,.8),1-ease(Math.abs(t-4.9),0,.52)):
-   m.mode==='send'?ease(t,2.18,2.64):m.mode==='wind'?ease(t,4.45,4.9):0
+   m.mode==='send'?ease(t,4,4.4):m.mode==='wind'?ease(t,4.45,4.9):0
   ui.style.setProperty('--exposure',String(dim))
   if(m.mode==='memory'){
    const cut=t>=4.9
@@ -392,8 +401,8 @@ export function rehearsal(args){
   }
   if(m.mode==='dry'&&t>4.7)return leave(f.stage?'回左边的戏台，看看这一次的街灯。':'左手边的戏台上，猫还在等。')
   if(m.mode==='wind'){
-   if(t>2.6)prompt(f.air?'那晚的风，终于吹进了戏台。':'小废稿　“它要借一阵风才跳得过去。”')
-   if(t>4.9)return f.air?travel(0,true):travel(1)
+   if(t>2.6)prompt('小废稿　“灯灭之前，我想再看一遍。”')
+   if(t>4.9)return replay()
   }
   if(m.k===2){
    if(m.mode==='jam'&&f.loose)change(m,'pull','捏住卡在轴里的纸角，往上抽。')
@@ -406,8 +415,12 @@ export function rehearsal(args){
     note.quaternion.copy(lenses[2].cam.quaternion);note.rotateZ(-.39+.3*m.shift)
    }
    if(m.mode==='send'){
-    m.flap=.28*Math.sin(t*7)*Math.max(0,1-t*.38)
-    if(t>2.65)return travel(0,!!f.stage)
+    const rate=({fast:1.28,steady:1,gentle:.82})[data.choices.machine?.motion]||1
+    const beat=Math.min(2,t*rate)
+    m.flap=.31*Math.sin(beat*Math.PI*2)*(1-beat*.38)
+    if(beat>=1&&!m.echo){m.echo=true;args.fx('cog',-.22)}
+    if(beat>=2)prompt('第七次。没飞起来。松手以后，自己动了。')
+    if(t>4.4)return leave('我在试飞本上写下了这两下。第八次那一栏，先空着。')
    }
   }
   if(m.mode==='star'&&m.drag===null){
@@ -434,7 +447,7 @@ export function rehearsal(args){
    show.jump=fly?ease(t,.2,1.48):0
    show.rest=fly?0:ease(t,.5,1.8)
    if(t>2)prompt(memory(3)??(fly?'街还没画完。可小废稿跳起来的那一刻，我知道，戏已经演了。':'小废稿　“那我还坐第一排。你给我留着。”'))
-   if(t>5.5)return leave(fly?'第一排旁边还空着。信件馆里，有张写给小宇的卡。':'《等风的猫》　未完待续。')
+   if(t>5.5)return leave(fly?'散场了。第一排那张小小的票，我还留着。':'《等风的猫》　未完待续。')
   }
   props.update(dt,m)
   if(m.mode==='test')m.cursor=null

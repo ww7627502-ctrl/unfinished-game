@@ -1,9 +1,9 @@
-import {places,remember,count} from './keepsakes.js?v=43'
+import {places,remember} from './keepsakes.js?v=44'
 
 const endings={send:'小宇，今年我不等颜料干了。信已经寄出去了。',keep:'我把卡片放回盒子。下次见面，我想亲口说。',fly:'纸飞机飞出了窗。那句话，风替我念了一遍。'}
 const verbs={send:'寄给小宇',keep:'收进盒子',fly:'折成纸飞机'}
 const words=['对不起，我来晚了','生日快乐','下次一起去吧']
-const luggage=['相机','小宇的信','画本']
+const luggage=['相机','旧地图','画本']
 export function passage({data,props,cue,chapter,buttons,button,close,save,reward,fx,reshoot}){
  const s=data.progress
  function prompt(text){if(cue.textContent!==text)cue.textContent=text}
@@ -30,7 +30,7 @@ export function passage({data,props,cue,chapter,buttons,button,close,save,reward
    prompt(data.choices.travel.departed?'车窗外的灯，一盏一盏往后退。':'车已经走了。我在站台上又拍了一张。')
    button('换个方向',()=>{s[3]=0;save();begin(m)})
   }else if(m.destination){
-   prompt('只够带一件行李。按住相册，向左带相机、向上带信、向右带画本。')
+   prompt('只够带一件行李。按住相册，向左带相机、向上带地图、向右带画本。')
   }else prompt('从相机往外拖。向左去海边、向上去山林、向右去城市、向下回家。')
   button('先放下',()=>close())
  }
@@ -39,8 +39,8 @@ export function passage({data,props,cue,chapter,buttons,button,close,save,reward
   const room=m.k===4?2:3
   data.done[room]=true;reward();save();buttons.replaceChildren()
   m.end=3.5;prompt(text)
-  chapter.textContent=(room===2?'邮票':'车票')+'　·　'+count(data)+' / 4'
-  m.message=count(data)===4?'四件信物都在了。去手工馆，把它们放回桌上的画本。':text
+  chapter.textContent=room===2?'没说出口的话':'没能出发的远行'
+  m.message=text
  }
  function pointer(m,e){
   if(m.t<.58||m.end)return true

@@ -23,7 +23,8 @@ function path(c,d,fill,stroke='#573821',w=4){
 export function symbols(order){
  const c=sheet(order.length*145+20,170)
  c.lineJoin='round'
- path(c,order.length===1?'M6 12 L150 6 158 150 15 162Z':'M5 11 L186 14 230 6 582 5 595 143 423 158 270 152 14 161Z','#f6dea7','#955f35',6)
+  // Crayon traces directly on the newspaper and cardboard.
+  c.shadowColor='#f5dfb294';c.shadowBlur=5
  order.forEach((n,i)=>{
   c.save();c.translate(80+i*145,84);c.rotate(i*.08-.12)
   if(n===0)path(c,'M-10 -53 Q-19 21 54 20 Q29 63 -18 46 Q-61 28 -47 -16 Q-40 -43 -10 -53Z','#779ba4')
@@ -34,7 +35,9 @@ export function symbols(order){
   }
   c.restore()
  })
- grain(c);return c.canvas
+  c.globalCompositeOperation='destination-out'
+  for(let y=3;y<170;y+=3){c.fillStyle='rgba(0,0,0,'+(.12+.1*Math.cos(y))+')';c.fillRect(0,y,c.canvas.width,1)}
+  grain(c);return c.canvas
 }
 export function drawing(){
  const c=sheet(1200,720)

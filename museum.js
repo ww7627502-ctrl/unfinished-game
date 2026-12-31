@@ -2,7 +2,7 @@ import {mountHud} from './hud.js?v=41'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=43'
+import {story} from './studio.js?v=44'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
 import {daylight} from './daylight.js?v=30'
@@ -285,7 +285,6 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onlostpointercapture=()=>keys.delete(' ')
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i,atStage=false){
-  if(i===4&&!chapter.unlocked)i=3
   stick.reset()
   crossing=null;path=[];eyeHeight=undefined;boom=.206;zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
@@ -312,7 +311,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   onOpen(){freeControls()},
   choose:chapter.choose,exit:home,attic:()=>location.assign('?attic'),graphics:artwork.graphics
  })
- go.onclick=()=>{if(!go.hidden&&!crossing&&(destination!==4||chapter.unlocked))crossing={to:destination,time:Math.min(.37,doorTime)}}
+ go.onclick=()=>{if(!go.hidden&&!crossing)crossing={to:destination,time:Math.min(.37,doorTime)}}
  hint.textContent=''
  window.onkeydown=e=>{
   if(chapter.thread.active){e.preventDefault();if(!e.repeat)chapter.thread.key(e);return}
@@ -647,14 +646,13 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(hint.textContent!==message)hint.textContent=message
  const [gx,gz,next]=passages[room].reduce((a,b)=>Math.hypot(a[0]-x,a[1]-z)<Math.hypot(b[0]-x,b[1]-z)?a:b);destination=next;go.hidden=Math.hypot(gx-x,gz-z)>32;
  if(air||mantle||room===4&&(floor<-.395||z<441)||room===3&&next===4&&floor<.28)go.hidden=true
-  const locked=next===4&&!chapter.unlocked
  doorTime=go.hidden||lastDoor!==next?0:Math.min(.54,doorTime+dt)
  lastDoor=next
- animateDoors(room,next,!go.hidden&&!locked,dt)
- if(!locked&&!go.hidden&&doorTime>=.53&&!path.length&&Math.hypot(gx-x,gz-z)<12&&dx*(gx-x)+dz*(gz-z)>1)
+ animateDoors(room,next,!go.hidden,dt)
+ if(!go.hidden&&doorTime>=.53&&!path.length&&Math.hypot(gx-x,gz-z)<12&&dx*(gx-x)+dz*(gz-z)>1)
   crossing={to:destination,time:.37}
-  const label=locked?'还缺'+chapter.missing:'前往'+rooms[next][0]
-  go.disabled=locked
+  const label='前往'+rooms[next][0]
+  go.disabled=false
  if(go.textContent!==label)go.textContent=label
  const baseY=point.y+.052+air
  eyeHeight=eyeHeight==null||air||mantle||Math.abs(baseY-eyeHeight)>.045?baseY:T.MathUtils.damp(eyeHeight,baseY,17,dt)
