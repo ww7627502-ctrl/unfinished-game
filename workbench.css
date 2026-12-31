@@ -1,0 +1,35 @@
+#gallery.working47 .chapter{font-size:clamp(14px,2.3vh,24px);top:2.2%;pointer-events:none}
+#gallery.working47 .cue{bottom:max(1.4%,env(safe-area-inset-bottom));width:95%;pointer-events:none}
+#gallery.working47 .cue p{font-size:clamp(13px,2.2vh,18px);padding:2px 18px;margin-bottom:2px}
+#gallery.working47 .cue button{font-size:clamp(13px,2.1vh,18px);padding:5px 12px}
+#gallery .benchVoice{
+ position:absolute;top:8%;left:50%;transform:translateX(-50%);text-align:center;
+ width:max-content;max-width:82%;font:clamp(14px,2.35vh,20px)/1.5 var(--ink-type);
+ color:var(--cream);background:linear-gradient(90deg,transparent,#24130ccc 10% 90%,transparent);
+ padding:3px 6%;text-shadow:var(--shadow);pointer-events:none
+}
+#gallery .benchTools{
+ position:absolute;top:48%;left:max(2vw,env(safe-area-inset-left));transform:translateY(-50%) rotate(-2deg);
+ padding:6px 5px;display:flex;flex-direction:column;background:var(--stock);color:#462f23;
+ border:1px solid #97704a;box-shadow:2px 4px 13px #29150880;outline:1px solid #95744d77;outline-offset:-4px
+}
+#gallery .benchTools:before{content:"";background:#e4ce98b3;width:52%;height:12px;position:absolute;top:-6px;left:25%;transform:rotate(5deg)}
+#gallery .benchTools button{
+ background:none;min-height:30px;padding:clamp(4px,1.15vh,12px) 10px;cursor:pointer;
+ font:clamp(14px,2.2vh,18px)/1.2 var(--ink-type);color:#462f23;
+ text-shadow:none;border:none;pointer-events:auto
+}
+#gallery .benchTools [data-width]{border-block:1px dashed #96735288}
+#gallery .benchTools button:disabled{opacity:.42}
+#gallery .benchTools button[aria-pressed=true]{background:#84372c;color:#fff2cf;transform:rotate(1deg)}
+@media(max-aspect-ratio:13/10){
+ #gallery .benchTools{top:17%;left:50%;flex-direction:row;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;width:min(92vw,550px)}
+ #gallery .benchTools button{padding:6px;width:25%}
+ #gallery .benchVoice{top:6%;font-size:14px}
+ #gallery.working47 .cue{bottom:6%}
+}
+@media(max-height:420px){
+ #gallery .benchTools button{padding:3px 5px;min-height:28px;font-size:13px}
+ #gallery.working47 .cue button{margin:1px 4px;padding:3px 12px}
+ #gallery .benchVoice{top:9%;font-size:13px}
+}

@@ -2,8 +2,8 @@ import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {pick,read as stories} from './visits.js?v=46'
-import {homecoming} from './homecoming.js?v=46'
+import {pick,read as stories} from './visits.js?v=47'
+import {homecoming} from './homecoming.js?v=47'
 import {soundscape} from './soundscape.js?v=43'
 import {stock,palettePaper} from './patina.js?v=45'
 palettePaper()
@@ -1291,7 +1291,7 @@ function interact(handled=false){if(action||art)return;
  return perform('send',1.03,()=>advance(9));
  case 8:return message('揉皱的纸团','“《艺术创想》播完了。胶水挤多了，报纸一直粘手。明天再做。”');
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
- case 10:return message('纸箱里的半只恐龙',stories().paperDino?.stage===3?'这是我第一次做的那只。后来做好的那只，和它的草图收在了一起。':'我以为只差一截尾巴。翻过来一看，肚皮上的广告颜料也只涂了一半。');
+ case 10:return message('纸箱里的半只恐龙',stories().paperStudio?.piece?'当初做到一半的那只还在。新做的那件，已经放回画本了。':'那天电视里已经在播下一集，我还在想自己究竟想做什么。');
  case 11:return message('蓝颜料','颜料已经干了，盖子还是没拧紧。');
  case 12:return message('几张草稿','没开演的小剧场、只包了一半的木翼、忘了送的生日礼物。还有一张没用过的车票。我怎么把它们都忘了？');
  }
@@ -1362,7 +1362,7 @@ function journal(){if(action||art)return;
   $('choices').replaceChildren();
   const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
   add(i===current?(phase===9?'走进博物馆':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
-  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末',stories().paperDino?.stage===3?'我把做好的纸恐龙放回了画本。小时候想存下的五分钟，今天终于花掉了。':'草图上写着“存一颗星星，再玩五分钟”。那天我抄下了材料，连广告颜料的价钱也算好了。','收好');showSketch()});
+  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末',stories().paperStudio?.piece?'我做了一件自己的作品。小时候想存下的五分钟，今天终于花掉了。':'草图上写着“存一颗星星，再玩五分钟”。那天我抄下了材料，连广告颜料的价钱也算好了。','收好');showSketch()});
   if(i===6&&phase>=7)add('看门票',()=>{$('next').click();message('未完成博物馆',leftBlank?'星星留在画本里了。':'那颗纸星星，现在是票上的最后一枚印章。','收好');showTicket(leftBlank?2:3)});
  }
  objects.forEach(([name],i)=>{
@@ -1876,7 +1876,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=46'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=47'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1885,7 +1885,7 @@ if(galleryMode){
    inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull,rise:motion.climbing}:null
    elapsed+=dt;p.copy(point);yaw=face;if(motion.painting)restTime=0;follow(dt,moving);galleryHands(motion)
-  },{tone,fx,foley,graphics,schedule:paperNote.material.map,paperStar:token.clone(),capture:fn=>shutter=fn});
+  },{tone,fx,foley,graphics,voiceChannel(){unlockFx();return !muted&&voiceOn&&ac?mix(ac,'voice'):null},schedule:paperNote.material.map,paperStar:token.clone(),capture:fn=>shutter=fn});
   function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);if(shutter){const take=shutter;shutter=null;take(canvas)}requestAnimationFrame(draw)}
   draw()
  }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点下方重试　'+e.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});

@@ -1,4 +1,4 @@
-import {visits} from './visits.js?v=46'
+import {visits} from './visits.js?v=47'
 import {collection} from './collection.js?v=38'
 const endings={
  quiet:['在馆里走了一圈','什么也没带走。出门时，我又回头看了一眼那张桌子。原来我还记得从哪里开始。'],
@@ -56,7 +56,7 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
    if(unfinished)add('blank','把没做完的样子也展出来')
    if(main)add('mend','把接好的作品放到窗边')
    if(found>=3)add('archive','给拾回的记忆办一次小展')
-   if(i===4&&craft.done)link(routes,'把纸恐龙带回阁楼',()=>location.assign('?attic&homecoming'))
+   if(i===4&&craft.done)link(routes,'把作品带回阁楼',()=>location.assign('?attic&homecoming'))
   }
   panel.querySelector('small').textContent='已写下的夜晚　'+(notes.ends.map(k=>endings[k][0]).join(' · ')||'还没有')+'。收馆会保留进度。'
   function end(k){

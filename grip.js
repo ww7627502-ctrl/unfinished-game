@@ -64,7 +64,8 @@ export function grip(world,camera,avatar){
  palm.rotation.set(0,0,0,'ZXY')
  hand.position.set(.216,-.145,.018)
  hand.rotation.set(.28,Math.PI-1.03,.97,'ZXY')
- const shaft=(c,...a)=>tube(right,c,a.map(([s,r])=>[s,-s*.39,Math.max(0,s-.132)*.29,r]),1)
+ const brush=new T.Group();right.add(brush)
+ const shaft=(c,...a)=>tube(brush,c,a.map(([s,r])=>[s,-s*.39,Math.max(0,s-.132)*.29,r]),1)
  const nib=shaft(0x382338,[0,.0003],[.023,.007],[.036,.006])
  nib.material=nib.material.clone()
  shaft(gold,[.034,.007],[.036,.008],[.062,.008],[.065,.007])
@@ -80,11 +81,13 @@ export function grip(world,camera,avatar){
   root.quaternion.copy(camera.quaternion)
   press=T.MathUtils.damp(press,m.pressed?1:0,20,dt)
   const [x,y]=m.cursor||[.18,-.09],lift=m.pressed?0:.014*(1-press),intro=.6*(1-T.MathUtils.smoothstep(m.t,.4,.85))
-  right.position.set(x,y+lift-intro,0)
+  brush.visible=!m.pinching
+  const pinch=m.pinching?1:0
+  right.position.set(x-.125*pinch,y+(.065-.012*press)*pinch+lift-intro,0)
   right.rotation.z=.14*x-.16*y+lift*3
-  left.position.set(-.35,-.271-intro-.008*press,.001)
+  left.position.set(m.work?-.463:-.35,(m.work?-.302:-.271)-intro-.008*press,.001)
   left.rotation.z=.23+Math.sin(m.t*2)*.013
-  left.scale.setScalar(.89);right.scale.setScalar(.91)
+  left.scale.setScalar(m.work?.83:.89);right.scale.setScalar(.91)
   nib.material.color.set(pigment)
  }
 }

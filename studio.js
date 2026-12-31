@@ -1,11 +1,11 @@
 import {stock} from './patina.js?v=45'
 import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
-import {workshop} from './art-attack.js?v=46'
+import {workshop} from './workbench.js?v=47'
 import {fragments} from './fragments.js?v=46'
 import {evening} from './evening.js?v=46'
 import {conversation} from './dialogue.js?v=34'
-import {visits,finished,key as slot,read,pick} from './visits.js?v=46'
+import {visits,finished,key as slot,read,pick} from './visits.js?v=47'
 import {diary} from './keepsakes.js?v=44'
 import {passage} from './passage.js?v=44'
 import {pieces} from './pieces.js?v=45'
@@ -42,7 +42,7 @@ export function story(args){
   null,null,
   '每年我都替你把这张卡翻一面，免得那句生日快乐晒褪了色。',
   '实习那年，你退掉了车票。可你在地图上走过的路，我都留着。',
-  '还记得放学后看的《艺术创想》吗？那一摞报纸，我替你留着呢。'
+  '还记得放学后看的《艺术创想》吗？大桌上那摞旧报纸，是留给你的。'
  ]
  let room=0,near=false,m=null,notice='',ttl=0,last='',goal=null,aim=null,menu=false,shot=false
  const $=q=>ui.querySelector(q)
@@ -92,7 +92,7 @@ export function story(args){
   if(goal)guideMe()
  }
  function save(){
-  try{localStorage.setItem(slot,JSON.stringify(data))}catch{say('当前浏览器无法保存，离开网页前请留意。')}
+  try{localStorage.setItem(slot,JSON.stringify(data));return true}catch{say('当前浏览器无法保存，离开网页前请留意。')}
  }
  function say(msg){notice=msg;ttl=5}
  function button(label,fn,primary=false){
@@ -140,7 +140,7 @@ export function story(args){
  function enter(i){
   clocks(i);if(show.round||data.trip)save()
   selected=null;room=i;ttl=0;cue.textContent='';refresh()
-  if(i===4)say(craft.done?'我认得它身上那片报纸。':craft.station[5])
+  if(i===4)say(craft.done?'画本里收着上次的作品。今天想再做点什么？':craft.station[5])
   if(i===2||i===3)say(data.done[i]?diary(data)[i]:s[i]?goal[5]:i===2?'礼物做好那天，我忘了把卡片放进去。':'那年第一天实习，我退掉了攒了整个暑假的车票。')
   if(i<2&&ttl<=0)say(play.line(i))
  }
@@ -199,8 +199,8 @@ export function story(args){
   if(near)return inspect()
   if(!lead(goal,room===1&&goal[2]<190?.32:-2))say('这边走不过去。可以退一步，或从菜单回到入口。')
  }
- tag.onclick=()=>room===4&&craft.done&&!selected?location.assign('?attic&homecoming'):
-  room>1&&!selected&&data.done[room]?choose():guideMe()
+ tag.onclick=()=>
+  room>1&&room<4&&!selected&&data.done[room]?choose():guideMe()
  pin.onclick=guideMe
  function snap(){
   if(!shot||m||!book.hidden)return
@@ -287,7 +287,7 @@ export function story(args){
    null,null,
    ['现在才送，会不会太晚了？','翻开那张卡吧。写下今天的日期就好。'],
    ['可我一张照片也没带回来。','那就从这张地图出发，看看你最想在哪儿停下。'],
-   ['那天节目结束，我就得去写作业了。','现在有时间了。试试把旧报纸糊在恐龙身上。']
+   ['那天节目结束，我就得去写作业了。','现在有时间了。桌上有旧报纸，想做什么都行。']
   ]
   const [line,reply,hint]=room<2?play.dialogue(room):complete?['你回来了。要把今天的故事收起来吗？','要是明天还有没做完的呢？','那就留到明天。馆里的灯，我替你关。']:
    [words[room],...replies[room]]
