@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {collection} from './collection.js?v=38'
-import {workshopPreview,previewDesk,read,finished} from './visits.js?v=48'
+import {workshopPreview,previewDesk,read,finished} from './visits.js?v=49'
 import {diary} from './keepsakes.js?v=44'
 import {dress} from './art-attack.js?v=46'
-import {relief} from './papier.js?v=47'
+import {relief} from './papier.js?v=49'
+import {plaque,hanger} from './nameplate.js?v=49'
 import {stock} from './patina.js?v=45'
 
 const V=T.Vector3
@@ -12,13 +13,14 @@ const spots=[[-.077,.029,.10],[.015,.033,0],[-.079,-.025,-.08],[-.006,-.026,.11]
 const labels=['第一排的猫','第七次试飞','给小宇','末班车前','放学以后']
 export function homecoming({scene,camera,loader,shadow,hud,fx,open,close}){
  const d=read(),flags=finished(d)
- flags.push((workshopPreview||flags.every(Boolean))&&(!!d.paperStudio?.piece||d.paperDino?.stage===3))
+ const sign=d.letters?.piece
+ flags.push((workshopPreview||flags.every(Boolean))&&(!!sign||!!d.paperStudio?.piece||d.paperDino?.stage===3))
  const ids=flags.flatMap((yes,i)=>yes?[i]:[])
  const extras=collection.filter(o=>d.notes?.found?.[o.id])
  if(!ids.length&&!extras.length)return
  const stories=diary(d)
  stories[0]=d.show38?.ending==='wait'?'星星停在屋檐上。小废稿替我守着下一场。':'猫跳过了街。第一排，只有小废稿。'
- stories[4]=d.paperStudio?.piece?'这回，我没照着电视做。这是我自己想出来的。':'以前总说等有空再做。这只恐龙，是我今天做的。'
+ stories[4]=sign?'「'+sign.name+'」　小时候想挂在房门上的名字，今天终于有地方挂了。':d.paperStudio?.piece?'这回，我没照着电视做。这是我自己想出来的。':'以前总说等有空再做。这只恐龙，是我今天做的。'
  const prints=[],positions=[],root=new T.Group()
  root.position.copy(center)
  // The open sketchbook rises toward the window.
@@ -72,8 +74,14 @@ export function homecoming({scene,camera,loader,shadow,hud,fx,open,close}){
   const shade=shadow.clone();shade.position.set(.001,-.0001,.001);shade.scale.set(1.22,1.24,1);shade.material=shadow.material.clone();shade.material.opacity=.93;base.add(shade)
   photo(i,base,[play,null,d.handwriting,d.photo][i])
  }
- const handmade=flags[4]&&d.paperStudio?.piece
- if(handmade){
+ const handmade=flags[4]&&(sign||d.paperStudio?.piece)
+ let swinging,elapsed=0
+ if(flags[4]&&sign){
+  const {stand,pivot}=hanger(),{group}=plaque(sign)
+  pivot.add(group);group.position.y=-.426;swinging=pivot
+  stand.scale.setScalar(.075)
+  prints[4].visible=false;positions[4].add(stand);positions[4].userData.model=stand
+ }else if(handmade){
   const {group}=relief(handmade)
   prints[4].visible=false
   group.scale.setScalar(.067)
@@ -175,11 +183,14 @@ export function homecoming({scene,camera,loader,shadow,hud,fx,open,close}){
  function tick(dt,instant=false){
   const t=instant?1:1-Math.exp(-dt*7),base=positions[selected],model=base?.userData.model
   for(const i of ids)positions[i].rotation.y=T.MathUtils.lerp(positions[i].rotation.y,spots[i][2]+(i===selected?twist:0),t)
+  elapsed+=dt
+  if(swinging)swinging.rotation.z=.065*Math.sin(elapsed*3.8)
   root.updateMatrixWorld(true)
   const at=base?base.getWorldPosition(new V()):center.clone()
-  at.y+=model?(selected===4&&!handmade?.028:.01):base?0:.007
+  const framed=selected===4&&sign
+  at.y+=framed?.031:model?(selected===4&&!handmade?.028:.01):base?0:.007
   const scale=base?(model?1.04:.84):2.2
-  const dir=model?new V(0,selected===1||handmade?1.4:.53,-1):new V(.06,1,-.56)
+  const dir=framed?new V(0,.35,-1):model?new V(0,selected===1||handmade?1.4:.53,-1):new V(.06,1,-.56)
   const distance=.114*scale*Math.max(1,1.34/camera.aspect)
   aim.lerp(at,t);eye.lerp(dir.normalize().multiplyScalar(distance).add(at),t)
   camera.position.copy(eye);camera.lookAt(aim);camera.fov=48

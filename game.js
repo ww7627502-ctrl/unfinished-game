@@ -2,8 +2,8 @@ import {mountHud,mix} from './hud.js?v=41'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {workshopPreview,pick,read as stories} from './visits.js?v=48'
-import {homecoming} from './homecoming.js?v=48'
+import {workshopPreview,pick,read as stories} from './visits.js?v=49'
+import {homecoming} from './homecoming.js?v=49'
 import {soundscape} from './soundscape.js?v=43'
 import {stock,palettePaper} from './patina.js?v=45'
 palettePaper()
@@ -518,6 +518,7 @@ function land(dt){
  if(!jump)velocity=0
 }
 function closeTo(id){
+ if(!perched&&(jump>.002||climb||haul||pts[id].up!==topFloor))return false;
  if(id===1)return perched||(!topFloor&&p.x>.395&&p.x<.558&&p.z>.265&&p.z<.33);
  if(perched)return false;
  const a=pts[id],d=Math.hypot(a.x-p.x,a.z-p.z);
@@ -1250,7 +1251,7 @@ function sealTick(d,dt){
 }
 
 function interact(handled=false){if(action||art)return;
- if(!active||modal||haul||climb||film||phase===9&&opening<1)return;if(near==null){route();return}
+ if(!active||modal||haul||climb||film||phase===9&&opening<1||jump>.002&&!perched)return;if(near==null){route();return}
  if(near===13){
   clearKeys();auto=false;drag=null;tapOrigin=null;stopTalk();say('');foley('leaf')
   const wave=()=>scrap.greet()
@@ -1291,7 +1292,7 @@ function interact(handled=false){if(action||art)return;
  return perform('send',1.03,()=>advance(9));
  case 8:return message('揉皱的纸团','“《艺术创想》播完了。胶水挤多了，报纸一直粘手。明天再做。”');
  case 9:return message('旧木箱','侧面写着“我的东西，别扔”。底下又加了两个感叹号。');
- case 10:return message('纸箱里的半只恐龙',stories().paperStudio?.piece?'当初做到一半的那只还在。新做的那件，已经放回画本了。':'那天电视里已经在播下一集，我还在想自己究竟想做什么。');
+ case 10:return message('纸箱里的半只恐龙',stories().letters?.piece?'恐龙还差半边。旁边那块门牌上，已经有我的名字了。':stories().paperStudio?.piece?'当初做到一半的那只还在。新做的那件，已经放回画本了。':'那天电视里已经在播下一集，我还在想自己究竟想做什么。');
  case 11:return message('蓝颜料','颜料已经干了，盖子还是没拧紧。');
  case 12:return message('几张草稿','没开演的小剧场、只包了一半的木翼、忘了送的生日礼物。还有一张没用过的车票。我怎么把它们都忘了？');
  }
@@ -1362,7 +1363,7 @@ function journal(){if(action||art)return;
   $('choices').replaceChildren();
   const add=(name,fn)=>{const b=document.createElement('button');b.textContent=name;b.onclick=fn;$('choices').append(b)};
   add(i===current?(phase===9?'走进博物馆':near===targetId()?'立即互动':'带我过去'):'回到当前任务',()=>{if(i!==current)return select(current);$('next').click();route()});
-  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末',stories().paperStudio?.piece?'我做了一件自己的作品。小时候想存下的五分钟，今天终于花掉了。':'草图上写着“存一颗星星，再玩五分钟”。那天我抄下了材料，连广告颜料的价钱也算好了。','收好');showSketch()});
+  if(i===0)add('看恐龙草图',()=>{$('next').click();message('那年期末',stories().letters?.piece||stories().paperStudio?.piece?'我做了一件自己的作品。小时候想存下的五分钟，今天终于花掉了。':'草图上写着“存一颗星星，再玩五分钟”。那天我抄下了材料，连广告颜料的价钱也算好了。','收好');showSketch()});
   if(i===6&&phase>=7)add('看门票',()=>{$('next').click();message('未完成博物馆',leftBlank?'星星留在画本里了。':'那颗纸星星，现在是票上的最后一枚印章。','收好');showTicket(leftBlank?2:3)});
  }
  objects.forEach(([name],i)=>{
@@ -1627,10 +1628,10 @@ function update(dt){
    (pts[13].x-p.x)*Math.sin(yaw)+(pts[13].z-p.z)*Math.cos(yaw)>.015){
    near=13;
   }
-  else if(!auto&&extras){
+  else if(!auto&&extras&&jump<.002){
    for(const i of [8,9,11,12,1]){
     const a=pts[i],x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
-    if(a.up===topFloor&&(i!==1||phase>=2)&&d<a.range&&(i!==1||closeTo(1))&&x*Math.sin(yaw)+z*Math.cos(yaw)>d*.87){near=i;break}
+    if(a.up===topFloor&&(i!==1||phase>=2)&&d<a.range&&Math.abs(a.y-p.y)<.17&&(i!==1||closeTo(1))&&x*Math.sin(yaw)+z*Math.cos(yaw)>d*.87){near=i;break}
    }
   }
   $('chapter').textContent=phase===1?'阁楼　·　旧纸箱':phase===9?'阁楼　·　展馆入口':'阁楼　·　自制入场券';
@@ -1876,7 +1877,7 @@ if(galleryMode){
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=48'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=49'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{

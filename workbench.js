@@ -1,18 +1,18 @@
 import * as T from 'three'
 import {grip} from './grip.js?v=47'
-import {relief,inks,supplies} from './papier.js?v=47'
-import {narration,cues} from './workshop-voice.js?v=47'
-import {workshopPreview} from './visits.js?v=48'
+import {inks} from './papier.js?v=49'
+import {narration,cues} from './workshop-voice.js?v=49'
+import {workshopPreview} from './visits.js?v=49'
 
+import {plaque,hanger,supplies} from './nameplate.js?v=49'
 const V=T.Vector3
-const labels={build:'揉报纸',cut:'压低',glue:'白乳胶',paint:'上色'}
-const help={build:'在纸上拖出形状，叠着揉能长高。再蘸左上角的白乳胶',cut:'在凸起的地方拖动，压低纸团',glue:'在纸塑上刷白乳胶，刷白的部分可以上色',paint:'点右边的颜料，给刷过胶的地方上色'}
-const sizes=['细','中','粗']
+const titles={sign:'没挂起来的名字',roll:'揉报纸，拼字母',tape:'胶带固定',tissue:'包上纸巾',glue:'刷白乳胶',paint:'广告颜料',finish:'挂起来了'}
+const help={sign:'用拼音或名字的首字母，拼一串能挂起来的字母',roll:'从左边报纸堆拖出纸团，放到一段浅色轮廓上，松手拼成笔画',tape:'从左侧胶带卷拉出胶带，划过报纸接头',tissue:'从左下角抽纸巾，拖过每个字母，包住报纸',glue:'蘸左上角的白乳胶，来回刷湿纸巾',paint:'点右边塑料杯蘸颜料，在字母上涂色',finish:'拨一拨自己的名字，再带它回阁楼。'}
 export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,buttons,chapter,finish,data,save,voiceChannel}){
- const record=data.paperStudio??={draft:[]}
- const work=record.draft
+ const empty=()=>({name:'',parts:[],tied:false,color:-1})
+ const archive=data.letters??={},record=archive.draft??=empty()
  const objects=[]
- world.traverse(o=>{if([53,66].includes(o.userData.sourceId))objects.push(o)})
+ world.traverse(o=>{if(o.userData.sourceId===66)objects.push(o)})
  const root=new T.Group(),ray=new T.Raycaster(),light=new T.PointLight(0xffdcaa,0,.52)
  world.add(root,light)
  root.visible=false
@@ -22,209 +22,262 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
  light.position.copy(root.localToWorld(new V(-.49,.85,-.25)))
  const rot=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(eye,target,new V(0,1,0)))
  const inv=root.matrixWorld.clone().invert()
- const history=[]
+
  const tools=document.createElement('div'),caption=document.createElement('div')
  tools.className='benchTools';caption.className='benchVoice';caption.setAttribute('aria-live','polite')
  tools.hidden=caption.hidden=true;ui.append(tools,caption)
  const voice=narration(voiceChannel,caption)
- let mode,model,pans,bowl,hands,stroke,warning,repeat
- const done=()=>!!record.piece
- function prepare(){
-  if(model)return
-  model=relief(work);root.add(model.group)
-  ;({pans,bowl}=supplies(root))
-  hands=grip(world,camera,avatar)
+ let mode,model,hands,warning,repeat
+ const done=()=>!!archive.piece
+
+ let display,drag,angle=0,speed=0,kit,loaded=false
+ const history=[]
+ function instruction(){
+  const k=mode.tool,key={roll:'placed',tape:'taped',tissue:'tissue',glue:'glued'}[k]
+  if(!key)return help[k]
+  const count=record.parts.filter(p=>p[key]).length
+  return help[k]+'　'+count+' / '+record.parts.length
  }
- function say(id){repeat=id;voice.play(id)}
+ const input=document.createElement('input')
+ input.placeholder='例如 XIAO';input.maxLength=6;input.autocomplete='off';input.spellcheck=false
+ input.setAttribute('aria-label','1 到 6 个英文字母')
+ input.style.cssText='width:9em;padding:6px;font:bold 16px Georgia;color:#49251b;background:#ffe7b8;pointer-events:auto;border:1px solid #824929;text-align:center;text-transform:uppercase'
+ input.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing)sign()}
+ const say=id=>{repeat=id;voice.play(id)}
  window.addEventListener('pagehide',()=>voice.stop())
- function hint(text){
-  cue.textContent=text;clearTimeout(warning)
-  warning=setTimeout(()=>{if(mode&&!mode.review)cue.textContent=help[mode.tool]},2500)
+ function prepare(){
+  if(kit)return
+  display=hanger();root.add(display.stand);display.stand.visible=false
+  kit=supplies(root);hands=grip(world,camera,avatar)
  }
- function tool(id){
-  if(stroke)return
-  if(id==='glue'&&!model.built)return hint('先揉出一块纸，大小随你。')
-  if(id==='paint'&&!model.glued)return hint('先在纸塑上刷一点白乳胶。')
-  mode.intro=false
-  mode.tool=record.tool=id
-  mode.pinching=id==='build'||id==='cut'
-  mode.width=record[id]??(id==='paint'?0:2)
-  say(id);draw()
+ function hint(msg){
+  cue.textContent=msg;clearTimeout(warning)
+  warning=setTimeout(()=>{if(mode)cue.textContent=instruction()},2800)
+  return true
  }
- function select(i){
-  if(!model.glued)return hint('先揉纸，再给想涂色的地方刷胶。')
-  if(mode.tool!=='paint')tool('paint')
-  record.color=i;fx('brush');draw()
+ function set(tool,speak=true){
+  mode.tool=tool;mode.pinching=!['paint','glue'].includes(tool)
+  if(speak)say(tool)
+  draw()
  }
- function display(){
-  for(let i=0;i<pans.length;i++)pans[i].position.y=mode.tool==='paint'&&record.color===i?.073:.057
-  for(const b of tools.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',b.dataset.tool===mode.tool)
-  tools.querySelector('[data-width]').textContent='笔触 · '+sizes[mode.width]
-  tools.querySelector('[data-back]').disabled=!work.length
-  tools.querySelector('[data-forward]').disabled=!history.length
-  tools.querySelector('[data-clear]').disabled=!work.length
+ function action(text,fn){
+  const b=document.createElement('button');b.textContent=text
+  b.onclick=()=>{if(!mode.pressed){fn();b.blur()}};tools.append(b)
  }
- function action(label,fn,key){
-  const b=document.createElement('button');b.textContent=label;b.onclick=()=>{b.blur();if(!stroke)fn()};tools.append(b)
-  if(key)b.dataset[key]=''
-  return b
+ function backup(){
+  history.push(structuredClone(record.parts));if(history.length>32)history.shift()
  }
- function edit(redo=false){
-  if(stroke||mode.review)return
-  const a=redo?history:work,b=redo?work:history
-  if(!a.length)return
-  b.push(a.pop());model.replay(work);save();foley('leaf')
-  if(!model.built||!model.glued&&mode.tool==='paint')tool(model.built?'glue':'build')
-  else display()
+ function stage(){
+  if(!record.name)return 'sign'
+  if(record.tied)return 'finish'
+  for(const [key,stage] of [['placed','roll'],['taped','tape'],['tissue','tissue'],['glued','glue']])
+   if(record.parts.some(o=>!o[key]))return stage
+  return 'paint'
  }
  function draw(){
   clearTimeout(warning);tools.replaceChildren();buttons.replaceChildren()
-  tools.hidden=!!mode.review
+  const k=mode.tool
+  tools.hidden=mode.review||k==='sign'
+  cue.textContent=instruction()
+  chapter.textContent='《艺术创想》　·　'+titles[k]+(workshopPreview?'　/　试玩':'')
   if(mode.review){
-   cue.textContent='左右拖动，转一转刚做好的纸塑。'
-   button('继续做',()=>{unfold();voice.stop();draw()})
-   button(record.piece?'替换收藏，回阁楼':'收进画本，回阁楼',()=>{
-    const previous=record.piece
-    record.piece=work.slice()
-    if(!save()){record.piece=previous;return hint('没有足够的本地空间，请先保留这个页面。')}
-    voice.stop();fx('fold');location.assign(workshopPreview?'?attic&homecoming&preview=workshop&v=hands48':'?attic&homecoming')
+   button('继续上色',()=>{record.tied=false;layout(false);model.update();save();set('paint')})
+   button('挂回阁楼',()=>{
+    const prior=archive.piece
+    archive.piece=structuredClone(record)
+    if(!save()){archive.piece=prior;return hint('本地存储空间不足，请先保留这个页面。')}
+    voice.stop();fx('fold')
+    location.assign(workshopPreview?'?attic&homecoming&preview=workshop&v=hands49':'?attic&homecoming')
    },true)
    return
   }
-  for(const [key,label] of Object.entries(labels))action(label,()=>tool(key)).dataset.tool=key
-  action('',()=>{mode.width=(mode.width+1)%3;record[mode.tool]=mode.width;display()},'width')
-  action('撤销',()=>edit(),'back');action('重做',()=>edit(true),'forward')
-  action('换张纸',()=>{
-   if(!work.length)return
-   if(!mode.reset||mode.t>mode.reset){
-    mode.reset=mode.t+3
-    return hint('再点一次换张纸，画本里已收藏的作品会保留。')
-   }
-   history.length=0;work.length=0;model.replay(work);tool('build');save()
-  },'clear')
-  cue.textContent=help[mode.tool]
-  button(cues[repeat||mode.tool].file?'重听提示':'重看提示',()=>say(repeat||mode.tool))
+  if(k==='paint')action(mode.fine?'细笔':'宽笔',()=>{mode.fine=!mode.fine;draw()})
+  if(history.length)action('撤销',()=>{
+   record.parts=history.pop();model.update();save();set(stage())
+  })
+  action('重新拼',()=>{
+   if(!mode.reset||mode.t>mode.reset){mode.reset=mode.t+3;return hint('再点一次清空草稿，阁楼里的收藏会保留。')}
+   Object.assign(record,empty());history.length=0;loaded=false
+   model.group.removeFromParent();model.dispose();model=null;save();set('sign')
+  })
+  if(k==='sign'){
+   input.value=''
+   buttons.append(input)
+   button('开始拼',sign,true)
+  }else{
+   button(cues[repeat||k].file?'重听提示':'重看提示',()=>say(repeat||k))
+   if(k==='paint')button('穿绳挂起',()=>{
+    if(record.parts.some(d=>!d.paint?.some(v=>v!=null)))return hint('还有报纸笔画没沾到颜色，给它也添一笔吧。')
+    record.tied=true;model.update();layout(true);save();fx('chime');set('finish')
+   },true)
+  }
   button(workshopPreview?'退出试玩':'先放下',exit)
-  button('欣赏作品',()=>{
-   if(stroke)endStroke()
-   if(!model.built)return hint('先在纸面上揉出一个形状。')
-   if(!model.glued)return hint('刷一点白乳胶，让纸塑定型。')
-   if(!model.painted)return hint('选一种颜色，给纸塑留下第一笔。')
-   mode.review=true;mode.started=mode.t;mode.angle=0;say('finish');draw()
-  },true)
-  display()
+ }
+ function sign(){
+  const name=input.value.trim().toUpperCase()
+  if(!/^[A-Z]{1,6}$/.test(name))return hint('请用 1 到 6 个英文字母，可以是拼音缩写。')
+  record.name=name;model=plaque(record)
+  record.parts=model.parts.map(()=>({}));layout(false);save();fx('fold');set('roll')
+ }
+ function layout(up){
+  mode.review=up;display.stand.visible=up;mode.started=mode.t
+  if(up){
+   display.pivot.add(model.group);model.group.position.set(0,-.426,0)
+   model.group.rotation.set(0,0,0);angle=.16;speed=0
+  }else{
+   root.add(model.group);model.group.position.set(0,.012+model.r,.016);model.group.rotation.set(-Math.PI/2,0,0)
+  }
  }
  function start(){
   prepare()
-  mode={k:0,mode:'paint',work:true,pressed:false,t:0,from:camera.position.clone(),q:camera.quaternion.clone(),lens:camera.fov}
-  record.color??=0
-  root.visible=true;chapter.hidden=false;chapter.textContent='《艺术创想》　·　放学后的工作桌'+(workshopPreview?'　·　试玩':'')
-  if(workshopPreview)mode.t=.63
-  ui.classList.add('reading','working47')
-  if(work.length)tool(model.built?(record.tool==='paint'&&!model.glued?'glue':record.tool||'build'):'build')
-  else{mode.tool='build';mode.width=record.build??2;mode.pinching=true;draw()}
-  if(!work.length){mode.intro=true;say('welcome')}
-  foley('leaf')
- }
- function endStroke(){
-  if(stroke?.points.length){work.push(stroke);history.length=0;save();display()}
-  else if(stroke?.tool==='glue')hint('沿着凸起的纸团刷，让报纸变白。')
-  else if(stroke?.tool==='paint')hint('笔尖要落在已刷白的纸面上。')
-  stroke=null;mode.pressed=false;mode.id=null
+  mode={k:0,mode:'paint',work:true,pressed:false,t:workshopPreview?.64:0,from:camera.position.clone(),q:camera.quaternion.clone(),lens:camera.fov}
+  root.visible=true;chapter.hidden=false;ui.classList.add('reading','working47')
+  if(record.name){model??=plaque(record);layout(record.tied)}
+  const k=stage()
+  set(k,false);say(k==='sign'?'welcome':k);foley('leaf')
  }
  function exit(){
-  endStroke();save();clearTimeout(warning);voice.stop()
-  if(workshopPreview)return location.replace('?v=hands48')
-  unfold();mode=null;hands(null);tools.hidden=true;root.visible=false;light.intensity=0
+  if(mode.pressed)endStroke()
+  save();clearTimeout(warning);voice.stop()
+  if(workshopPreview)return location.replace('?v=hands49')
+  mode=null;hands(null);tools.hidden=true;root.visible=false;light.intensity=0
   ui.classList.remove('working47')
-  finish(work.length?'纸塑留在桌上了。下次接着做。':'报纸还在，等我想好了再来。')
+  finish('报纸和胶带都留在这里。下次还可以接着拼。')
+ }
+ function endStroke(){
+  if(mode.tool==='roll'&&drag?.part){
+   backup();record.parts[drag.part.id].placed=true;foley('leaf');mode.changed=true
+  }
+  kit.ball.visible=kit.sheet.visible=false
+  if(model){
+   for(const p of model.parts)p.bundle.scale.setScalar(1)
+   model.update()
+  }
+  if(mode.changed){
+   save()
+   const next=stage()
+   if(next===mode.tool)draw()
+   else set(next)
+  }
+  mode.id=null;mode.pressed=false;mode.changed=false;drag=null
+ }
+ function brush(pt){
+  const k=mode.tool
+  if(k==='roll'){
+   drag.part=model.closest(pt,id=>!record.parts[id].placed)
+   for(const p of model.parts)if(!record.parts[p.id].placed){
+    p.bundle.material=p===drag.part?p.skin:mode.ghost
+   }
+   kit.ball.visible=!drag.part;kit.ball.position.set(pt.x,.105,.016-pt.y)
+   const squeeze=T.MathUtils.smoothstep(Math.hypot(pt.x+.61,pt.y-.08),0,.18)
+   kit.ball.scale.set(1.38-.41*squeeze,.14+.74*squeeze,1.13-.22*squeeze)
+   kit.ball.rotation.x=.42*squeeze;kit.ball.rotation.z=pt.x*4
+   return
+  }
+  if(k==='tissue'||k==='tape'){
+   kit.sheet.visible=true;kit.sheet.position.set(pt.x+.045,.115,.048-pt.y)
+   kit.sheet.rotation.y=k==='tape'?-.3:-.1
+  }
+  const part=model.closest(pt)
+  if(!part)return
+  const d=record.parts[part.id]
+  if(k==='tape'&&d.taped||k==='tissue'&&d.tissue)return
+  if(!mode.changed){backup();mode.changed=true}
+  if(k==='tape')d.taped=true
+  if(k==='tissue')d.tissue=true
+  if(k==='glue'){
+   d.wet??=[]
+   part.samples.forEach((v,i)=>{if(Math.hypot(pt.x-v.x,pt.y-v.y)<.099)d.wet[i]=true})
+   d.glued=d.wet.filter(Boolean).length>=part.samples.length*.82
+  }
+  if(k==='paint'){
+   d.paint??=[]
+   part.samples.forEach((v,i)=>{
+    if(Math.hypot(pt.x-v.x,pt.y-v.y)<(mode.fine?.045:.085))d.paint[i]=record.color
+   })
+  }
+  model.update(part)
+  if(!mode.last||mode.t-mode.last>.17){mode.last=mode.t;if(mode.pinching)foley('leaf');else fx('brush',pt.x)}
  }
  function pointer(e){
-  if(!mode||mode.t<.62)return true
-  if(mode.review){
-   if(e.type==='pointerdown'){
-    mode.drag={id:e.pointerId,x:e.clientX,angle:mode.angle};e.target.setPointerCapture(e.pointerId)
-   }else if(mode.drag?.id===e.pointerId){
-    if(e.type==='pointermove')mode.angle=mode.drag.angle+(e.clientX-mode.drag.x)*.012
-    else mode.drag=null
-   }
-   return true
-  }
-  if(mode.id!=null&&mode.id!==e.pointerId)return true
-  if(e.type==='pointerup'||e.type==='pointercancel'){
-   if(mode.id!=null)endStroke()
-   return true
-  }
-  const r=e.target.getBoundingClientRect()
-  const x=(e.clientX-r.left)/r.width-.5,y=.5-(e.clientY-r.top)/r.height
+  if(!mode||mode.t<.62||mode.id!=null&&mode.id!==e.pointerId)return true
+  const r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=.5-(e.clientY-r.top)/r.height
   const span=Math.min(1,camera.aspect/1.55)
   mode.cursor=[x*camera.aspect/span,y/span];mode.touch=mode.t
   ray.setFromCamera({x:2*x,y:2*y},camera)
-  if(e.type==='pointerdown'){
-   if(stroke)return true
-   if(ray.intersectObject(bowl,true).length){tool('glue');fx('brush');return true}
-   const cup=ray.intersectObjects(pans,true)[0]?.object
-   if(cup){select(pans.indexOf(cup.parent===root?cup:cup.parent));return true}
-   const localRay=ray.ray.clone().applyMatrix4(inv)
-   const flat=localRay.at(-localRay.origin.y/localRay.direction.y,new V())
-   if(flat.x<-.50&&flat.x>-.78&&Math.abs(flat.z)<.32){tool('build');return true}
-   if(flat.x>.53&&flat.x<.73&&Math.abs(flat.z)<.35){select(T.MathUtils.clamp(Math.round(flat.z/.096)+3,0,6));return true}
-   mode.id=e.pointerId;mode.pressed=true;mode.reset=0
-   e.target.setPointerCapture(e.pointerId)
-   stroke={tool:mode.tool,width:mode.width,color:record.color,points:[]}
+  const down=e.type==='pointerdown',up=e.type==='pointerup'||e.type==='pointercancel'
+  if(mode.review){
+   if(down){drag=x;mode.id=e.pointerId;e.target.setPointerCapture(e.pointerId)}
+   if(drag!=null){speed=T.MathUtils.clamp(speed+(x-drag)*16,-3,3);drag=x}
+   if(up){mode.id=null;drag=null}
+   return true
   }
-  if(!stroke)return true
-  const point=model.hit(ray.ray.clone().applyMatrix4(inv))
-  if(point&&model.add(stroke,point)){
-   if(mode.intro&&caption.hidden){mode.intro=false;say('build')}
-   if(!mode.last||mode.t-mode.last>.19){
-    mode.last=mode.t
-    if(mode.pinching)foley('leaf');else fx('brush',x)
+  const k=mode.tool
+  if(k==='sign')return true
+  const line=ray.ray.clone().applyMatrix4(inv)
+  const p=line.at((.012+2*model.r-line.origin.y)/line.direction.y,new V())
+  const point={x:p.x,y:.016-p.z}
+  if(down){
+   const source={roll:kit.scrap,tape:kit.tape,tissue:kit.tissue,glue:kit.bowl}[k]
+   const cup=kit.pans.findIndex(o=>ray.intersectObject(o,true).length)
+   if(cup>=0){
+    if(k!=='paint')return hint('先拼好字母，等纸巾和白乳胶定型再上色。')
+    record.color=cup
+    kit.pans.forEach((o,i)=>o.position.y=i===cup?.016:0)
+    fx('brush');save();return true
    }
+   if(source&&!ray.intersectObject(source,true).length&&Math.hypot(p.x-source.position.x,p.z-source.position.z)>.098&&!(k==='glue'&&loaded))return hint(help[k])
+   if(k==='glue')loaded=true
+   if(k==='paint'&&record.color<0)return hint('先在右边的塑料杯里蘸一种颜色。')
+   mode.id=e.pointerId;mode.pressed=true;mode.reset=0;e.target.setPointerCapture(e.pointerId)
+   drag={};mode.ghost=model.parts.find(p=>!record.parts[p.id].placed)?.bundle.material
+   if(k==='tape'||k==='tissue'){
+    kit.sheet.material.color.set(k==='tape'?0xe7aa4e:0xfff6db)
+    kit.sheet.scale.z=k==='tape'?.32:1
+   }
+   if(mode.pinching)foley('leaf')
   }
+  if(mode.id==null)return true
+  if(e.type==='pointercancel'){drag.part=null;endStroke();return true}
+  const last=drag.pt||point
+  const n=k==='roll'?1:Math.min(36,Math.max(1,Math.ceil(Math.hypot(point.x-last.x,point.y-last.y)/.023)))
+  for(let j=1;j<=n;j++)brush({x:last.x+(point.x-last.x)*j/n,y:last.y+(point.y-last.y)*j/n})
+  drag.pt=point
+  if(up)endStroke()
   return true
- }
- function unfold(){
-  mode.review=false;mode.drag=null
-  mode.orbit=0
  }
  function cinema(dt){
   mode.t+=dt
   const t=T.MathUtils.smoothstep(mode.t,0,.63)
-  avatar.visible=shadow.visible=false
-  light.intensity=.046*t
+  avatar.visible=shadow.visible=false;light.intensity=.046*t
   camera.position.lerpVectors(mode.from,eye,t);camera.quaternion.slerpQuaternions(mode.q,rot,t)
   const lens=2*Math.atan(.51*Math.max(1,1.52/camera.aspect))
   camera.fov=T.MathUtils.lerp(mode.lens,T.MathUtils.radToDeg(lens),t)
-  camera.updateProjectionMatrix();camera.updateMatrixWorld()
-  if(mode.intro&&mode.t>5&&caption.hidden){mode.intro=false;say('build')}
-  if(!mode.pressed&&(!mode.cursor||mode.t-mode.touch>1.3))mode.cursor=[.31,-.21]
   if(mode.review){
-   mode.orbit=T.MathUtils.damp(mode.orbit||0,mode.angle,12,dt)
-   const look=root.localToWorld(new V(0,.04,0)),theta=mode.orbit
-   const view=root.localToWorld(new V(-.71*Math.sin(theta),.812,.71*Math.cos(theta)))
-   const mix=T.MathUtils.smoothstep(mode.t-mode.started,0,.52)
-   camera.position.lerp(view,mix);camera.lookAt(target.clone().lerp(look,mix));camera.updateMatrixWorld()
+   speed+=(-angle*17-speed*1.7)*dt;angle=T.MathUtils.clamp(angle+speed*dt,-.55,.55)
+   display.pivot.rotation.z=angle;display.pivot.rotation.y=.24*Math.sin(mode.t*1.5)
+   const look=root.localToWorld(new V(0,.422,0)),view=root.localToWorld(new V(.16,.68,1.09))
+   const mix=T.MathUtils.smoothstep(mode.t-mode.started,0,.48)
+   camera.position.lerp(view,mix);camera.lookAt(target.clone().lerp(look,mix))
   }
-  model.flush()
-  hands(mode.review?null:mode,dt,mode.tool==='glue'?'#fff4de':inks[record.color])
+  camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  if(!mode.pressed&&(!mode.cursor||mode.t-mode.touch>1.3))mode.cursor=[.41,-.26]
+  hands(mode.review||mode.tool==='sign'?null:mode,dt,mode.tool==='glue'?'#fff4de':inks[record.color]||"#f5dfad")
  }
  function key(e){
-  if(e.code==='Escape'){if(mode.review){unfold();voice.stop();draw()}else exit()}
-  if(e.code==='KeyZ')edit(e.shiftKey)
-  if(e.code==='KeyY')edit(true)
+  if(e.code==='Escape')exit()
   return true
  }
  function tag(el){
   el.querySelector('b').textContent='手工馆　·　《艺术创想》'
-  el.querySelector('em').textContent=work.length?'回到大木桌，继续做纸塑':'去大木桌，做一件自己的纸塑'
+  el.querySelector('em').textContent=record.name?'回到大木桌，继续做名牌':'去大木桌，做一块自己的名牌'
   el.querySelector('i').textContent='点击带路'
  }
  function journal(p,leave,choose){
-  p.innerHTML='<button class="close">×</button><h2>放学后的《艺术创想》</h2><p>小时候放学回家，总爱看尼尔在电视里把废纸变成玩具。等我找齐材料，就该收书包了。今天没有铃声。去沾着颜料的大桌子，揉出轮廓，刷白乳胶，再用广告颜料上色。</p><button>选展馆</button>'
+  p.innerHTML='<button class="close">×</button><h2>放学后的《艺术创想》</h2><p>小时候放学回家，总爱看尼尔在电视里把废纸变成玩具。等我找齐材料，就该收书包了。今天没有铃声。去沾着颜料的大桌子，把旧报纸揉成名字，用胶带缠好，包上纸巾刷白乳胶，再蘸广告颜料。那块没来得及挂的名牌，今天可以带回家。</p><button>选展馆</button>'
   p.firstChild.onclick=leave;p.lastChild.onclick=choose
  }
- return {get objects(){return objects},get busy(){return !!mode},get stage(){return done()?3:work.length?1:0},get done(){return done()},
+ return {get objects(){return objects},get busy(){return !!mode},get stage(){return done()?3:record.name?1:0},get done(){return done()},
   get station(){return [4,682,505,20,[721,525,-.26],'走近沾着颜料的大木桌','坐到工作桌前']},
   tag,journal,start,key,pointer,cinema}
 }

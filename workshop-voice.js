@@ -1,12 +1,13 @@
 // Put cleared dialogue in assets/workshop/ and set file to its filename.
 // One complete recording can be reused with different start/end times in seconds.
 export const cues={
- welcome:{text:'小时候看《艺术创想》，尼尔用旧报纸做玩具。今天，工作桌归你了。',file:''},
- build:{text:'拿一张旧报纸，沿着你想要的轮廓揉。再叠一层，瞧，它鼓起来了！',file:''},
- cut:{text:'用手指把多出来的纸压回去。想换个形状，随时都可以。',file:''},
- glue:{text:'蘸一点白乳胶，顺着纸的起伏轻轻刷。白色的地方就可以上色了。',file:''},
- paint:{text:'从右边挑一种广告颜料，在刷过胶的地方画。留一点报纸也很好看。',file:''},
- finish:{text:'以前总说等有空再做。今天，我有空。',file:''}
+ welcome:{text:'那年放学，我跟着《艺术创想》揉了一团报纸。还没拼出第一个字母，就被喊去写作业了。',file:''},
+ roll:{text:'拿起旧报纸，揉成团，再搓长、弯一弯。第一笔放哪儿，由你来。',file:''},
+ tape:{text:'一松手，字母就要散了。拉一截胶带，把接头缠牢。',file:''},
+ tissue:{text:'抽一张纸巾，轻轻包住报纸。别把字母中间的小洞堵住啦。',file:''},
+ glue:{text:'用笔蘸点白乳胶，把纸巾刷平。还有没刷到的地方吗？',file:''},
+ paint:{text:'纸巾干了。还记得那一排塑料杯吗？挑一杯广告颜料，试试颜色吧。',file:''},
+ finish:{text:'以前总说，等写完作业再来。今天，我真的回来了。',file:''}
 }
 export function narration(channel,caption){
  const cache=new Map()

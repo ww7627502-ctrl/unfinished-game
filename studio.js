@@ -1,11 +1,12 @@
+import {approach} from './approach.js?v=49'
 import {stock} from './patina.js?v=45'
 import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
-import {workshop} from './workbench.js?v=48'
+import {workshop} from './workbench.js?v=49'
 import {fragments} from './fragments.js?v=46'
 import {evening} from './evening.js?v=46'
 import {conversation} from './dialogue.js?v=34'
-import {workshopPreview,visits,finished,key as slot,read,pick} from './visits.js?v=48'
+import {workshopPreview,visits,finished,key as slot,read,pick} from './visits.js?v=49'
 import {diary} from './keepsakes.js?v=44'
 import {passage} from './passage.js?v=44'
 import {pieces} from './pieces.js?v=45'
@@ -55,6 +56,7 @@ export function story(args){
  <div class="cue"><p aria-live="polite"></p><div></div></div>
  <div class="booklet" hidden><section role="dialog" aria-label="随身本"></section></div>`)
  const tag=$('.thread'),book=$('.booklet'),chapter=$('.chapter'),pin=$('.bearing'),cue=$('.cue p'),buttons=$('.cue div')
+ let at=null
  const after=fragments({...args,chapter,cue,buttons,button,notes,save,easel:c=>{props.street.pick(c);follow(104)},finish:close})
  const props=pieces({...args,data})
  const trip=passage({...args,data,props,chapter,cue,buttons,button,save,reward,close,reshoot})
@@ -106,7 +108,7 @@ export function story(args){
   const items=after.exhibits.filter(o=>o.room===room)
   $('.toStories').textContent=n===4?'手工馆已开放　›':'展馆故事　'+n+'/4　›'
   $('.toThings').textContent='本馆展品　'+items.filter(o=>notes.found[o.id]).length+'/'+items.length+'　›'
-  goal=selected?.goal??(room===4?craft.station:stops[index()])
+  goal=approach(selected?.goal??(room===4?craft.station:stops[index()]),selected?.id??(room===4?'desk':'main'+index()))
   shot=room===3&&s[3]===1;ui.classList.toggle('taking',shot)
   $('.photoFrame').hidden=!shot
   if(selected){
@@ -198,7 +200,7 @@ export function story(args){
   if(shot)return snap()
   turn(...goal[4])
   if(near)return inspect()
-  if(!lead(goal,room===1&&goal[2]<190?.32:-2))say('这边走不过去。可以退一步，或从菜单回到入口。')
+  if(!lead(goal,room===1&&goal[4][2]>.32?.32:-2))say('这边走不过去。可以退一步，或从菜单回到入口。')
  }
  tag.onclick=()=>
   room>1&&room<4&&!selected&&data.done[room]?choose():guideMe()
@@ -217,13 +219,13 @@ export function story(args){
   })
  }
  function inspectSide(item){
-  if(!item||after.busy||m||craft.busy||menu||!book.hidden)return
+  if(!item||!at||!canReach(item.objects)||after.busy||m||craft.busy||menu||!book.hidden)return
   clear();ttl=0;notes.last=item.name;pin.hidden=true
   if(item.id===104)return focus(0)
   after.start(item)
  }
  function inspect(){
-  if(!near||!goal||menu||m||craft.busy||!book.hidden)return
+  if(!near||!goal||!canReach(targets())||menu||m||craft.busy||!book.hidden)return
   if(selected)return inspectSide(selected)
   notes.last=visits[room][1]
   clear();ttl=0
@@ -288,7 +290,7 @@ export function story(args){
    null,null,
    ['现在才送，会不会太晚了？','翻开那张卡吧。写下今天的日期就好。'],
    ['可我一张照片也没带回来。','那就从这张地图出发，看看你最想在哪儿停下。'],
-   ['那天节目结束，我就得去写作业了。','现在有时间了。桌上有旧报纸，想做什么都行。']
+   ['那块没写名字的门牌，你还留着？','在大木桌上。写好名字，就带它回阁楼吧。']
   ]
   const [line,reply,hint]=room<2?play.dialogue(room):complete?['你回来了。要把今天的故事收起来吗？','要是明天还有没做完的呢？','那就留到明天。馆里的灯，我替你关。']:
    [words[room],...replies[room]]
@@ -297,15 +299,25 @@ export function story(args){
   if(!complete||room<2)choices.unshift(['去看看',()=>follow(null)])
   conversation.show([['keeper',line],['hero',reply],['keeper',hint,()=>keeper.greet()]],choices,refresh)
  }
+ function targets(){
+  if(selected)return selected.objects
+  if(room===4)return craft.objects
+  const k=index()
+  return k===4||k===5?props.objects[k].slice(0,1):props.objects[k]
+ }
+ function canReach(objects){
+  return at&&Number.isFinite(args.distance(objects,...at))
+ }
  function guide(dt,i,x,z,y,ground,door){
+  at=ground&&!door&&!shot?[x,z,y]:null
   ttl-=dt;props.update(dt)
   inReach=ground&&!door&&!shot&&keeper.root.visible&&pos(x,z,y).distanceTo(keeper.root.position)<.155
   if(chatting)return true
   near=false;pin.hidden=true
   if(goal&&!shot){
    const [,a,b,r,spot]=goal
-   near=ground&&!door&&Math.hypot(x-a,z-b)<r&&(room!==1||b>=190||y>.32)
-   aim=room===1&&b<190&&y<.32?[279,230,.21]:spot
+   near=!!canReach(targets())
+   aim=room===1&&spot[2]>.32&&y<.32?[279,230,.21]:spot
    if(!near&&!door){
     const p=pos(...aim).project(camera),u=p.z>1?(p.x>0?.06:.94):p.x*.5+.5
     pin.hidden=false;pin.style.left=T.MathUtils.clamp(u,.045,.955)*100+'%'
@@ -313,12 +325,12 @@ export function story(args){
    }
   }
   nearby=null
-  let best=16
+  let best=Infinity
   const entry=args.rooms[room][5]
   const welcome=inReach&&!selected&&Math.hypot(x-entry[0],z-entry[1])<7
   if(ground&&!door&&!shot&&!near&&!welcome)for(const item of after.exhibits){
-   if(item.room!==room||room===1&&item.z<190&&y<.32)continue
-   const d=Math.hypot(x-item.x,z-item.z)
+   if(item.room!==room||room===1&&item.goal[4][2]>.32&&y<.32)continue
+   const d=args.distance(item.objects,x,z,y)
    if(d<best){nearby=item;best=d}
   }
   const label=shot?'拍照':near?(selected?selected.name:room===3&&s[3]>=2?'翻开相册':room===2&&s[2]===3?'查看礼物':goal===stops[1]&&show.roofs?'走近戏台':goal[6]):nearby?.name||(inReach?'和馆长说话':'')
@@ -329,6 +341,11 @@ export function story(args){
    last=label
   }
   let text=!door&&ttl>0&&!shot?notice:''
+  if(at&&goal&&!near&&Math.hypot(x-goal[1],z-goal[2])<6&&(goal.ladder||goal.jump!=null)){
+   text=goal.ladder?'按跳跃爬上木梯，站稳再伸手。':'按跳跃翻上展台，再走到展品旁。'
+  }else if(!text&&!label&&at&&goal&&Math.hypot(x-goal[1],z-goal[2])<23){
+   text=goal[4][2]-y>.102?'朝展台边缘跳，翻上去再靠近展品。':'走到展品旁边，伸手就能碰到的地方。'
+  }
   if(room===3&&data.trip&&(shot||s[3]===2)){
    const sec=Math.ceil((data.trip.due-Date.now())/1000)
    text=(sec>0?'末班车还有 '+sec+' 秒':'末班车已走，车票仍可以留下')+(shot?'　·　拍一张照片':'　·　回相册向右滑')
@@ -346,7 +363,7 @@ export function story(args){
   if(m.k<3)return play.pointer(m,e)
   return trip.pointer(m,e)
  }
- return {release(e){if(m?.roofs)run.key(e)},enter,choose,key,cinema,guide,pointer,get missing(){return finished(data).indexOf(false)},get left(){return finished(data).filter(v=>!v).length},get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
+ return {get approach(){return goal},release(e){if(m?.roofs)run.key(e)},enter,choose,key,cinema,guide,pointer,get missing(){return finished(data).indexOf(false)},get left(){return finished(data).filter(v=>!v).length},get shooting(){return shot},get busy(){return !!m||craft.busy||after.busy},get paused(){return menu||!book.hidden},
   get conversation(){return chatting},
   touchExhibit(e){
    if(inReach&&keeper.hit(e,camera))return greet()
@@ -357,6 +374,6 @@ export function story(args){
    const hit=props.hit(e,items.flatMap(o=>o.objects))
    if(!hit)return
    const item=items.find(o=>o.objects.some(obj=>obj===hit.object||obj.getObjectById(hit.object.id)))
-   if(item)nearby===item?inspectSide(item):follow(item.id)
+   if(item)canReach(item.objects)?inspectSide(item):follow(item.id)
   }}
 }
