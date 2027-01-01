@@ -1,4 +1,4 @@
-import {approach} from './approach.js?v=49'
+import {approach} from './approach.js?v=50'
 import {stock} from './patina.js?v=45'
 import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
@@ -341,8 +341,11 @@ export function story(args){
    last=label
   }
   let text=!door&&ttl>0&&!shot?notice:''
-  if(at&&goal&&!near&&Math.hypot(x-goal[1],z-goal[2])<6&&(goal.ladder||goal.jump!=null)){
-   text=goal.ladder?'按跳跃爬上木梯，站稳再伸手。':'按跳跃翻上展台，再走到展品旁。'
+  const rung=at&&args.atLadder()
+  if(rung){
+   text=rung===2?(label?'按跳跃下梯。':'按跳跃下梯，可调整高度或位置。'):'按跳跃爬上木梯。'
+  }else if(at&&goal&&!near&&Math.hypot(x-goal[1],z-goal[2])<6&&(goal.ladder||goal.jump!=null)){
+   text=goal.ladder?args.ladderHint():'按跳跃翻上展台，再走到展品旁。'
   }else if(!text&&!label&&at&&goal&&Math.hypot(x-goal[1],z-goal[2])<23){
    text=goal[4][2]-y>.102?'朝展台边缘跳，翻上去再靠近展品。':'走到展品旁边，伸手就能碰到的地方。'
   }

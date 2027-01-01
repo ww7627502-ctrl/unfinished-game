@@ -53,7 +53,7 @@ export function mountHud(root,{onOpen,choose,exit,attic,voice,sound,graphics,rec
  panel.className='inkMenu'
  panel.setAttribute('aria-label','探索菜单')
  const keys=common.concat(gallery?
-  [['带路','G'],['跑步','按住 Shift'],['悬挂','按住空格'],['翻上 / 横移 / 松手','W / A D / S'],['接线 / 留白 / 暂放','按三次 E / ↑ / ↓'],['切换视角','V / F5'],['近看','Q'],['手电','F'],['调节光束','滚轮 / [ ]'],['返回入口','R']]:
+  [['带路','G'],['物品栏','L'],['移动木梯','拖动 / 方向键'],['转向 / 放下 / 取消','Q E / Enter / Esc'],['跑步','按住 Shift'],['悬挂','按住空格'],['翻上 / 横移 / 松手','W / A D / S'],['接线 / 留白 / 暂放','按三次 E / ↑ / ↓'],['切换视角','V / F5'],['近看','Q'],['手电','F'],['调节光束','滚轮 / [ ]'],['返回入口','R']]:
   [['带路 / 停止','F'],['选择物品','1 / 2 / 3'],['拓印','按住空格'],['暂停','Esc']])
  panel.innerHTML='<div class="inkHead">探索菜单<button aria-label="关闭菜单" autofocus>'+cross+'</button></div>'+
  '<div class="inkActions"><button class="choose">选择展馆</button><button class="home">'+(gallery?'回到入口':'回到封面')+'</button></div>'+

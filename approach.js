@@ -1,5 +1,3 @@
-import * as T from 'three'
-
 // Measured clear approaches in the collision grid, not interaction radii.
 // Optional angle is the takeoff direction, in radians from local +Z.
 const routes={
@@ -28,30 +26,10 @@ export function approach(goal,id){
  }
  return goal
 }
-export function makeLadder(world,pos){
- const root=new T.Group(),wood=new T.MeshStandardMaterial({color:0x854524}),bronze=new T.MeshStandardMaterial({color:0xe0a050})
- const unit=new T.BoxGeometry(1,1,1)
- root.visible=false;world.add(root)
- function box(x,y,z,w,h,d,m){
-  const o=new T.Mesh(unit,m);o.scale.set(w,h,d);o.position.set(x,y,z);root.add(o);return o
- }
- let current
- return function nearby(room,x,z,height){
-  const site=Object.values(ladders).find(([r,a,b])=>r===room&&Math.hypot(x-a,z-b)<21)
-  root.visible=!!site
-  if(!site){current=null;return}
-  if(site===current?.site)return current
-  const [,a,b,top,u,v,endX=a,endZ=b]=site,dir=Math.atan2(u-a,v-b),base=height(a,b),h=top/200-base
-  const run=Math.hypot(endX-a,endZ-b)/200
-  root.clear();root.position.copy(pos(a,b,base));root.rotation.y=dir
-  for(const sign of [-1,1]){
-   box(sign*.031,h/2+.012,.021+run/2,.007,Math.hypot(run,h)+.024,.009,wood).rotation.x=Math.atan2(run,h)
-   box(sign*.031,h+.023,.021+run,.008,.008,.011,bronze)
-   box(sign*.031,h/2,-.017+run/2,.006,Math.hypot(h,.051+run),.008,wood).rotation.x=Math.atan2(.051+run,h)
-  }
-  for(let j=1;j<h/.025;j++)box(0,j*.025,.021+run*j*.025/h,.061,.005,.009,wood)
-  box(0,h-.003,run,.074,.006,.059,bronze)
-  current={site,a,b,base,h,dir,endX,endZ}
-  return current
- }
+// Offer alignment only when the player takes the ladder out near a high exhibit.
+export function suggestion(room,x,z,height){
+ const site=Object.values(ladders).find(([r,a,b])=>r===room&&Math.hypot(x-a,z-b)<9)
+ if(!site)return null
+ const [,a,b,top,u,v,endX=a,endZ=b]=site,base=height(a,b)
+ return {a,b,h:top/200-base,dir:Math.atan2(u-a,v-b),run:Math.hypot(endX-a,endZ-b)}
 }

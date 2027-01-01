@@ -1,11 +1,11 @@
-import {makeLadder} from './approach.js?v=49'
+import {inventory} from './portable.js?v=50'
 import {reachTest} from './reach.js?v=49'
 import {walnut} from './patina.js?v=45'
-import {mountHud} from './hud.js?v=41'
+import {mountHud} from './hud.js?v=50'
 import {surfaces} from './surface.js?v=36'
 import {desk,offsets} from './desk.js?v=36'
 import * as T from 'three'
-import {story} from './studio.js?v=49'
+import {story} from './studio.js?v=50'
 import {workshopPreview} from './visits.js?v=49'
 import {touchStick} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
@@ -268,9 +268,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   }
   home()
  }
- const ladderAt=makeLadder(world,pos)
- let ladder=null
- const chapter=story({distance:reachTest(pos,collision),ui,world,pose,camera,avatar,shadow,keeper,rooms,passages,pos,...artwork,lead,home:enter,
+ let bags,previousView,ladder=null
+ const chapter=story({ladderHint:()=>bags.hint(),atLadder:()=>ladder?.t===1?2:!ladder&&bags.atFoot()?1:0,distance:reachTest(pos,collision),ui,world,pose,camera,avatar,shadow,keeper,rooms,passages,pos,...artwork,lead,home:enter,
   paintPose(dt,foot,facing,tip,bend,speed){
    pose(dt,speed>0,foot,facing,0,0,false,{reachTo:tip,amount:1,bend,painting:true})
    avatar.visible=shadow.visible=true
@@ -301,7 +300,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  lights.hop.onclick=e=>{if(!e.detail)queued=true;lights.hop.blur()}
  function enter(i,atStage=false){
   if(i===4&&!workshopPreview&&chapter.missing!==-1)i=chapter.missing
-  stick.reset();ladder=null
+  bags?.pack();stick.reset();ladder=null
   crossing=null;path=[];eyeHeight=undefined;boom=.206;zoom=false;doorTime=0;lastDoor=-1
   air=vy=0;mantle=null;queued=false;grabLock=false;hint.textContent=''
   go.hidden=true;keys.clear();drag=null
@@ -327,10 +326,26 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   onOpen(){freeControls()},
   choose:chapter.choose,exit:home,attic:()=>location.assign('?attic'),graphics:artwork.graphics
  })
+ bags=inventory({ui,world,pos,camera,height,clear,inside,freeBody,collision,passages,foley:artwork.foley,
+  read:()=>({room,x,z,angle,climbing:!!ladder,blocked:!!(chapter.busy||chapter.paused||chapter.conversation||chapter.shooting||crossing||air||mantle||menuPanel.open)}),
+  stand({a,b,dir}){
+   if(Math.hypot(x-a,z-b)>7&&!bags.occupies(x,z,height(x,z)))return
+   const u=a-7*Math.sin(dir),v=b-7*Math.cos(dir)
+   if(clear(u,v)){x=u;z=v;face=dir;rememberFoot()}
+  },
+  frame(edit){
+   freeControls();document.activeElement.blur()
+   if(edit){
+    previousView=[view,tilt,zoom];view=0;tilt=.72;zoom=false
+   }else [view,tilt,zoom]=previousView
+   lift=0;boom=.206
+  }
+ })
  go.onclick=()=>{if(!go.hidden&&!go.disabled&&!crossing)crossing={to:destination,time:Math.min(.37,doorTime)}}
  hint.textContent=''
  window.onkeydown=e=>{
   if(menuPanel.open||document.getElementById('visits'))return
+  if(bags.key(e))return
   if(e.code==='KeyR'&&!e.repeat){home();return}
   if(e.code==='Space'||e.code==='F5')e.preventDefault()
   if(e.repeat)return
@@ -426,7 +441,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   return walls[room](a,b)>=(room===3&&b<425?.067:.026)
  }
  function clear(a,b,from=height(x,z),feet=from+air){
- if(!inside(a,b))return false
+ if(!inside(a,b)||!ladder&&bags?.occupies(a,b,feet))return false
  const y=height(a,b),base=rooms[room][2]
  if(y<base-.024||y>feet+(steps(a,b)?.039:.021))return false
  // A standing step must fit both at departure and after the feet drop.
@@ -455,7 +470,11 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  }
  // Use the same clearance and height checks as manual movement.
  function lead(goal,minimum=-2){
-  const [,a,b,r]=goal
+  let [,a,b,r]=goal
+  const tool=bags?.placed
+  if(tool&&goal.ladder&&Math.hypot(a-tool.a,b-tool.b)<4){
+   a=Math.round(tool.a-7*Math.sin(tool.dir));b=Math.round(tool.b-7*Math.cos(tool.dir))
+  }
   if(mantle||air||ladder)return false
   path=[];autoSpeed=0
   // Prefer cells leading toward the exhibit, but keep detours around cabinets.
@@ -561,8 +580,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  // Look several cells ahead so alternating diagonal steps don't swivel the torso.
  const aim=path[Math.max(0,path.length-7)]
  const goal=chapter.approach
- const aid=ladderAt(room,x,z,height)
- const foot=aid&&Math.hypot(x-aid.a,z-aid.b)<6&&Math.abs(old-aid.base)<.026
+ const aid=bags.placed
+ const foot=bags.atFoot()
  if(!ladder&&foot&&queued&&!mantle&&!air&&freeBody(aid.a,aid.b,aid.base,aid.base+aid.h+.078)){
   ladder={...aid,t:0,fromX:x,fromZ:z}
   face=aid.dir;queued=false
@@ -588,7 +607,9 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   const approach=T.MathUtils.smoothstep(s.t,0,.2)
   x=T.MathUtils.lerp(s.fromX,s.a,approach);z=T.MathUtils.lerp(s.fromZ,s.b,approach)
   const rise=T.MathUtils.smoothstep(s.t,.18,1)
-  x+=(s.endX-s.a)*rise;z+=(s.endZ-s.b)*rise
+  // Keep the body on the climbing side until the last step onto the deck.
+  const gap=(7-3.6*rise)*approach*(1-T.MathUtils.smoothstep(rise,.9,1))
+  x+=(s.endX-s.a)*rise-gap*Math.sin(s.dir);z+=(s.endZ-s.b)*rise-gap*Math.cos(s.dir)
   climbY=s.base+s.h*rise
   if(s.t<1){
    progress=.17+.09*Math.sin(s.t*32)
@@ -688,7 +709,7 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  const point=pos(x,z,progress?floor:contactY(x,z,floor))
  const beam=lights.lit?new V(Math.sin(angle),-Math.tan(tilt),-Math.cos(angle)).normalize():null
  pose(dt,moving,point,face,air,progress,steps(x,z)&&moving&&floor>rooms[room][2]+.02,{run,grip,beam,climbing:mantle&&progress<.36?(climbY-mantle.start):0})
- avatar.visible=view!==1&&!zoom&&!chapter.shooting;shadow.visible=avatar.visible&&!mantle
+ avatar.visible=!bags.editing&&view!==1&&!zoom&&!chapter.shooting;shadow.visible=avatar.visible&&!mantle
  const message=ladder?.t===1?'跳跃下梯':foot&&!ladder?'跳跃上梯':mantle&&!mantle.pull&&!mantle.auto?'悬挂中':''
  if(hint.textContent!==message)hint.textContent=message
  const [gx,gz,next]=passages[room].reduce((a,b)=>Math.hypot(a[0]-x,a[1]-z)<Math.hypot(b[0]-x,b[1]-z)?a:b);destination=next;go.hidden=Math.hypot(gx-x,gz-z)>32;
@@ -704,7 +725,8 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(go.textContent!==label)go.textContent=label
  const baseY=point.y+.052+air
  eyeHeight=eyeHeight==null||air||mantle||Math.abs(baseY-eyeHeight)>.045?baseY:T.MathUtils.damp(eyeHeight,baseY,17,dt)
- const target=pos(x,z,eyeHeight),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
+ const editHeight=bags.editing?Math.min(rooms[room][3]-.06,floor+bags.previewHeight*.45):eyeHeight
+ const target=pos(x,z,editHeight),dir=new V(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt))
  if(chapter.shooting){
   const raise=Math.min(.25,Math.max(0,.34-target.y))
   camera.position.copy(target)
@@ -720,13 +742,14 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
   camera.fov=zoom?(camera.aspect<1?50:34):camera.aspect<1?85:73
  }else{
  if(view===2){dir.x*=-1;dir.z*=-1}
+ const reach=bags.editing?.38:.206
  function sweep(d){
-  for(let i=.008;i<=.207;i+=.004){
+  for(let i=.008;i<=reach+.001;i+=.004){
    const a=x+d.x*i*200,b=z+d.z*i*200,h=target.y+d.y*i
    if(!inside(a,b)||h<rooms[room][2]+.01||h>rooms[room][3]-.01||
     collision.solid(a,b,h-.009,h+.009)||height(a,b)>h-.009)return Math.max(.009,i-.011)
   }
-  return .206
+  return reach
  }
  const available=sweep(dir)
  lift=Math.max(T.MathUtils.smoothstep(.155-available,0,.137),lift*Math.exp(-dt*8))
@@ -735,14 +758,15 @@ export async function museum(avatar,shadow,camera,canvas,pose,artwork){
  if(raised>available)dir.copy(up)
   const roomForCamera=Math.max(available,raised)
   boom=Math.min(roomForCamera,T.MathUtils.damp(boom,roomForCamera,9,dt))
-  const dist=boom
- camera.fov=(camera.aspect<1?72:59)+lift*13
+  const dist=bags.editing?roomForCamera:boom
+ camera.fov=bags.editing?(camera.aspect<1?91:78):(camera.aspect<1?72:59)+lift*13
  if(dist<.044)avatar.visible=shadow.visible=false
  camera.position.copy(target).addScaledVector(dir,dist);camera.lookAt(target)
  }
  camera.updateProjectionMatrix()
  lights.update(room,point.clone().addScaledVector(new V(0,1,0),air),angle,tilt,camera,view===1,mantle,moving,run,dt)
  keeper.update(dt,point,!chapter.shooting&&camera.position.distanceTo(keeper.root.position)>.07)
+ if(bags.editing)return world
  if(chapter.guide(dt,room,x,z,floor,!air&&!mantle&&(!ladder||ladder.t===1),!go.hidden)){
   hint.textContent=''
  }
