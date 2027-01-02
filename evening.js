@@ -1,5 +1,5 @@
-import {visits} from './visits.js?v=47'
-import {collection} from './collection.js?v=38'
+import {visits,finished,outcome} from './visits.js?v=51'
+import {collection} from './collection.js?v=51'
 const endings={
  quiet:['在馆里走了一圈','什么也没带走。出门时，我又回头看了一眼那张桌子。原来我还记得从哪里开始。'],
  blank:['给空白装了框','我没有补上最后一笔。灯光落在空着的那一块，照出了纸上反复擦过的痕迹。'],
@@ -41,7 +41,7 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   panel.scrollTop=0
  }
  function wrap(i){
-  const found=count(i),main=i===4?craft.done:i===0?!!data.show38.ending:data.done[i]
+  const found=count(i),main=i===4?craft.done:finished(data)[i]
   const unfinished=local(i).some(o=>[1,2].includes(notes.marks[o.id]))||!main&&(i===4?craft.stage:data.progress[i]||i===0&&data.show38.round)
   const some=found||main||unfinished
   const tail=notes.last||visits[i][1]
@@ -54,7 +54,7 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
   else{
    add('return','把这一页折个角，改天再来')
    if(unfinished)add('blank','把没做完的样子也展出来')
-   if(main)add('mend','把接好的作品放到窗边')
+   if(main)add('mend','把这段故事留在馆里')
    if(found>=3)add('archive','给拾回的记忆办一次小展')
    if(i===4&&craft.done)link(routes,'把作品带回阁楼',()=>location.assign('?attic&homecoming'))
   }
@@ -65,11 +65,11 @@ export function evening({ui,notes,save,clear,tone,foley,book,craft,data,follow,s
    if(k==='tired')notes.stress=0
    save();foley('leaf')
    panel.innerHTML='<div class="last31"><small>未完成博物馆　 /　 今夜的尾声</small><h2></h2><p></p><hr></div>'
-   panel.querySelector('h2').textContent=title
+   panel.querySelector('h2').textContent=k==='mend'?visits[i][1]:title
    const names=local(i).filter(o=>notes.found[o.id]).slice(-3).map(o=>'「'+o.name+'」')
    const line=k==='archive'?names.join('、')+'。':k==='blank'?'「'+tail+'」就停在这里。':
     k==='return'?'翻到「'+tail+'」那一页。':''
-   panel.querySelector('p').textContent=line+body
+   panel.querySelector('p').textContent=k==='mend'?outcome(data,i):line+body
    link(panel,'回到阁楼',()=>location.assign('?attic'))
    link(panel,'再逛一会儿',close)
    panel.scrollTop=0

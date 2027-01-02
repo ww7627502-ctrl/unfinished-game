@@ -1,7 +1,9 @@
 import * as T from 'three'
 
+const rigs=new WeakMap()
 // Coordinates are measured in picture heights, with the brush tip at the origin.
 export function grip(world,camera,avatar){
+ if(rigs.has(avatar))return rigs.get(avatar)
  const root=new T.Group(),left=new T.Group(),right=new T.Group()
  world.add(root);root.add(left,right);root.visible=false
  const gold=0xe3aa53
@@ -40,7 +42,7 @@ export function grip(world,camera,avatar){
    p.fromBufferAttribute(position,i).applyMatrix4(local)
    if(p.y<-.172||Math.abs(p.x)>.072||Math.abs(p.z)>.079)continue
    const {y,z}=p
-   if(y<-.078)p.y-=(Math.abs(y)-.078)*10
+   if(y<-.078)p.y-=(Math.abs(y)-.078)*6.8
    if(side==='Right'&&y>.038){
     const a=(y-.038)*33
     p.y=.038+Math.sin(a)/33-z*Math.sin(a)
@@ -58,6 +60,32 @@ export function grip(world,camera,avatar){
   geo.setIndex(ids);geo.computeVertexNormals()
   const limb=new T.Mesh(geo,body.material)
   parent.add(limb);limb.scale.setScalar(2.4)
+  // Bend the authored sleeve in wrist space. The hand stays on the tool;
+  // the elbow trails the stroke and the upper arm turns back to the shoulder.
+  const attr=geo.attributes.position,rest=attr.clone()
+  const elbow=new T.Vector3(0,-.157,0),cuff=new T.Vector3(0,-.042,0)
+  const forward=new T.Vector3(0,-1,0),axis=new T.Vector3()
+  const fore=new T.Quaternion(),upper=new T.Quaternion(),joint=new T.Vector3()
+  const localQ=new T.Quaternion(),bent=new T.Vector3()
+  limb.frustumCulled=false
+  limb.bend=(s,x,y,lag)=>{
+   localQ.copy(parent.quaternion).multiply(limb.quaternion).invert()
+   axis.set(s*(.56-.37*x+.13*lag),-.68-.31*y,.017).normalize().applyQuaternion(localQ)
+   fore.setFromUnitVectors(forward,axis)
+   const portrait=T.MathUtils.smoothstep(1-camera.aspect,0,.55)
+   axis.set(s*(.11-.3*x+portrait*.54),-1,.012).normalize().applyQuaternion(localQ)
+   upper.setFromUnitVectors(forward,axis)
+   joint.copy(elbow).sub(cuff).applyQuaternion(fore).add(cuff)
+   for(let i=0;i<attr.count;i++){
+    if(rest.getY(i)>=cuff.y)continue
+    p.fromBufferAttribute(rest,i)
+    const w=T.MathUtils.smoothstep(-p.y,.131,.18)
+    bent.copy(p).sub(elbow).applyQuaternion(upper).add(joint)
+    p.sub(cuff).applyQuaternion(fore).add(cuff).lerp(bent,w)
+    attr.setXYZ(i,p.x,p.y,p.z)
+   }
+   attr.needsUpdate=true;geo.computeVertexNormals()
+  }
   return limb
  }
  const palm=sleeve('Left',left),hand=sleeve('Right',right)
@@ -71,10 +99,11 @@ export function grip(world,camera,avatar){
  shaft(gold,[.034,.007],[.036,.008],[.062,.008],[.065,.007])
  shaft(0x5b211b,[.062,.007],[.074,.009],[.305,.006],[.312,0])
  shaft(gold,[.076,.0093],[.08,.0093])
- let press=0
- return (m,dt,pigment)=>{
+ let press=0,elbowX=.2,elbowY=-.12,lastGrip
+ const move=(m,dt,pigment)=>{
   root.visible=m?.k===0&&m.mode==='paint'&&m.t>.4
   if(!root.visible)return
+  if(m!==lastGrip){press=0;[elbowX,elbowY]=m.cursor||[.2,-.12];lastGrip=m}
   const d=.038,span=Math.min(1,camera.aspect/1.55)
   root.scale.setScalar(2*d*Math.tan(camera.fov*Math.PI/360)*span)
   root.position.set(0,0,-d).applyQuaternion(camera.quaternion).add(camera.position)
@@ -84,10 +113,18 @@ export function grip(world,camera,avatar){
   brush.visible=!m.pinching
   const pinch=m.pinching?1:0
   right.position.set(x-.125*pinch,y+(.065-.012*press)*pinch+lift-intro,0)
-  right.rotation.z=.14*x-.16*y+lift*3
+  elbowX=T.MathUtils.damp(elbowX,x,8,dt);elbowY=T.MathUtils.damp(elbowY,y,8,dt)
+  const lag=T.MathUtils.clamp((elbowX-x)*2,-.8,.8)
+  right.rotation.z=.27*x-.19*y+lift*3-.16*press+.22*lag
+  hand.rotation.x=.24+.16*press+.18*(elbowY-y)
+  hand.rotation.y=Math.PI-1.03+.17*lag-.1*x
+  hand.bend(1,elbowX,elbowY,lag)
   left.position.set(m.work?-.463:-.35,(m.work?-.302:-.271)-intro-.008*press,.001)
-  left.rotation.z=.23+Math.sin(m.t*2)*.013
+  left.rotation.z=.18+Math.sin(m.t*2)*.022+.082*press
+  left.position.x+=.037*press+.035*elbowX
+  palm.bend(-1,.3-elbowX*.15,-.18,0)
   left.scale.setScalar(m.work?.83:.89);right.scale.setScalar(.91)
   nib.material.color.set(pigment)
  }
+ rigs.set(avatar,move);return move
 }

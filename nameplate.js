@@ -53,17 +53,13 @@ function rough(geo,amplitude){
 }
 export function plaque(record){
  materials()
- const group=new T.Group(),parts=[],hang=new T.Group()
- group.add(hang)
+ const group=new T.Group(),parts=[],joins=[]
  const width=Math.min(.345,.99/record.name.length),unit=width/8.35,r=unit*.84
- const tape=mat(0xe6b363,{roughness:.44}),red=mat(0x9d3821),guide=new T.MeshBasicMaterial({color:0xffe3af,transparent:true,opacity:.38,depthWrite:false})
- const tops=[]
+ const tape=mat(0xe6b363,{roughness:.44}),guide=new T.MeshBasicMaterial({color:0xffe3af,transparent:true,opacity:.38,depthWrite:false})
  for(let i=0;i<record.name.length;i++){
   const x=(i-(record.name.length-1)/2)*width
-  let hook
   for(const roll of alphabet[record.name[i]].split(' ')){
    const pts=roll.match(/../g).map(pair=>new V(x+(+pair[0]-3)*unit,(4-pair[1])*unit,0))
-   for(const p of pts)if(!hook||p.y>hook.y||p.y===hook.y&&Math.abs(p.x-x)<Math.abs(hook.x-x))hook=p
    const curve=new T.CurvePath()
    for(let j=1;j<pts.length;j++)curve.add(new T.LineCurve3(pts[j-1],pts[j]))
    const path=new T.CatmullRomCurve3(curve.getSpacedPoints(Math.ceil(curve.getLength()/r*1.8)))
@@ -96,17 +92,22 @@ export function plaque(record){
    const part={id,letter:i,bundle,bands,samples,skin,colors}
    parts.push(part)
   }
-  tops.push(hook)
+  if(i){
+   // Join the nearest actual strokes. A fixed baseline misses glyphs like T and Y.
+   let best=Infinity,pair
+   for(const a of parts.filter(o=>o.letter===i-1))for(const b of parts.filter(o=>o.letter===i)){
+    for(const l of a.samples)for(const r of b.samples){
+     const d=l.distanceToSquared(r)+.07*(l.y*l.y+r.y*r.y)
+     if(d<best){best=d;pair={a,b,l,r}}
+    }
+   }
+   const {l,r:right}=pair
+   const center=l.clone().lerp(right,.5);center.z=-r*.29
+   pair.joint=tube(group,[l,center,right],r*.68,mat(0xe6b873,{map:paper}))
+   joins.push(pair)
+  }
  }
  const wet=new T.Color('#adccca'),dry=new T.Color('#fff6df'),bare=new T.Color(0xffffff),paints=inks.map(v=>new T.Color(v))
- const y=4*unit+r*1.6
- const hooks=tops.map(p=>new V(p.x,y,-.006))
- for(const p of tops){
-  const loop=mesh(hang,new T.TorusGeometry(r*.98,.0045,7,24),red,p.x,p.y+r*.76,0)
-  loop.rotation.y=Math.PI/2
- }
- if(hooks.length>1)tube(hang,hooks,.006,red)
- tube(hang,[hooks[0],new V(-.024,.414,.056),new V(0,.426,.058),new V(.024,.414,.056),hooks.at(-1)],.006,red)
  function update(only){
   const dried=record.parts.length>0&&record.parts.every(d=>d.glued)
   for(const p of parts){
@@ -123,7 +124,13 @@ export function plaque(record){
    }
    p.colors.needsUpdate=true
   }
-  hang.visible=!!record.tied
+  for(const {a,b,joint} of joins){
+   const l=record.parts[a.id],r=record.parts[b.id]
+   joint.visible=!!(l?.taped&&r?.taped)
+   const covered=l?.tissue&&r?.tissue
+   joint.material.map=covered?fibre:paper
+   joint.material.color.copy(paints[l?.paint?.find(n=>n!=null)]||paints[r?.paint?.find(n=>n!=null)]||(covered?dry:tape.color))
+  }
  }
  function closest(pt,accept=()=>true){
   let dist=Math.max(.064,r*1.9),chosen
@@ -177,16 +184,4 @@ export function supplies(root){
  const sheet=mesh(root,new T.BoxGeometry(.156,.008,.117),white.clone())
  sheet.visible=false
  return {pans,bowl,scrap,tape,tissue,ball,sheet}
-}
-
-export function hanger(){
- const stand=new T.Group(),wood=mat(0x783c23),gold=mat(0xd49d54)
- mesh(stand,new T.BoxGeometry(.61,.041,.28),wood,0,.02,0)
- mesh(stand,new T.BoxGeometry(.56,.012,.25),gold,0,.045,0)
- mesh(stand,new T.BoxGeometry(.052,.79,.05),wood,0,.427,-.094)
- mesh(stand,new T.SphereGeometry(.052,20,12),wood,0,.805,-.094)
- mesh(stand,new T.CylinderGeometry(.013,.013,.21,16),gold,0,.762,.001).rotation.x=Math.PI/2
- mesh(stand,new T.SphereGeometry(.025,18,12),gold,0,.762,.11)
- const pivot=new T.Group();stand.add(pivot);pivot.position.y=.762
- return {stand,pivot}
 }

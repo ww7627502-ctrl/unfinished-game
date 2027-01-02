@@ -1,16 +1,18 @@
 import * as T from 'three'
-import {grip} from './grip.js?v=47'
+import {grip} from './grip.js?v=51'
 import {inks} from './papier.js?v=49'
-import {narration,cues} from './workshop-voice.js?v=49'
-import {workshopPreview} from './visits.js?v=49'
+import {narration,cues} from './workshop-voice.js?v=51'
+import {workshopPreview} from './visits.js?v=51'
 
-import {plaque,hanger,supplies} from './nameplate.js?v=49'
+import {plaque,supplies} from './nameplate.js?v=51'
 const V=T.Vector3
-const titles={sign:'没挂起来的名字',roll:'揉报纸，拼字母',tape:'胶带固定',tissue:'包上纸巾',glue:'刷白乳胶',paint:'广告颜料',finish:'挂起来了'}
-const help={sign:'用拼音或名字的首字母，拼一串能挂起来的字母',roll:'从左边报纸堆拖出纸团，放到一段浅色轮廓上，松手拼成笔画',tape:'从左侧胶带卷拉出胶带，划过报纸接头',tissue:'从左下角抽纸巾，拖过每个字母，包住报纸',glue:'蘸左上角的白乳胶，来回刷湿纸巾',paint:'点右边塑料杯蘸颜料，在字母上涂色',finish:'拨一拨自己的名字，再带它回阁楼。'}
+const titles={sign:'门上空着的名字',roll:'揉报纸，拼字母',tape:'胶带固定',tissue:'包上纸巾',glue:'刷白乳胶',paint:'广告颜料',finish:'连成一个名字'}
+const help={sign:'用拼音或首字母，给阁楼小门做一块名牌',roll:'从左边报纸堆拖出纸团，放到一段浅色轮廓上，松手拼成笔画',tape:'从左侧胶带卷拉出胶带，缠牢笔画，连起相邻字母',tissue:'从左下角抽纸巾，拖过每个字母，包住报纸',glue:'蘸左上角的白乳胶，来回刷湿纸巾',paint:'点右边塑料杯蘸颜料，在字母上涂色',finish:'拖动看看接缝。带回阁楼，亲手贴上门。'}
 export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,buttons,chapter,finish,data,save,voiceChannel}){
- const empty=()=>({name:'',parts:[],tied:false,color:-1})
+ const empty=()=>({name:'',parts:[],joined:false,color:-1})
  const archive=data.letters??={},record=archive.draft??=empty()
+ // A v49 draft used tied for the inspection step. Keep its colors and progress.
+ if(record.tied){record.joined=true;delete record.tied}
  const objects=[]
  world.traverse(o=>{if(o.userData.sourceId===66)objects.push(o)})
  const root=new T.Group(),ray=new T.Raycaster(),light=new T.PointLight(0xffdcaa,0,.52)
@@ -30,7 +32,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
  let mode,model,hands,warning,repeat
  const done=()=>!!archive.piece
 
- let display,drag,angle=0,speed=0,kit,loaded=false
+ let drag,angle=0,kit,loaded=false
  const history=[]
  function instruction(){
   const k=mode.tool,key={roll:'placed',tape:'taped',tissue:'tissue',glue:'glued'}[k]
@@ -47,7 +49,6 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
  window.addEventListener('pagehide',()=>voice.stop())
  function prepare(){
   if(kit)return
-  display=hanger();root.add(display.stand);display.stand.visible=false
   kit=supplies(root);hands=grip(world,camera,avatar)
  }
  function hint(msg){
@@ -69,7 +70,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
  }
  function stage(){
   if(!record.name)return 'sign'
-  if(record.tied)return 'finish'
+  if(record.joined)return 'finish'
   for(const [key,stage] of [['placed','roll'],['taped','tape'],['tissue','tissue'],['glued','glue']])
    if(record.parts.some(o=>!o[key]))return stage
   return 'paint'
@@ -81,13 +82,14 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   cue.textContent=instruction()
   chapter.textContent='《艺术创想》　·　'+titles[k]+(workshopPreview?'　/　试玩':'')
   if(mode.review){
-   button('继续上色',()=>{record.tied=false;layout(false);model.update();save();set('paint')})
-   button('挂回阁楼',()=>{
+   button('继续上色',()=>{record.joined=false;layout(false);model.update();save();set('paint')})
+   button('带回阁楼',()=>{
     const prior=archive.piece
-    archive.piece=structuredClone(record)
+    const unchanged=prior?.mounted&&prior.name===record.name&&JSON.stringify(prior.parts)===JSON.stringify(record.parts)
+    archive.piece={...structuredClone(record),mounted:!!unchanged}
     if(!save()){archive.piece=prior;return hint('本地存储空间不足，请先保留这个页面。')}
     voice.stop();fx('fold')
-    location.assign(workshopPreview?'?attic&homecoming&preview=workshop&v=hands49':'?attic&homecoming')
+    location.assign(workshopPreview?'?attic&homecoming&preview=workshop&v=room51':'?attic&homecoming')
    },true)
    return
   }
@@ -101,14 +103,15 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
    model.group.removeFromParent();model.dispose();model=null;save();set('sign')
   })
   if(k==='sign'){
+   input.enterKeyHint='done';input.autocapitalize='characters'
    input.value=''
    buttons.append(input)
    button('开始拼',sign,true)
   }else{
    button(cues[repeat||k].file?'重听提示':'重看提示',()=>say(repeat||k))
-   if(k==='paint')button('穿绳挂起',()=>{
+   if(k==='paint')button('拿起来看看',()=>{
     if(record.parts.some(d=>!d.paint?.some(v=>v!=null)))return hint('还有报纸笔画没沾到颜色，给它也添一笔吧。')
-    record.tied=true;model.update();layout(true);save();fx('chime');set('finish')
+    record.joined=true;model.update();layout(true);save();fx('chime');set('finish')
    },true)
   }
   button(workshopPreview?'退出试玩':'先放下',exit)
@@ -120,26 +123,22 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   record.parts=model.parts.map(()=>({}));layout(false);save();fx('fold');set('roll')
  }
  function layout(up){
-  mode.review=up;display.stand.visible=up;mode.started=mode.t
-  if(up){
-   display.pivot.add(model.group);model.group.position.set(0,-.426,0)
-   model.group.rotation.set(0,0,0);angle=.16;speed=0
-  }else{
-   root.add(model.group);model.group.position.set(0,.012+model.r,.016);model.group.rotation.set(-Math.PI/2,0,0)
-  }
+  mode.review=up;mode.started=mode.t;angle=0
+  root.add(model.group);model.group.position.set(0,.012+model.r,.016)
+  model.group.rotation.set(-Math.PI/2,0,0,'YXZ')
  }
  function start(){
   prepare()
   mode={k:0,mode:'paint',work:true,pressed:false,t:workshopPreview?.64:0,from:camera.position.clone(),q:camera.quaternion.clone(),lens:camera.fov}
   root.visible=true;chapter.hidden=false;ui.classList.add('reading','working47')
-  if(record.name){model??=plaque(record);layout(record.tied)}
+  if(record.name){model??=plaque(record);layout(record.joined)}
   const k=stage()
   set(k,false);say(k==='sign'?'welcome':k);foley('leaf')
  }
  function exit(){
   if(mode.pressed)endStroke()
   save();clearTimeout(warning);voice.stop()
-  if(workshopPreview)return location.replace('?v=hands49')
+  if(workshopPreview)return location.replace('?v=room51')
   mode=null;hands(null);tools.hidden=true;root.visible=false;light.intensity=0
   ui.classList.remove('working47')
   finish('报纸和胶带都留在这里。下次还可以接着拼。')
@@ -183,7 +182,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   const d=record.parts[part.id]
   if(k==='tape'&&d.taped||k==='tissue'&&d.tissue)return
   if(!mode.changed){backup();mode.changed=true}
-  if(k==='tape')d.taped=true
+  if(k==='tape'){d.taped=true;fx('tape',pt.x)}
   if(k==='tissue')d.tissue=true
   if(k==='glue'){
    d.wet??=[]
@@ -208,7 +207,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   const down=e.type==='pointerdown',up=e.type==='pointerup'||e.type==='pointercancel'
   if(mode.review){
    if(down){drag=x;mode.id=e.pointerId;e.target.setPointerCapture(e.pointerId)}
-   if(drag!=null){speed=T.MathUtils.clamp(speed+(x-drag)*16,-3,3);drag=x}
+   if(drag!=null){angle=T.MathUtils.clamp(angle+(x-drag)*3,-.88,.88);drag=x}
    if(up){mode.id=null;drag=null}
    return true
   }
@@ -224,10 +223,10 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
     if(k!=='paint')return hint('先拼好字母，等纸巾和白乳胶定型再上色。')
     record.color=cup
     kit.pans.forEach((o,i)=>o.position.y=i===cup?.016:0)
-    fx('brush');save();return true
+    fx('dip',.6);save();return true
    }
    if(source&&!ray.intersectObject(source,true).length&&Math.hypot(p.x-source.position.x,p.z-source.position.z)>.098&&!(k==='glue'&&loaded))return hint(help[k])
-   if(k==='glue')loaded=true
+   if(k==='glue'&&!loaded){loaded=true;fx('dip',-.6)}
    if(k==='paint'&&record.color<0)return hint('先在右边的塑料杯里蘸一种颜色。')
    mode.id=e.pointerId;mode.pressed=true;mode.reset=0;e.target.setPointerCapture(e.pointerId)
    drag={};mode.ghost=model.parts.find(p=>!record.parts[p.id].placed)?.bundle.material
@@ -254,11 +253,12 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   const lens=2*Math.atan(.51*Math.max(1,1.52/camera.aspect))
   camera.fov=T.MathUtils.lerp(mode.lens,T.MathUtils.radToDeg(lens),t)
   if(mode.review){
-   speed+=(-angle*17-speed*1.7)*dt;angle=T.MathUtils.clamp(angle+speed*dt,-.55,.55)
-   display.pivot.rotation.z=angle;display.pivot.rotation.y=.24*Math.sin(mode.t*1.5)
-   const look=root.localToWorld(new V(0,.422,0)),view=root.localToWorld(new V(.16,.68,1.09))
-   const mix=T.MathUtils.smoothstep(mode.t-mode.started,0,.48)
-   camera.position.lerp(view,mix);camera.lookAt(target.clone().lerp(look,mix))
+   const mix=T.MathUtils.smoothstep(mode.t-mode.started,0,.62)
+   const obj=model.group
+   obj.position.y=.012+model.r+.13*mix
+   obj.rotation.x=-Math.PI/2+.45*mix
+   obj.rotation.y=T.MathUtils.damp(obj.rotation.y,angle,10,dt)
+   camera.lookAt(target.clone().lerp(obj.getWorldPosition(new V()),mix))
   }
   camera.updateProjectionMatrix();camera.updateMatrixWorld()
   if(!mode.pressed&&(!mode.cursor||mode.t-mode.touch>1.3))mode.cursor=[.41,-.26]
@@ -274,7 +274,7 @@ export function workshop({ui,world,camera,avatar,shadow,pos,fx,foley,button,cue,
   el.querySelector('i').textContent='点击带路'
  }
  function journal(p,leave,choose){
-  p.innerHTML='<button class="close">×</button><h2>放学后的《艺术创想》</h2><p>小时候放学回家，总爱看尼尔在电视里把废纸变成玩具。等我找齐材料，就该收书包了。今天没有铃声。去沾着颜料的大桌子，把旧报纸揉成名字，用胶带缠好，包上纸巾刷白乳胶，再蘸广告颜料。那块没来得及挂的名牌，今天可以带回家。</p><button>选展馆</button>'
+  p.innerHTML='<button class="close">×</button><h2>放学后的《艺术创想》</h2><p>小时候放学回家，总爱看尼尔在电视里把废纸变成玩具。等我找齐材料，就该收书包了。今天没有铃声。去沾着颜料的大桌子，把旧报纸揉成名字，用胶带缠好，包上纸巾刷白乳胶，再蘸广告颜料。字母一个挨一个，贴在小门上。门后面，终于有一间写着我名字的屋子。</p><button>选展馆</button>'
   p.firstChild.onclick=leave;p.lastChild.onclick=choose
  }
  return {get objects(){return objects},get busy(){return !!mode},get stage(){return done()?3:record.name?1:0},get done(){return done()},

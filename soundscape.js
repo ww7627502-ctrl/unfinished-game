@@ -29,6 +29,10 @@ export function soundscape(context,output){
   }
   const wood=(d,h=395)=>{pulse(2100,480,.21,.12,d,1,.002);pulse(h,h*.78,.07,.21,d,1,.004,true)}
   switch(id){
+   case 'tape':pulse(2700,6500,.17,.28,0,.48,.022);pulse(6400,920,.16,.09,.19);break
+   case 'dip':pulse(470,1420,.055,.15,0,1,.01,true);pulse(1050,2600,.038,.3,.04);break
+   case 'press':pulse(1900,510,.15,.4,0,.7,.12);wood(.16,154);break
+   case 'glide':pulse(860,4100,.098,.65,0,1,.08);pulse(1700,440,.085,1.4,.21,1,.3);break
    case 'brush':pulse(1900,4400,.045,.22,0,1,.047);break
    case 'bell':
     for(const d of [0,.36])for(const hz of [834,1643,2322])pulse(hz,hz*.999,.027,1.95,d,1,.008,true)

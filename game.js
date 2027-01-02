@@ -1,10 +1,11 @@
-import {mountHud,mix} from './hud.js?v=50'
+import {loadModel} from './models.js?v=51'
+import {mountHud,mix} from './hud.js?v=51'
 import {conversation} from './dialogue.js?v=34'
 import {touchStick,portable} from './touch.js?v=36'
 import {resident} from './residents.js?v=32'
-import {workshopPreview,pick,read as stories} from './visits.js?v=49'
-import {homecoming} from './homecoming.js?v=49'
-import {soundscape} from './soundscape.js?v=43'
+import {workshopPreview,pick,finished,read as stories} from './visits.js?v=51'
+import {homecoming} from './homecoming.js?v=51'
+import {soundscape} from './soundscape.js?v=51'
 import {stock,palettePaper} from './patina.js?v=45'
 palettePaper()
 import * as T from 'three';
@@ -46,7 +47,7 @@ function solid(x,y,z,w,h,d,c){
 }
 solid(0,.45,.88,1.8,1.2,.02,0x394655);
 // Sample the static triangle surfaces once, including the house and all furniture.
-const field=new Uint8Array(240*165*240);
+const field=new Uint8Array(new URLSearchParams(location.search).has('museum')?0:240*165*240);
 const voxel=(x,y,z)=>Math.round(x*125+120)+240*(Math.round(z*125+120)+240*Math.round(y*125));
 function bake(g){
  const v=g.attributes.position.array,I=g.index.array;
@@ -239,14 +240,31 @@ function follow(dt,moving){
  if(wasMoving(moving)&&stepIndex!==footBeat){footBeat=stepIndex;foley(climb?'rung':'step')}
 }
 
+let quality=1,frameSum=0,slowFrames=0
+function monitor(dt){
+ if(document.hidden||dt<=0||dt>.15)return
+ frameSum+=dt
+ if(++slowFrames<120)return
+ const avg=frameSum/slowFrames
+ frameSum=slowFrames=0
+ const next=avg>.036?Math.max(.7,quality-.1):avg<.019?Math.min(1,quality+.05):quality
+ if(Math.abs(next-quality)>.001){quality=next;resize()}
+}
 function resize(){
  const a=innerWidth/innerHeight;
  camera.aspect=a;
- camera.fov=a<1?70:55;
+ if(!camera.userData.initialized){camera.fov=a<1?70:55;camera.userData.initialized=true}
  camera.updateProjectionMatrix();
- r.setPixelRatio(Math.min(Math.max(devicePixelRatio,1),simple?1:1.4,Math.max(.66,Math.sqrt(1320000/(innerWidth*innerHeight)))));r.setSize(innerWidth,innerHeight);
+ r.setPixelRatio(Math.min(Math.max(devicePixelRatio,1),simple?1:portable?1.65:1.5,Math.max(.58,Math.sqrt((portable?940000:1950000)/(innerWidth*innerHeight))))*quality);r.setSize(innerWidth,innerHeight);
 }
-onresize=resize;resize();
+onresize=resize;resize()
+canvas.addEventListener('webglcontextlost',e=>{
+ e.preventDefault()
+ const status=document.createElement('button')
+ status.id='wakeScene';status.textContent='画面暂时中断，点这里重新进入'
+ status.onclick=()=>location.reload();document.body.append(status)
+})
+canvas.addEventListener('webglcontextrestored',()=>document.getElementById('wakeScene')?.remove())
 const grain=document.createElement('canvas');grain.width=512;grain.height=128;
 const gc=grain.getContext('2d');gc.fillStyle='#efd9bb';gc.fillRect(0,0,512,128);
 for(let i=0;i<450;i++){
@@ -642,6 +660,12 @@ function returnFoot(){
  yaw=topFloor?-.74:1.55;pitch=topFloor?.5:.285
  save();say(topFloor?'回到了书桌上的梯口。':'回到了阁楼入口。')
 }
+try{muted=localStorage.getItem('unfinished.muted')==='1'}catch{}
+function toggleFx(){
+ muted=!muted
+ try{localStorage.setItem('unfinished.muted',muted?'1':'0')}catch{}
+ tone(440)
+}
 const fx=soundscape(()=>muted?null:ac,ctx=>mix(ctx,'fx'))
 function unlockFx(){
  if(!window.AudioContext||muted)return
@@ -768,7 +792,7 @@ function start(resume){
 function pause(){if(action||art)return;auto=false;
  if(!active||modal||haul||climb||film)return;
  stopTalk();save();clearKeys();active=false;$('hud').style.display='none';$('cover').style.display='flex';
- $('replayIntro').hidden=$('continue').hidden=false;$('start').textContent='重新开始';
+ $('replayIntro').hidden=$('continue').hidden=false;$('start').textContent='重走阁楼';
 }
 function advance(i){stopTalk();chosen='';phase=i;if(i===9){fx('home');try{localStorage.setItem('unfinished.intro','1')}catch{}}paperState();bag();save();guide=true}
 function ladder(){auto=false;
@@ -1385,13 +1409,17 @@ const galleryMode=new URLSearchParams(location.search).has('museum');
 const cover=$('cover')
 if(!galleryMode){
  const flecks=cover.querySelector('.negative')
+ const folio=document.createElement('div')
+ const count=finished(stories()).filter(Boolean).length
+ folio.className='folio';folio.textContent=count===4?'四段故事已收好　·　手工馆已开放':count?'画本收藏　'+count+' / 4':''
+ cover.append(folio)
  for(let i=0;i<35;i++){
   const mote=document.createElement('i')
   mote.style.cssText='left:'+((i*31.8)%54)+'%;top:'+((i*13.9)%98)+'%;animation-delay:-'+(i*.76)+'s;animation-duration:'+(7+i%11)+'s'
   flecks.append(mote)
  }
 }
-$('settings').onclick=()=>message('声音与操作','M 选择展馆，G 在馆内带路，E 动手。留在阁楼也可以自己做一张入场券。\n\n拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点字幕可以重听，静音时点字幕会恢复声音。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:()=>{muted=!muted;tone(440)}});
+$('settings').onclick=()=>message('声音与操作',portable||document.body.classList.contains('touchPlay')?'左手拖摇杆走路，右手滑动画面转头。点左上角的任务可带路，走到物品旁再动手。\n\n要爬高处，先点物品栏的折叠梯。拖动找位置，转好方向再放下，走到梯脚点跳跃。\n\n转成横屏，画架和工作台看得更清楚。':'M 选择展馆，G 在馆内带路，E 动手。留在阁楼也可以自己做一张入场券。\n\n拖动画面转头，WASD 或方向键移动，空格跳跃，在纸箱前按空格攀爬或跳下，数字键 1 到 3 选择物品。靠近木梯时按空格直接攀爬，在展馆按 L 取出折叠梯，靠近物品按 E。F 自动带路，再按一次停止，J 查看随身本，Esc 暂停。\n\n点字幕可重听对白。','返回',null,false,{[voiceOn?'关闭对白':'开启对白']:switchVoice,[muted?'开启音效':'关闭音效']:toggleFx});
 function leap(){if(action||art)return;if(haul)return;if(active&&!film&&!modal&&!climb&&(perched||closeTo(1)))return mount();if(!active||film||modal||climb)return;if(near===2||near===6){interact();return}buffer=.19}
 $('jump').onclick=leap;
 onkeydown=e=>{
@@ -1421,7 +1449,10 @@ onkeydown=e=>{
  else keys[e.key.toLowerCase()]=true;
 };
 onkeyup=e=>{keys[e.key.toLowerCase()]=false;if(e.code==='Space')keys.space=false};onblur=()=>{clearKeys();releaseStroke()};
-onpagehide=()=>{if(active&&!film)save()};
+onpagehide=()=>{if(!galleryMode&&active&&!film)save()};
+window.addEventListener('pageshow',e=>{
+ if(e.persisted&&!galleryMode)location.reload()
+})
 for(const b of document.querySelectorAll('[data-key]')){
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true};
  b.onlostpointercapture=()=>keys[b.dataset.key]=false;
@@ -1459,13 +1490,19 @@ function note(freq,gain=.035,len=.61,delay=0,type='sine',drop=1){
  g.gain.setValueAtTime(.00001,at);g.gain.exponentialRampToValueAtTime(gain,at+Math.min(.03,len*.18));g.gain.exponentialRampToValueAtTime(.00001,at+len);
  osc.connect(g).connect(mix(ac,'fx'));osc.start(at);osc.stop(at+len+.03)
 }
+const noises=new Map()
 function foley(kind){
  if(!ac||muted)return;
  const isStep=kind==='step',page=kind==='leaf',stamp=kind==='stamp';
  const len=page?.31:isStep?.078:.14,n=Math.floor(ac.sampleRate*len);
- const buffer=ac.createBuffer(1,n,ac.sampleRate),d=buffer.getChannelData(0);
- for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2)*Math.min(1,i/89);
+ let buffer=noises.get(n)
+ if(!buffer){
+  buffer=ac.createBuffer(1,n,ac.sampleRate);noises.set(n,buffer)
+  const d=buffer.getChannelData(0)
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2)*Math.min(1,i/89)
+ }
  const node=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
+ if(isStep)node.playbackRate.value=.91+.16*Math.random()+(galleryMode?gait*.1:0)
  node.buffer=buffer;f.type='bandpass';f.frequency.setValueAtTime(page?1900:stamp?840:440,ac.currentTime);
  f.frequency.exponentialRampToValueAtTime(page?6400:165,ac.currentTime+len);
  g.gain.value=page?.125:isStep?.075:.18;
@@ -1835,18 +1872,21 @@ function render(){
  illustrate(camera,canvas.width,canvas.height)
 }
 
-const clock=new T.Clock();
+const clock=new T.Clock()
+document.addEventListener('visibilitychange',()=>{
+ clock.getDelta()
+ if(document.hidden){if(ac?.state==='running')ac.suspend().catch(()=>{})}
+ else if(ac?.state==='suspended')ac.resume().catch(()=>{})
+})
 function loop(){
- const dt=Math.min(.05,clock.getDelta())
- if(active||film){update(dt);render()}
+ const raw=clock.getDelta()
+ if(!document.hidden&&(active||film)){monitor(raw);update(Math.min(.05,raw));render()}
  requestAnimationFrame(loop)
 }
-const loader=new GLTFLoader(),progress={};
+const loader=new GLTFLoader()
 function load(name){
- if(window.models)return loader.parseAsync(window.models[name],'');
- return loader.loadAsync('./assets/'+name+'.glb'+(name==='attic'?'?v=ground30':''),e=>{
-  progress[name]=e.loaded;$('status').textContent='正在打开阁楼  '+Math.min(99,Math.floor(((progress.attic||0)+(progress.hero||0))/16678652*100))+'%';
- });
+ if(window.models)return loader.parseAsync(window.models[name],'')
+ return loadModel(loader,name)
 }
 let onStairs=false,gait=0,inspectBend=0;
 function galleryHands({grip,beam,reachTo,amount}){
@@ -1869,15 +1909,15 @@ const menuPanel=galleryMode?null:mountHud($('hud'),{
  onOpen(){clearKeys();auto=false;drag=null;tapOrigin=null},recover:returnFoot,
  choose:()=>outings(perched),exit:pause,graphics,
  voice(toggle){if(toggle)switchVoice();return voiceOn},
- sound(toggle){if(toggle){muted=!muted;tone(440)}return !muted}
+ sound(toggle){if(toggle)toggleFx();return !muted}
 })
 if(!galleryMode)$('quest').onclick=e=>{if(!e.target.closest('button'))route()}
 if(galleryMode){
- $('cover').style.display='none';$('hud').style.display='none';
+ $('hud').style.display='none';
  for(const href of ['./story.css?v=studio26','./evening.css?v=31']){
   const style=document.createElement('link');style.rel='stylesheet';style.href=href;document.head.insertBefore(style,document.querySelector('link[href*=hud]'))
  }
- Promise.all([import('./museum.js?v=50'),load('hero')]).then(async ([module,h])=>{
+ Promise.all([import('./museum.js?v=51'),load('hero')]).then(async ([module,h])=>{
   character(h.scene);active=true;jump=0;turn=travel=0;
   let shutter=null
   const tick=await module.museum(avatar,shadow,camera,canvas,(dt,moving,point,face,air,pull,onSteps,motion)=>{
@@ -1886,10 +1926,14 @@ if(galleryMode){
    inspectBend=motion.bend||0
    jump=air;haul=pull?{time:pull,rise:motion.climbing}:null
    elapsed+=dt;p.copy(point);yaw=face;if(motion.painting)restTime=0;follow(dt,moving);galleryHands(motion)
-  },{tone,fx,foley,graphics,voiceChannel(){unlockFx();return !muted&&voiceOn&&ac?mix(ac,'voice'):null},schedule:paperNote.material.map,paperStar:token.clone(),capture:fn=>shutter=fn});
-  function draw(){const world=tick(Math.min(.05,clock.getDelta()));illustrate(camera,canvas.width,canvas.height,world);if(shutter){const take=shutter;shutter=null;take(canvas)}requestAnimationFrame(draw)}
-  draw()
- }).catch(e=>{console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点下方重试　'+e.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
+  },{tone,fx,foley,graphics,sound(toggle){if(toggle)toggleFx();return !muted},voiceChannel(){unlockFx();return voiceOn&&ac?mix(ac,'voice'):null},schedule:paperNote.material.map,paperStar:token.clone(),capture:fn=>shutter=fn});
+  function draw(){
+   const raw=clock.getDelta()
+   if(document.hidden){requestAnimationFrame(draw);return}
+   monitor(raw)
+   const world=tick(Math.min(.05,raw));illustrate(camera,canvas.width,canvas.height,world);if(shutter){const take=shutter;shutter=null;take(canvas)}requestAnimationFrame(draw)}
+  draw();$('cover').style.display='none';$('status').textContent=''
+ }).catch(e=>{document.getElementById('gallery')?.remove();document.documentElement.classList.remove('returning');console.error(e);$('cover').style.display='flex';$('status').textContent='博物馆加载中断，点下方重试　'+e.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
 }else Promise.all([load('attic'),load('hero')]).then(([a,h])=>{
  scene.add(a.scene);a.scene.updateMatrixWorld(true);
  for(const name of ['book','paperball2']){
@@ -1905,7 +1949,7 @@ if(galleryMode){
  scrap=resident(scene,shadow,'scrap',.087)
  scrap.move(new V(pts[13].x,height(pts[13].x,pts[13].z),pts[13].z))
 
- memories=homecoming({scene,camera,shadow,hud:$('hud'),loader,fx,
+ memories=homecoming({scene,hinge,camera,avatar,shadow,hud:$('hud'),loader,fx,
   open(){
    if(!active||modal||action||art||haul||looking||film||climb||menuPanel?.open)return false
    clearKeys();auto=false;modal=true;stopTalk();say('')
@@ -1917,7 +1961,7 @@ if(galleryMode){
    if(location.search.includes('homecoming'))history.replaceState(null,'','?attic')
   }
  })
- $('start').disabled=false;$('start').textContent=saveData?'重新开始':'进入阁楼';$('status').textContent='';
- $('replayIntro').hidden=$('continue').hidden=!saveData;placeLight();brushMaterials();ready=true;loop();if(location.search.includes('attic'))start(true);
-}).catch(err=>{$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
+ $('start').disabled=false;$('start').textContent=saveData?'重走阁楼':'进入阁楼';$('status').textContent='';
+ $('replayIntro').hidden=$('continue').hidden=!saveData;placeLight();brushMaterials();ready=true;loop();document.documentElement.classList.remove('returning');if(location.search.includes('attic'))start(true);
+}).catch(err=>{document.documentElement.classList.remove('returning');$('status').textContent='加载中断 · '+err.message;$('start').disabled=false;$('start').textContent='重新载入';$('start').onclick=()=>location.reload()});
 

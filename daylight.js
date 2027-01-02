@@ -85,9 +85,14 @@ export function daylight(world,ui,pos){
  }
  range.oninput=()=>adjust()
  adjust()
- let manual=null,lit=false
+ let manual=null,lit=false,solar,offset
  const times=[7,12,18,23,null]
- clock.onclick=()=>{manual=times[(times.indexOf(manual)+1)%times.length];clock.blur()}
+ try{const saved=Number(localStorage.getItem('unfinished.hour'));if(times.includes(saved))manual=saved}catch{}
+ clock.onclick=()=>{
+  manual=times[(times.indexOf(manual)+1)%times.length]
+  try{localStorage.setItem('unfinished.hour',String(manual))}catch{}
+  clock.blur()
+ }
  button.onclick=()=>{lit=!lit;label.hidden=!lit;button.setAttribute('aria-pressed',String(lit));button.blur()}
  const C=h=>new T.Color(h)
  const sky=C(0xffedc9),night=C(0x263765),warm=C(0xff9953),moon=C(0x9ebfff)
@@ -125,7 +130,9 @@ export function daylight(world,ui,pos){
  let swing=0,weight=0
  function update(room,point,yaw,tilt,camera,first,climbing,moving,run,dt){
   const now=new Date(),hour=manual??(now.getHours()+now.getMinutes()/60+now.getSeconds()/3600)
-  const solar=Math.sin((hour-6)*Math.PI/12)
+  const target=Math.sin((hour-6)*Math.PI/12),shift=Math.cos((hour-6)*Math.PI/12)
+  solar=T.MathUtils.damp(solar??target,target,3,dt)
+  offset=T.MathUtils.damp(offset??shift,shift,3,dt)
   const day=T.MathUtils.smoothstep(solar,-.24,.32)
   atmosphere.uniforms.day.value=day
   atmosphere.uniforms.noon.value=T.MathUtils.smoothstep(solar,0,.77)
@@ -136,7 +143,6 @@ export function daylight(world,ui,pos){
   task.intensity=room>=3?.122+.04*(1-day):0
   if(room>=3)task.position.copy(room===3?pos(708,527,.49):pos(695,473,-.052))
   sun.color.copy(moon).lerp(tint,day);sun.intensity=.25+day*.98
-  const offset=Math.cos((hour-6)*Math.PI/12)
   project(room,point,day,solar,offset)
   windows.forEach((spot,i)=>{
    const o=openings[room][i];spot.visible=!!o
@@ -147,7 +153,7 @@ export function daylight(world,ui,pos){
    spot.color.copy(moon).lerp(tint,day);spot.intensity=(room===1?.59:.24)*(.25+day)
   })
   const label=(manual===null?'当地 ':'')+String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour*60)%60).padStart(2,'0')
-  if(previous!==label){clock.textContent=(day>.5?'☀ ':'☾ ')+label;previous=label}
+  if(previous!==label){clock.textContent=(target>0?'☀ ':'☾ ')+label;previous=label}
   lamp.visible=lit&&!climbing
   torch.intensity=lamp.visible?.68*(21/Number(range.value))**.68:0
   fill.intensity=lamp.visible?.004:0

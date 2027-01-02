@@ -19,7 +19,7 @@ export function mix(ac,key){
 function mixer(panel){
  const rack=document.createElement('div')
  rack.className='mixer'
- for(const [id,title] of [['fx','音效'],['voice','阁楼对白']]){
+ for(const [id,title] of [['fx','音效'],['voice','对白']]){
   const row=document.createElement('label')
   row.innerHTML='<span>'+title+'</span><input type="range" min="0" max="100"><output></output>'
   const slider=row.querySelector('input'),num=row.lastChild
@@ -70,14 +70,14 @@ export function mountHud(root,{onOpen,choose,exit,attic,voice,sound,graphics,rec
   back.textContent='回到阁楼'
   back.onclick=attic
   panel.querySelector('.inkActions').append(back)
- }else{
-  for(const [name,fn] of [['对白',voice],['音效',sound]]){
+ }
+ for(const [name,fn] of [['对白',voice],['音效',sound]]){
+   if(!fn)continue
    const b=document.createElement('button')
    const refresh=()=>{b.setAttribute('aria-pressed',String(fn(false)));b.textContent=name+(fn(false)?' · 开':' · 关')}
    b.onclick=()=>{fn(true);refresh()}
    settings.append(b);refresh()
    panel.addEventListener('showSettings',refresh)
-  }
  }
  if(graphics){
   const mode=document.createElement('button')

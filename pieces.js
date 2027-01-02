@@ -1,3 +1,4 @@
+import {foldedCard,letterPaper} from './flight.js?v=51'
 import {stock} from './patina.js?v=45'
 import {places} from './keepsakes.js?v=44'
 import * as T from 'three'
@@ -84,21 +85,11 @@ export function pieces({world,pos,camera,data}){
  const reverse=document.createElement('canvas');reverse.width=864;reverse.height=540
  const pen=reverse.getContext('2d'),backMap=new T.CanvasTexture(reverse)
  backMap.colorSpace=T.SRGBColorSpace
+ const {plane,fold}=foldedCard(world,backMap)
  const back=new T.Mesh(new T.BoxGeometry(.156,.0975,.001),new T.MeshBasicMaterial({map:backMap}))
  back.visible=false;world.add(back)
  function letterhead(){
-  stock(pen,17)
-  pen.strokeStyle='#8f513a81';pen.lineWidth=2;pen.strokeRect(16,16,832,508)
-  pen.save();pen.translate(755,88);pen.rotate(-.19);pen.strokeStyle='#964538ae'
-  for(const r of [46,40]){pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.stroke()}
-  pen.fillStyle='#964538c9';pen.font='21px KaiTi,serif';pen.fillText('生 日',-27,5)
-  for(let i=0;i<3;i++){pen.beginPath();pen.moveTo(-125,14*i);pen.bezierCurveTo(-94,14*i-20,-69,14*i+12,-37,14*i);pen.stroke()}
-  pen.restore()
-  pen.fillStyle='#934b34';pen.font='38px KaiTi,serif';pen.fillText('小宇，',55,80)
-  pen.font='25px KaiTi,serif';pen.fillText('翻回正面　↶',635,489)
-  pen.fillStyle='#90705255'
-  for(let y=161;y<446;y+=69)pen.fillRect(54,y,755,2)
-  pen.lineCap='round';pen.strokeStyle='#3c4c59';pen.lineWidth=4
+  letterPaper(pen)
   backMap.needsUpdate=true
  }
  letterhead()
@@ -164,7 +155,8 @@ export function pieces({world,pos,camera,data}){
  ticketMap.colorSpace=T.SRGBColorSpace
  stub.material=new T.MeshBasicMaterial({map:ticketMap,side:T.DoubleSide})
  stub.visible=false;world.add(stub)
- let route,source
+ const acrossPage=new V(1,0,0).applyQuaternion(lenses[5].cam.quaternion)
+ let route,source,photoShift=0
  function stamp(place){
   if(place===route)return
   route=place
@@ -179,9 +171,11 @@ export function pieces({world,pos,camera,data}){
   ticketMap.needsUpdate=true
  }
  function loadPhoto(){
-  if(!data.photo||data.photo===source)return
-  source=data.photo
+  const next=data.progress[3]===2?data.snapshot:data.photo
+  if(!next||next===source)return
+  source=next
   new T.TextureLoader().load(source,map=>{
+   if(source!==next){map.dispose();return}
    map.colorSpace=T.SRGBColorSpace
    photo.material.map?.dispose();photo.material.map=map;photo.material.needsUpdate=true
   })
@@ -208,7 +202,9 @@ export function pieces({world,pos,camera,data}){
   wings.forEach((w,i)=>w.quaternion.setFromAxisAngle(new V(.65,0,1).normalize(),(i?1:-1)*flap))
   slide+=((stage[2]>=3?1:0)-slide)*factor
   gift.position.copy(pos(748,179,.115)).add(new V(-.098*slide,.032*slide,.006*slide))
-  greeting.visible=stage[2]===0||stage[2]===3&&slide>.5&&(data.choices.letter?.action==='keep'||k===4)
+  const flight=k===4&&m.end&&data.choices.letter?.action==='fly'
+  plane.visible=!!(flight||k===3&&m.folding)
+  greeting.visible=stage[2]===0&&!plane.visible||stage[2]===3&&slide>.5&&(data.choices.letter?.action==='keep'||k===4&&m.end&&!flight)
   greeting.position.copy(stage[2]>=3?pos(748,168,.115+.17*(1-slide)):pos(607,240,.25235))
   greeting.rotation.set(stage[2]>=3?-1.19:0,stage[2]>=3?-.26:0,0);greeting.scale.setScalar(stage[2]>=3?.62:1)
   back.visible=k===3&&!!m.writing
@@ -224,10 +220,28 @@ export function pieces({world,pos,camera,data}){
    greeting.rotation.z=-m.shiftX*.7
   }
   if(k===4&&m.grab&&!m.grab.ink)gift.position.y+=Math.max(0,-m.shiftY)*.07
-  if(k===4&&m.end&&data.choices.letter.action!=='keep'){
+  if(k===4&&m.end&&data.choices.letter.action==='send'){
    const t=1-m.end/3.5
-   greeting.position.y+=t*t*.26;greeting.position.x+=(data.choices.letter.action==='fly'?-1:1)*t*.19
+   greeting.position.y+=t*t*.26;greeting.position.x+=t*.19
    greeting.rotation.z=t*1.8
+  }
+  if(plane.visible){
+   const lens=lenses[k]
+   plane.quaternion.copy(lens.cam.quaternion)
+   if(flight){
+    const t=1-m.end/3.5,launch=T.MathUtils.smoothstep(t,.27,.95)
+    fold(3)
+    plane.scale.setScalar((.53+.27*T.MathUtils.smoothstep(t,0,.35))*(1-.7*launch))
+    plane.position.copy(lens.target).addScaledVector(lens.dir,.067)
+    plane.position.add(new V(-.062+.36*launch,.004+.057*T.MathUtils.smoothstep(t,0,.4)+.027*Math.sin(launch*5),0).applyQuaternion(plane.quaternion))
+    plane.rotateZ(.25+.22*Math.sin(launch*6));plane.rotateX(-.54+.4*Math.sin(launch*8))
+   }else{
+    const f=m.foldValue,turn=T.MathUtils.smoothstep(m.t-m.foldStart,0,.42)
+    fold(f);plane.scale.setScalar(1)
+    plane.position.copy(lens.target).addScaledVector(lens.dir,.044+.009*Math.sin(turn*Math.PI))
+    plane.rotateY((1-turn)*1.45);plane.rotateZ(.24*T.MathUtils.smoothstep(f,1,3))
+    plane.rotateX(-.52*T.MathUtils.smoothstep(f,1,3))
+   }
   }
   const choosing=k===5&&m.destination&&stage[3]===0
   stub.visible=!!choosing
@@ -236,8 +250,11 @@ export function pieces({world,pos,camera,data}){
   cam.position.lerpVectors(original,away,raise)
   cam.visible=stage[3]!==1
   if(!choosing&&k===5&&m.grab&&stage[3]===0){cam.position.x+=m.shiftX*.035;cam.position.y+=Math.abs(m.shiftY)*.06}
-  photo.visible=(stage[3]===3||k===5&&stage[3]===2)&&!!data.photo
-  photo.position.x=k===5&&stage[3]===2?-.032+Math.min(.032,Math.max(0,m.shiftX||0)*.32):0
+  photo.visible=stage[3]===3&&!!data.photo||k===5&&stage[3]===2&&!!data.snapshot
+  const shift=k===5&&stage[3]===2?-.04+clamp(m.shiftX||0,0,.1)*.4:0
+  photoShift=T.MathUtils.damp(photoShift,shift,m?.grab?35:14,dt)
+  photo.position.copy(acrossPage).multiplyScalar(photoShift)
+  photo.position.y+=Math.abs(photoShift)*.15
   if(photo.visible)loadPhoto()
   if(!m){
    lamp.position.copy(pos(710,554,.48));lamp.intensity=stage[3]===1?.38:0;lamp.distance=1.2
@@ -258,5 +275,5 @@ export function pieces({world,pos,camera,data}){
   lamp.color.set(k===5?palette[m.destination||data.trip?.destination]||0xffe1ae:k===0&&m.mode==='dry'?data.show38.pigment||0xffe1ae:k===4&&m.end?ink[data.choices.letter.color]||0xffe1ae:0xffe1ae)
  }
  update(0)
- return {write,reverse,letterhead,update,objects,lenses,hit,brush,street,paint,rig:show.rig,wing:panels,show}
+ return {photo,plane,write,reverse,letterhead,update,objects,lenses,hit,brush,street,paint,rig:show.rig,wing:panels,show}
 }

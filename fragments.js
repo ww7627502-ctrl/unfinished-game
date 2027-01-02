@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {collection} from './collection.js?v=38'
+import {collection} from './collection.js?v=51'
 import {paper} from './ink.js?v=38'
+import {practice} from './flight.js?v=51'
 import {mechanism} from './motion.js?v=37'
 import {machinery} from './mechanics.js?v=37'
 const V=T.Vector3,clamp=T.MathUtils.clamp
@@ -8,7 +9,7 @@ const V=T.Vector3,clamp=T.MathUtils.clamp
 const angles={23:[-.57,.25,1,.85],180:[-.75,.24,-.7,.85],25:[.1,1,.4,.74],
  187:[.35,.04,1,.72],100:[-1,.65,.24,.71],95:[-1,.01,.05,.56],97:[-1,.35,-.7,.75],
  181:[1,.06,.5,.7],157:[-1,.1,-.1,.70]}
-export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,finish,easel}){
+export function fragments({ui,fx,capture,world,camera,avatar,shadow,gesture,tone,foley,chapter,cue,buttons,button,notes,save,finish,easel}){
  const nodes=new Map()
  world.traverse(o=>{if(o.userData.sourceId!=null)nodes.set(o.userData.sourceId,o)})
  const exhibits=collection.map(item=>{
@@ -131,7 +132,8 @@ export function fragments({ui,capture,world,camera,avatar,shadow,gesture,tone,fo
    item.sheet??=item.setup()
    m.removeTools=item.sheet.tools(ui,draw)
    m.tool=writingTool(item)
-  }else if(machines[item.id]){
+  }else if(item.id===29)m.motion=practice({world,camera,item,progress,cue,fx})
+   else if(machines[item.id]){
    m.motion=machines[item.id];m.motion.reset(true)
   }else m.motion=mechanism({item,camera,nodes,eye,span,foley,tone,progress,cue})
   draw()

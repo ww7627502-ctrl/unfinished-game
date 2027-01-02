@@ -1,5 +1,6 @@
 /* The title is drawn separately so its fine strokes survive phone scaling. */
 #cover{
+ font-family:var(--ink-type);
  --print:url('./assets/attic40.webp');
  display:flex;align-items:center;justify-content:flex-end;isolation:isolate;
  background:#090e0e;color:#eee8d9;overflow:hidden
@@ -13,6 +14,13 @@
  background:linear-gradient(90deg,transparent 34%,#080a0f32 45%,#090c13d9 68%,#080a0df5 100%),radial-gradient(ellipse at 33% 51%,transparent 30%,#08091369 85%)}
  #cover .opening{z-index:1}
 }
+#cover .negative:before{
+ content:"";position:absolute;inset:0;
+ background:linear-gradient(128deg,transparent 7%,#ffdb9710 14%,transparent 16%,#ffe6b32c 22%,#ffe4a20c 30%,transparent 32%),
+ radial-gradient(ellipse 41% 58% at 27% 60%,#ffb25819,transparent);
+ mix-blend-mode:screen;animation:windowBreath 11s ease-in-out infinite alternate
+}
+@keyframes windowBreath{from{opacity:.45}to{opacity:1}}
 #cover .negative i{
  position:absolute;width:2px;height:2px;border-radius:50%;background:#fff7d0;
  box-shadow:0 0 4px #ffdda0;opacity:0;animation:mote 10s linear infinite
@@ -35,7 +43,7 @@
  content:"";height:1px;width:24%;margin:0 .4em;background:linear-gradient(90deg,transparent,#ded7bfab)
 }
 .opening h1 span:after{transform:scaleX(-1)}
-.opening nav{margin-top:clamp(22px,8.6vh,124px);display:grid;justify-items:center;gap:clamp(3px,1vh,14px)}
+.opening nav{margin-top:clamp(20px,6.8vh,94px);display:grid;justify-items:center;gap:clamp(3px,1vh,14px)}
 .opening nav button{
  display:block;position:relative;letter-spacing:.25em;text-indent:.25em;
  padding:.32em .25em;min-height:38px;font:400 clamp(16px,min(1.42vw,2.75vh),32px)/1.5 STSong,SimSun,serif;
@@ -87,5 +95,56 @@
  #cover .negative{inset:0 0 18%;background-position:19.8% 45%;mask-image:linear-gradient(black 83%,transparent)}
 }
 @media(prefers-reduced-motion:reduce){
- #cover .negative i,.opening{animation:none}
+ #cover .negative i,.opening,#cover .negative:before{animation:none}
+}
+#cover .opening:before{
+ content:"";position:absolute;inset:-9vh -2% -7vh;pointer-events:none;z-index:-1;
+ background:radial-gradient(ellipse at center,#2e20202b 20%,transparent 71%)
+}
+.opening header div{color:#ead5ae;letter-spacing:.58em;padding-bottom:.38em}
+.opening h1 span{color:#ede0c5}
+.opening nav button{min-width:8.5em}
+.opening nav button:before{left:-.12em;filter:drop-shadow(0 0 4px #ffc767)}
+.opening nav button:after{left:2%;right:2%}
+.opening #status:not(:empty){margin-top:9px;font:15px/1.5 var(--ink-type);color:#ffe5b9}
+.opening #status:not(:empty):after{
+ display:block;content:"";margin:.48em auto 0;height:1px;width:12em;max-width:80vw;
+ background:linear-gradient(90deg,#cb9e67,#fff1c2) left/var(--load-scene,0%) 100% no-repeat,#deceae42
+}
+.returning #cover{z-index:150}
+.returning .opening nav{display:none}
+.returning .opening #status{position:static;margin-top:6vh}
+#wakeScene{position:fixed;inset:0;z-index:500;color:#fff2cb;background:#130e0de8;padding:12vw}
+#cover .folio{
+ position:absolute;left:max(4vw,env(safe-area-inset-left));bottom:max(4.6vh,env(safe-area-inset-bottom));
+ font:14px var(--ink-type);letter-spacing:.16em;color:#ffe6ac;text-shadow:0 1px 4px #0c0808;background:linear-gradient(90deg,#20170e77,transparent);padding:6px 12px;border-left:1px solid #d3b2759e
+}
+#cover .folio:empty,.returning #cover .folio{display:none}
+@media(min-aspect-ratio:2/1){
+ #cover .negative{background-size:100% auto;background-position:35% 65%}
+}
+@media(min-aspect-ratio:1/1) and (max-height:460px){
+ .opening{padding:0 max(0px,env(safe-area-inset-right)) 0 0}
+ .opening nav{margin-top:3.3vh}
+ .opening nav button{min-height:min(10dvh,40px)}
+ .opening #status:not(:empty){font-size:12px;top:96%}
+ #cover .folio{font-size:12px}
+}
+@media(max-aspect-ratio:1/1){
+ #cover:after{background:linear-gradient(#060b10ee 0%,#080d1169 23%,transparent 38%,transparent 50%,#080c0cf5 76%,#080c0c)}
+ .opening{justify-content:space-between;padding-top:max(4.3dvh,env(safe-area-inset-top));padding-bottom:max(5.4dvh,env(safe-area-inset-bottom))}
+ .opening header{width:min(63vw,30dvh)}
+ .opening nav{margin-top:0}
+ .opening nav button{min-height:min(5.3dvh,54px)}
+ #cover .negative{inset:0 0 20%;max-height:none;background-position:19.8% 47%}
+ #cover .folio{display:none}
+ .opening #status:not(:empty){bottom:1.8dvh;font-size:12px}
+ .returning .opening #status{margin-bottom:6dvh}
+}
+@media(max-aspect-ratio:1/1) and (max-height:670px){
+ .opening nav button{padding-block:1px;font-size:15px}
+ .opening header{width:min(54vw,26vh)}
+}
+@media(min-aspect-ratio:27/10){
+ #cover .negative{background-size:auto 108%;background-position:left center;mask-image:linear-gradient(to right,black 43%,transparent 68%)}
 }

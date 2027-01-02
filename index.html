@@ -104,14 +104,17 @@ body:has(#pad.sealing:not([hidden]))>canvas{cursor:default}
 .find:is(.gold,:hover,:focus-visible,.selected) span{opacity:1}
 @media(pointer:coarse){.find span{opacity:1}}
 </style><link rel="stylesheet" href="./hud.css?v=29"><link rel="stylesheet" href="./ladder.css?v=50">
-<link rel="stylesheet" href="./opening.css?v=40">
+<link rel="stylesheet" href="./opening.css?v=51">
 <script>
-for(const asset of ['hero.glb',new URLSearchParams(location.search).has('museum')?'museum.glb?v=30':'attic.glb?v=ground30']){
- const link=document.createElement('link')
- link.rel='preload';link.as='fetch';link.crossOrigin='anonymous';link.href='./assets/'+asset
- document.head.append(link)
+const mode=new URLSearchParams(location.search)
+if(mode.has('museum')||mode.has('attic'))document.documentElement.classList.add('returning')
+if(!mode.has('museum')){
+ const lines=document.createElement('script')
+ lines.src='./assets/voice-museum.js?v=memory12'
+ document.head.append(lines)
 }
 </script>
+<script type="module" src="./models.js?v=51"></script>
 <div id="cover">
  <div class="negative" aria-hidden="true"></div>
  <div class="opening">
@@ -126,7 +129,7 @@ for(const asset of ['hero.glb',new URLSearchParams(location.search).has('museum'
    <button hidden id="replayIntro">重看开场</button>
    <button id="settings">声音与操作</button>
   </nav>
-  <span id="status" role="status"></span>
+  <span id="status" role="status">正在翻开画本…</span>
  </div>
 </div>
 <div id="hud"><button id="outings">选展馆</button><div id="quest"><small id="chapter"></small><button id="goal"></button><button id="help"></button></div><div id="tools"><button id="sound" aria-label="切换对白">声</button><button id="journal" title="随身本" aria-label="随身本"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20M17 4V11L19 9L21 11V4"/></svg></button><button id="pause" aria-label="暂停">Ⅱ</button></div>
@@ -136,5 +139,5 @@ for(const asset of ['hero.glb',new URLSearchParams(location.search).has('museum'
 <link rel="stylesheet" href="./play.css?v=39">
 <link rel="stylesheet" href="./archive.css?v=45">
 <link rel="stylesheet" href="./memories.css?v=46">
-<link rel="stylesheet" href="./workbench.css?v=47">
-<button id="spoken" aria-live="polite" title="点一下重听对白" hidden></button><script src="./assets/voice-museum.js?v=memory12"></script><script type="module" src="./game.js?v=ladder50"></script></html>
+<link rel="stylesheet" href="./workbench.css?v=51">
+<button id="spoken" aria-live="polite" title="点一下重听对白" hidden></button><script type="module" src="./game.js?v=room51"></script></html>

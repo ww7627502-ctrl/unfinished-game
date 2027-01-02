@@ -3,7 +3,7 @@ import * as T from 'three'
 import {remember} from './keepsakes.js?v=44'
 import {resident} from './residents.js?v=32'
 import {exam} from './exam.js?v=39'
-import {grip} from './grip.js?v=45'
+import {grip} from './grip.js?v=51'
 const V=T.Vector3,{smoothstep:ease,clamp,lerp}=T.MathUtils
 const up=new V(0,1,0)
 const title='纸影戏　·　等风的猫'
@@ -129,7 +129,7 @@ export function rehearsal(args){
  }
  function dialogue(i){
   if(i===1&&f.air)return [line(i),"可是它一次都没飞起来。","松手以后那两下，你也听见了吧？"]
-  if(f.ending)return [line(i),'以前我以为，停在这里就不能展出了。','你的手离开纸面时，故事还可以继续。']
+  if(i===0&&f.ending)return [line(i),'以前我以为，停在这里就不能展出了。','你的手离开纸面时，故事还可以继续。']
   return i===1?['这架机器从没有飞离过桌面。','小时候，我把它的翅膀拆了一半。','你在找的也许正是它扇出来的风。']:
   ['你带来的那颗星，背面还有字。','“第一排，留给小废稿。”我答应给它演一出戏。',line(0)]
  }

@@ -26,7 +26,13 @@
  #gallery .benchTools{top:17%;left:50%;flex-direction:row;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;width:min(92vw,550px)}
  #gallery .benchTools button{padding:6px;width:25%}
  #gallery .benchVoice{top:6%;font-size:14px}
- #gallery.working47 .cue{bottom:6%}
+ #gallery.working47 .cue{bottom:max(6%,env(safe-area-inset-bottom))}
+ #gallery.working47 .chapter{letter-spacing:.06em;font-size:clamp(12px,4vw,18px);top:max(2%,env(safe-area-inset-top))}
+ #gallery .benchTools{width:max-content;max-width:92vw;top:max(18%,116px)}
+ #gallery .benchTools button{width:auto;min-width:4em;min-height:38px}
+ #gallery .benchVoice{top:max(6.5%,calc(env(safe-area-inset-top) + 28px));padding:3px 3%;max-width:94%}
+ #gallery.working47 .cue p{font-size:clamp(14px,3.8vw,18px)}
+ #gallery.working47 .cue button{padding:6px 9px;font-size:clamp(14px,4vw,18px);min-height:38px}
 }
 @media(max-height:420px){
  #gallery .benchTools button{padding:3px 5px;min-height:28px;font-size:13px}
